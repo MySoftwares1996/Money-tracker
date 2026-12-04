@@ -231,7 +231,7 @@ function Main({ active = true, onExit, dark }) {
         onOpenCat={(id) => push({ type: 'category', catId: id })}
         onAdd={() => setAddMenu(true)}
         onLoadSample={loadSample}
-        onRestore={restore}
+        onRestore={typeof dark === 'boolean' ? undefined : restore}   // inside Money Hub, restoring is Settings > Backup
         onImport={importScreenshots}
       />
     );

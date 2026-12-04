@@ -43,3 +43,12 @@ export function mergePortfolio(have, incoming) {
   settings.accounts = [...a, ...b.filter((x) => !a.includes(x))];
   return { ...have, settings, holdings, transactions: mergeById(have.transactions, incoming.transactions) };
 }
+
+/** Whether a parsed file is an Investment Tracker backup (the old app's own file: holdings at the top, no Money Hub `data`). */
+export const isInvestmentTrackerBackup = (x) => isObj(x) && isObj(x.holdings) && !isObj(x.data) && !x.app;
+
+/** An old Investment Tracker file as a Money Hub backup that holds only the portfolio, so Settings > Restore opens it too. */
+export const fromInvestmentTracker = (x) => ({ app: 'Monthly_Expenses', schema: 1, exportedAt: String(x.exportedAt || ''), data: {}, local: { portfolio: x }, portfolioOnly: true });
+
+/** How many holdings a portfolio has. */
+export const holdingCount = (p) => (isObj(p) && isObj(p.holdings) ? Object.values(p.holdings).reduce((n, l) => n + (Array.isArray(l) ? l.length : 0), 0) : 0);
