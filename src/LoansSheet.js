@@ -9,6 +9,7 @@ import React, { useMemo, useState } from 'react';
 import { View, Text, Pressable, Share } from 'react-native';
 import { Sheet, Field, DateTimeField } from './ui';
 import { UiGlyph } from './uiIcons';
+import TabIcon from './tabIcons';
 import { bankMark } from './bankMarks';
 import BankLogo from './BankLogo';
 import { IconPop } from './ExpensesMotion';
@@ -91,7 +92,7 @@ const Hero = ({ big, bigColour, sub, cells }) => {
 const FLOW_SYMBOL = { 'You lent': '📤', 'You borrowed': '📥', 'Paid back to you': '💰', 'You paid back': '💸', 'You paid (settled)': '💸', 'Paid you (settled)': '💰', 'Shared bill · owes you': '🧾', 'Shared bill · you owe': '🧾' };
 const TAB_ICONS = { overview: 'layers', receivables: 'arrowLeft', payables: 'arrowRight', transactions: 'receipt' };
 /** The bottom bar of Loans, as in the older app: Overview, Receivables, a round + for a new loan, Payables, Transactions. */
-function LoanTabBar({ tab, onTab, onAdd }) {
+function LoanTabBar({ tab, onTab, onAdd, onHome }) {
   const t = useTheme();
   const k = t.iosTok;
   const item = ([key, label]) => (
@@ -103,6 +104,12 @@ function LoanTabBar({ tab, onTab, onAdd }) {
   );
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', marginHorizontal: -8 }}>
+      {onHome ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Dashboard')} onPress={onHome} style={{ flex: 0.8, minHeight: 46, alignItems: 'center', justifyContent: 'center' }}>
+          <TabIcon name="overview" size={22} color={k.secondary} />
+          <Text numberOfLines={1} style={{ color: k.secondary, fontSize: t.fs(10.5), fontWeight: '500', marginTop: 2 }}>{tr('Dashboard')}</Text>
+        </Pressable>
+      ) : null}
       {TABS.slice(0, 2).map(item)}
       <View style={{ flex: 1, alignItems: 'center' }}>
         <Pressable accessibilityRole="button" accessibilityLabel={tr('Add a loan')} onPress={onAdd} style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: k.blue, alignItems: 'center', justifyContent: 'center', marginTop: -22 }}>
@@ -114,17 +121,7 @@ function LoanTabBar({ tab, onTab, onAdd }) {
   );
 }
 
-/** As a page of the app (Loans tab): the four parts and a new-loan button as small chips under the title. */
-function LoanChips({ tab, onTab, onAdd }) {
-  return (
-    <ChipRow>
-      {TABS.map(([key, label]) => <Chip key={key} label={label} selected={tab === key} onPress={() => onTab(key)} />)}
-      <Chip label="Add a loan" icon="＋" tone="blue" onPress={onAdd} />
-    </ChipRow>
-  );
-}
-
-export default function LoansSheet({ visible, onClose, data, update, inline = false }) {
+export default function LoansSheet({ visible, onClose, data, update, inline = false, onHome }) {
   const t = useTheme();
   const L = useExpensesLook();
   const k = t.iosTok;
@@ -173,7 +170,7 @@ export default function LoansSheet({ visible, onClose, data, update, inline = fa
 
   return (
     <>
-      <Sheet visible={visible} onClose={onClose} title="Loans" full inline={inline} dismissable={!inline} footer={inline ? <LoanChips tab={tab} onTab={setTab} onAdd={() => setAddPick(true)} /> : <LoanTabBar tab={tab} onTab={setTab} onAdd={() => setAddPick(true)} />}>
+      <Sheet visible={visible} onClose={onClose} title="Loans" full inline={inline} dismissable={!inline} footer={<LoanTabBar tab={tab} onTab={setTab} onAdd={() => setAddPick(true)} onHome={inline ? onHome : undefined} />}>
         <UndoRow undo={undo} />
 
         {tab === 'overview' && (

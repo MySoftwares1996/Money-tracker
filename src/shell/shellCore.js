@@ -18,3 +18,12 @@ export const lastBackTo = (section) => (section === 'expenses' || section === 'i
 
 /** The tab the app opens on: the Dashboard, unless a notification or link asked for an Expenses tab. */
 export const startSection = (route) => (route && route.params && route.params.tab ? (route.params.tab === 'settings' ? 'settings' : 'expenses') : 'dashboard');
+
+/**
+ * Inside a section the five main tabs are hidden; the section's own bottom bar starts with this one small icon that returns to the
+ * Dashboard, where the five main tabs are.
+ */
+export const DASHBOARD_TAB = { key: '__dashboard', label: 'Dashboard', icon: 'overview' };
+
+/** A section's bar items with the way back to the Dashboard in front. */
+export const withDashboardTab = (tabs) => [DASHBOARD_TAB, ...tabs];

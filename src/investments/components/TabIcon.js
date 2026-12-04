@@ -18,6 +18,14 @@ export default function TabIcon({ name, color, size = 24 }) {
         </>
       );
       break;
+    case 'appHome': // house: back to the Money Hub Dashboard
+      body = (
+        <>
+          <Path d="M3.5 11.2 12 4l8.5 7.2" {...line} />
+          <Path d="M5.8 9.6V19a1 1 0 0 0 1 1h3.7v-5.2h3V20h3.7a1 1 0 0 0 1-1V9.6" {...line} />
+        </>
+      );
+      break;
     case 'stocks': // rising line with arrow head
       body = (
         <>

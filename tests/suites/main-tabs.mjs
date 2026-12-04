@@ -1,4 +1,4 @@
-import { MAIN_TABS, backSection, lastBackTo, startSection } from '../../src/shell/shellCore.js';
+import { MAIN_TABS, DASHBOARD_TAB, withDashboardTab, backSection, lastBackTo, startSection } from '../../src/shell/shellCore.js';
 import { tabFor } from '../../src/expensesHomeCore.js';
 import { expenseFigures, loanFigures } from '../../src/shell/dashboardCore.js';
 
@@ -10,6 +10,9 @@ export async function run({ ck, section }) {
   ck('Expenses and Investments step back inside first, then go to the Dashboard', backSection('expenses') === null && backSection('investments') === null && lastBackTo('expenses') === 'dashboard' && lastBackTo('investments') === 'dashboard');
   ck('the Dashboard leaves the app', backSection('dashboard') === null && lastBackTo('dashboard') === null);
   ck('the app opens on the Dashboard; a notification for a tab opens Expenses or Settings', startSection({}) === 'dashboard' && startSection({ params: { tab: 'all' } }) === 'expenses' && startSection({ params: { tab: 'settings' } }) === 'settings');
+  const bar = withDashboardTab([{ key: 'home' }, { key: 'all' }]);
+  ck('inside a section the bar starts with the way back to the Dashboard', bar[0] === DASHBOARD_TAB && bar[0].key === '__dashboard' && bar.slice(1).map((x) => x.key).join() === 'home,all');
+  ck('a section never lists the five main tabs in its own bar', !bar.some((x) => ['dashboard', 'expenses', 'loans', 'investments'].includes(x.key)));
   ck('a notification asking for the settings tab still resolves', tabFor('settings') === 'settings');
 
   section('Dashboard: the month and the loans');

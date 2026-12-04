@@ -1,16 +1,17 @@
 /**
- * The app's five tabs: Dashboard, Expenses, Loans, Investments, Settings. Each one is the screen it was in its own app (the Dashboard is new):
- *   Dashboard    this month's spending, the loans position and the portfolio at a glance; each card opens its tab;
- *   Expenses     the Monthly Expenses screen (its own Home / Transactions / Accounts / Insights bar is unchanged);
- *   Loans        the Loans page (Overview / Receivables / Payables / Transactions), no longer a sheet;
- *   Investments  the Investment Tracker (src/investments), with its own data, theme and bottom tabs;
+ * The app's five sections: Dashboard, Expenses, Loans, Investments, Settings.
+ *   Dashboard    this month's spending, the loans position and the portfolio; the five main tabs are at its foot (the only place they show);
+ *   Expenses     the Monthly Expenses screen with its own bottom bar (Home / Transactions / + / Accounts / Insights);
+ *   Loans        the Loans page with its own bottom bar (Overview / Receivables / + / Payables / Transactions);
+ *   Investments  the Investment Tracker (src/investments), own data, theme and bottom bar (Home / Stocks / Funds / Gold / More);
  *   Settings     the Monthly Expenses settings.
+ * Inside a section the main tabs are hidden; the section's bar starts with a small icon that returns to the Dashboard.
  * The Expenses screen stays mounted for Expenses and Settings (the sheets Settings opens live in it); Loans and Investments
  * are mounted the first time they are opened and then kept, so they come back as they were left.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { BackHandler, Pressable, Text, useColorScheme, useWindowDimensions, View } from 'react-native';
-import { SafeAreaInsetsContext, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BackHandler, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Expenses from '../screens/Expenses';
 import LoansSheet from '../LoansSheet';
 import TabIcon from '../tabIcons';
@@ -21,9 +22,7 @@ import { tr } from '../i18n';
 import { MAIN_TABS, backSection, lastBackTo, startSection } from './shellCore';
 import { isLeaving } from '../stepBackCore';
 import Dashboard from './Dashboard';
-import { NoDockCtx } from '../ui';
-import { useStore as useInvestStore, StoreProvider as InvestStoreProvider } from '../investments/store';
-import { palettes as investPalettes } from '../investments/theme';
+import { StoreProvider as InvestStoreProvider } from '../investments/store';
 
 function MainBar({ value, onChange, bg }) {
   const t = useTheme();
@@ -57,12 +56,12 @@ function MainBar({ value, onChange, bg }) {
   );
 }
 
-function LoansPage() {
+function LoansPage({ onHome }) {
   const { data, update } = useStore();
   const t = useTheme();
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.iosTok.sheet || t.iosTok.bg }} edges={['top', 'left', 'right']}>
-      <LoansSheet inline visible onClose={() => {}} data={data} update={update} />
+      <LoansSheet inline visible onClose={() => {}} data={data} update={update} onHome={onHome} />
     </SafeAreaView>
   );
 }
@@ -71,8 +70,6 @@ function LoansPage() {
 const Pane = ({ on, children }) => <View style={{ flex: 1, display: on ? 'flex' : 'none' }} pointerEvents={on ? 'auto' : 'none'}>{children}</View>;
 
 function MainTabsInner({ navigation, route }) {
-  const insets = useSafeAreaInsets();
-  const t = useTheme();
   const L = useExpensesLook();
   const [section, setSection] = useState(() => startSection(route));
   const [seen, setSeen] = useState(() => ({ [startSection(route)]: true, expenses: true }));
@@ -102,28 +99,19 @@ function MainTabsInner({ navigation, route }) {
     goRef.current(to);
   }), [navigation]);
 
-  // The main bar takes the phone's bottom inset; the screens above it see none, so their own bars sit right on top of it.
-  const above = { ...insets, bottom: 0 };
+  // The five main tabs show only on the Dashboard. Inside a section they are hidden and the section's own bar (with a small icon back to the Dashboard) is the only bottom bar.
   const Investments = seen.investments ? require('../investments/InvestmentsApp').Embedded : null;
-  const { prefs } = useInvestStore();
-  const system = useColorScheme();
-  const itBg = investPalettes[prefs.theme || (system === 'dark' ? 'dark' : 'light')].bg;
-  const barBg = section === 'investments' ? itBg : section === 'loans' ? (t.iosTok.sheet || t.iosTok.bg) : L.bg;
   return (
-    <View style={{ flex: 1, backgroundColor: barBg }}>
-      <SafeAreaInsetsContext.Provider value={above}>
-        <NoDockCtx.Provider value>
-        <View style={{ flex: 1 }}>
-          <Pane on={section === 'dashboard'}><Dashboard onGo={go} /></Pane>
-          <Pane on={section === 'expenses' || section === 'settings'}>
-            <Expenses navigation={navigation} route={route} section={section === 'settings' ? 'settings' : 'expenses'} onSection={go} />
-          </Pane>
-          {seen.loans ? <Pane on={section === 'loans'}><LoansPage /></Pane> : null}
-          {Investments ? <Pane on={section === 'investments'}><Investments active={section === 'investments'} onExit={() => go('dashboard')} /></Pane> : null}
-        </View>
-        </NoDockCtx.Provider>
-      </SafeAreaInsetsContext.Provider>
-      <MainBar value={section} onChange={go} bg={barBg} />
+    <View style={{ flex: 1, backgroundColor: L.bg }}>
+      <View style={{ flex: 1 }}>
+        <Pane on={section === 'dashboard'}><Dashboard onGo={go} /></Pane>
+        <Pane on={section === 'expenses' || section === 'settings'}>
+          <Expenses navigation={navigation} route={route} section={section === 'settings' ? 'settings' : 'expenses'} onSection={go} />
+        </Pane>
+        {seen.loans ? <Pane on={section === 'loans'}><LoansPage onHome={() => go('dashboard')} /></Pane> : null}
+        {Investments ? <Pane on={section === 'investments'}><Investments active={section === 'investments'} onExit={() => go('dashboard')} /></Pane> : null}
+      </View>
+      {section === 'dashboard' ? <MainBar value={section} onChange={go} bg={L.bg} /> : null}
     </View>
   );
 }

@@ -117,7 +117,6 @@ function TabItem({ x, m, on, badge, onChange }) {
 export function useDockTop() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  if (React.useContext(NoDockCtx)) return 0;       // Money Hub: the one pill bar is outside the screen, so nothing floats over its foot
   return insets.bottom + dockMetrics(t.fs).height;
 }
 
@@ -126,16 +125,12 @@ export function useAboveBottomBar() {
   return useDockTop() + 12;
 }
 
-/** True inside Money Hub's tabs: the screens have no bottom bar of their own (their tabs are chips at the top). */
-export const NoDockCtx = React.createContext(false);
-
 /**
  * The room a scrolling page leaves at its foot when a dock floats over it: the dock (as tall as the text size makes it)
  * plus a gap, so the last card scrolls clear above it. Never less than the old fixed BOTTOM_BAR_SPACE + 48.
  */
 export function useBottomBarSpace() {
-  const none = React.useContext(NoDockCtx);
-  return none ? 88 : Math.max(useDockTop() + 24, 48 + BOTTOM_BAR_SPACE);      // none: room for the round + only
+  return Math.max(useDockTop() + 24, 48 + BOTTOM_BAR_SPACE);
 }
 
 export function Screen({ children, scroll = true, padded = true, headerless = false, bottomBar = false, bg, scrollEnabled = true, overlay, scrollTopKey, refreshControl, onScrollY, onScrollBegin, onScrollEnd }) {
@@ -684,12 +679,11 @@ export function Sheet({ visible, onClose: closeNow, title: rawTitle, children, f
       return (
         <View style={{ flex: 1, backgroundColor: k.sheet || k.bg }}>
           {bar}
-          {/* as a page, the footer (the page's tabs) is the chip row under the title */}
-          {!!footer && <View style={{ paddingHorizontal: k.inset, paddingBottom: 4 }}>{footer}</View>}
-          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
+          <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} automaticallyAdjustKeyboardInsets={!!footer}
             contentContainerStyle={{ paddingHorizontal: k.inset, paddingTop: 8, paddingBottom: 24 + kb }}>
             {body}
           </ScrollView>
+          {foot}
         </View>
       );
     }
@@ -740,10 +734,10 @@ export function Sheet({ visible, onClose: closeNow, title: rawTitle, children, f
         <Wallpaper />
         <View style={{ flex: 1, paddingHorizontal: 12, paddingTop: 16 }}>
           {header}
-          {!!footer && <View style={{ marginBottom: 6 }}>{footer}</View>}
           <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 24 + kb }}>
             <SheetCtx.Provider value={null}><WallpaperCtx.Provider value>{children}</WallpaperCtx.Provider></SheetCtx.Provider>
           </ScrollView>
+          {!!footer && <View>{footer}</View>}
         </View>
       </View>
     );

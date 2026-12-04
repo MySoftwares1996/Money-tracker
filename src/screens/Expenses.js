@@ -54,8 +54,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { SheetCtx } from '../sheetCtx';
 import { tintGlass } from '../glassCore';
 import { ownAmount, ownRow, owedToMe } from '../ownShare';
-import { H2, P, Small, Row, Field, Sheet, Pill, OptionPicker, SwipeTabs, DateTimeField, Group, Item, useAboveBottomBar, useBottomBarSpace, BOTTOM_BAR_SPACE, PageHeader, UndoBar, Backdrop, glassBox, glassField, glassPill, chipGlass, CHIP_ROW } from '../ui';
+import { H2, P, Small, Row, Field, Sheet, Pill, OptionPicker, SwipeTabs, DateTimeField, Group, Item, BottomTabs, useAboveBottomBar, useBottomBarSpace, BOTTOM_BAR_SPACE, PageHeader, UndoBar, Backdrop, glassBox, glassField, glassPill, chipGlass, CHIP_ROW } from '../ui';
 import { BlurTarget } from '../blurSafe';
+import { withDashboardTab } from '../shell/shellCore';
 import { IosSegmented, IosSearchBar, IosBadge, IosGroup, IosRow } from '../iosKit';
 import { Btn, OptionChips, usePal } from '../iosMoney';
 import { AdaptCard as Card, Caption, BigFigure, Status, Tile, MBtn, InCardCtx } from '../iosDaily';
@@ -1256,15 +1257,6 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
         ) : <PageHeader kicker="Money" title="Daily Expenses" style={{ marginBottom: 6 }} right={headRight} />}
       </View>
 
-      {/* The screen's own tabs as small chips (Money Hub has one pill bar, at the foot of the app, for its main tabs). */}
-      {!inSettings && (
-        <KitChipRow style={{ paddingHorizontal: 12, marginBottom: 2 }}>
-          {(t.ios ? NEW_TABS.filter((x) => x[0] !== 'settings') : EXPENSE_TABS).map(([key, label]) => (
-            <KitChip key={key} label={label} selected={(t.ios ? barTabOf(activeTab) : activeTab) === key} onPress={() => setActiveTab(key)} />
-          ))}
-        </KitChipRow>
-      )}
-
       {/* What the dock blurs on a build with expo-blur (src/blurSafe.js); nothing extra on one without. */}
       <BlurTarget style={{ flex: 1 }}>
       {activeTab === 'all' ? (
@@ -2019,12 +2011,12 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
       )}
       </BlurTarget>
 
-      {/* One Add button, in the same place on every tab (the bar's old + in the middle is this button now). */}
-      {!inSettings && <Pressable
+      {/* One Add button, in the same place on every tab (iOS: the + in the middle of the bar instead). */}
+      {!t.ios && !inSettings && <Pressable
         onPress={() => navigation.navigate('AddTransaction', {})}
         style={({ pressed }) => ({
           position: 'absolute', right: 20, bottom: fabBottom, height: 56, paddingLeft: 18, paddingRight: 22, borderRadius: 28, flexDirection: 'row',
-          backgroundColor: t.ios ? L.primary : K.bar, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1,
+          backgroundColor: K.bar, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1,
           shadowColor: K.bar, shadowOpacity: t.ios ? 0.18 : 0.35, shadowRadius: 12, shadowOffset: { width: 0, height: 8 }, elevation: liftOf(6),
         })}
         accessibilityRole="button"
@@ -2040,6 +2032,29 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
           <Pressable accessibilityRole="button" accessibilityLabel={tr('Clear')} onPress={() => setCatSel([])} hitSlop={10}><Text style={{ color: L.onPrimary, fontSize: t.fs(15), fontWeight: '700' }}>{tr('Clear')}</Text></Pressable>
         </View>
       )}
+      {/* Money Hub: the five main tabs are hidden here. This screen's own bar starts with a small icon that returns to the Dashboard. */}
+      {inSettings ? (
+        <BottomTabs
+          tabs={withDashboardTab([{ key: 'settings', label: 'Settings', icon: 'config' }])}
+          look={{ center: L.primary, centerInk: L.onPrimary, active: L.primary }}
+          value="settings"
+          onChange={(key) => { if (key === '__dashboard') onSection?.('dashboard'); }}
+        />
+      ) : t.ios ? (
+        <BottomTabs
+          tabs={withDashboardTab([{ key: 'home', label: 'Home', icon: 'dashboard' }, { key: 'all', label: 'Transactions', icon: 'list' }, { key: '__add', label: 'Add', center: true }, { key: 'manage', label: 'Accounts', icon: 'book' }, { key: 'insights', label: 'Insights', icon: 'chart' }])}
+          look={{ center: L.primary, centerInk: L.onPrimary, active: L.primary }}
+          value={barTabOf(activeTab)}
+          onChange={(key) => (key === '__dashboard' ? onSection?.('dashboard') : key === '__add' ? navigation.navigate('AddTransaction', {}) : setActiveTab(key))}
+        />
+      ) : (
+      <BottomTabs
+        tabs={withDashboardTab([{ key: 'dashboard', label: 'Overview', icon: 'overview' }, { key: 'all', label: 'Transactions', icon: 'list' }, { key: 'insights', label: 'Insights', icon: 'chart' }, { key: 'manage', label: 'Manage', icon: 'config' }])}
+        value={activeTab}
+        onChange={(key) => (key === '__dashboard' ? onSection?.('dashboard') : setActiveTab(key))}
+      />
+      )}
+
       <UndoBar key={undo?.id} message={undo?.message} onAction={() => undo && runPendingUndo('Expenses', undo.id)} onDone={() => setUndo(null)} above={BOTTOM_BAR_SPACE} />
 
       {t.ios && <Sheet visible={multiOpen} onClose={() => setMultiOpen(false)} title="Filters" full>

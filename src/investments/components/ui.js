@@ -1,9 +1,8 @@
-import { Children, Fragment, useContext } from 'react';
+import { Children, Fragment } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../theme';
 import TabIcon from './TabIcon';
 import { useKeyboardVisible } from './BottomTabBar';
-import { TabChipsCtx } from './tabChipsCtx';
 
 // ---------------------------------------------------------------- text ------
 
@@ -14,13 +13,7 @@ export function Muted({ children, style, numberOfLines }) {
 
 export function LargeTitle({ children }) {
   const t = useTheme();
-  const chips = useContext(TabChipsCtx);      // the page's tabs as chips, right under the title
-  return (
-    <>
-      <Text accessibilityRole="header" style={[styles.largeTitle, { color: t.text }]} numberOfLines={1}>{children}</Text>
-      {chips}
-    </>
-  );
+  return <Text accessibilityRole="header" style={[styles.largeTitle, { color: t.text }]} numberOfLines={1}>{children}</Text>;
 }
 
 /** Small upper-case caption above a group, as in iOS settings. */

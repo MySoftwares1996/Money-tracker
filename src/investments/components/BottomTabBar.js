@@ -24,7 +24,7 @@ export function useKeyboardVisible() {
   return visible;
 }
 
-export default function BottomTabBar({ tab, onChange }) {
+export default function BottomTabBar({ tab, onChange, onHome }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardVisible();
@@ -32,6 +32,11 @@ export default function BottomTabBar({ tab, onChange }) {
   return (
     <View style={{ paddingHorizontal: 12, paddingTop: 6, paddingBottom: Math.max(insets.bottom, 10) }}>
       <View accessibilityRole="tablist" style={[styles.bar, { backgroundColor: t.surface, shadowColor: '#0f172a' }]}>
+        {onHome ? (
+          <Pressable onPress={onHome} accessibilityRole="button" accessibilityLabel="Dashboard" style={({ pressed }) => [styles.item, { opacity: pressed ? 0.6 : 1 }]}>
+            <TabIcon name="appHome" color={t.muted} size={23} />
+          </Pressable>
+        ) : null}
         {TABS.map((x) => {
           const active = x.id === tab;
           const color = active ? t.accent : t.muted;
