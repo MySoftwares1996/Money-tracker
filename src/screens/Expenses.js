@@ -1218,6 +1218,7 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
           case 'goals': close(); setGoalsOpen(true); break;
           case 'lists': close(); setMoreSheet('lists'); break;
           case 'rules': close(); setMoreSheet('rules'); break;
+          case 'accounts': onSection ? onSection('expenses') : null; setActiveTab('manage'); break;
           case 'dups': setDupOpen(true); break;
           case 'smsFrom': setSmsFromOpen(true); break;
           case 'smsNow': readMessagesNow(); break;

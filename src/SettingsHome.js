@@ -12,6 +12,7 @@ import { View, Text, Pressable, TextInput, BackHandler } from 'react-native';
 import { Sheet } from './ui';
 import { IosGroup, IosRow, IosSwitch } from './iosKit';
 import { SettingTile } from './widgetKit/Tiles';
+import { dataGlance, cardsGlance, remindersGlance } from './settingsGlanceCore';
 import { Chip, ChipRow } from './kit/Chip';
 import { useTheme } from './theme';
 import { useExpensesLook } from './expensesLook';
@@ -44,9 +45,9 @@ function Quick({ title, sub, on, onToggle }) {
 
 /** One of the six cards, as a pastel tile of the Widgets look: a name, what is inside, a faint symbol. Tapping opens its page. */
 const TILE_OF = { orange: 'orange', indigo: 'indigo', green: 'green', blue: 'blue', purple: 'purple', gray: 'slate' };
-function Card({ icon, tint, title, sub, onPress }) {
+function Card({ icon, tint, title, value, sub, onPress }) {
   const t = useTheme();
-  return <SettingTile style={{ width: '48.5%' }} grad={TILE_OF[tint] || 'violet'} title={tr(title)} sub={sub} mark={icon} onPress={onPress} fs={t.fs} />;
+  return <SettingTile style={{ width: '48.5%' }} grad={TILE_OF[tint] || 'violet'} title={tr(title)} value={value} sub={sub} mark={icon} onPress={onPress} fs={t.fs} />;
 }
 
 /** A group of rows. `rows`: [{ key, icon, title, sub, value, onPress, switchValue, onSwitch, warn }]. */
@@ -130,6 +131,7 @@ export default function SettingsHome({ data, mk, isAll, monthName, budget, revie
 
   const rowsOf = (key) => groups.find((g) => g.key === key)?.rows || [];
   const places = plan ? placesOf(plan) : { phone: false, drive: false };
+  const glance = dataGlance(data); const cardsInfo = cardsGlance(data); const remInfo = remindersGlance(data, review);
   const toggleAuto = (v) => {
     if (v && !(places.phone || places.drive)) return go('backup');   // choose where to back up first
     savePlan({ enabled: v }).then(setPlan).catch(() => {});
@@ -188,6 +190,10 @@ export default function SettingsHome({ data, mk, isAll, monthName, budget, revie
             <Quick title="Auto backup" sub={plan && plan.enabled ? (plan.everyDays === 1 ? tr('Daily') : `${plan.everyDays} ${tr('days')}`) : tr('Off')} on={plan && plan.enabled} onToggle={toggleAuto} />
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, marginBottom: 12 }}>
+            <Card icon="☁️" tint="blue" title="Backup" value={backedUp ? words.last : tr('Never')} sub={places.phone || places.drive ? [places.phone ? tr('This phone') : '', places.drive ? 'Google Drive' : ''].filter(Boolean).join(' · ') : tr('No place chosen yet')} onPress={() => go('backup')} />
+            <Card icon="🗂️" tint="indigo" title="My data" value={`${glance.entries} ${tr('entries')}`} sub={`${glance.accounts} ${tr('accounts')} · ${glance.loans} ${tr('loans')}`} onPress={() => setPage('data')} />
+            <Card icon="💳" tint="orange" title="Credit cards" value={String(cardsInfo.count)} sub={cardsInfo.count ? trf('{n} with a limit set', { n: cardsInfo.withLimit }) : tr('None added yet')} onPress={() => go('accounts')} />
+            <Card icon="⏰" tint="green" title="Reminders" value={remInfo.review ? remInfo.review : tr('Off')} sub={`${tr('Daily review')} · ${trf('{n} repeating', { n: remInfo.repeating })}`} onPress={() => go('remind')} />
             {Object.entries(PAGES).map(([key, p]) => <Card key={key} icon={p.icon} tint={p.tint} title={p.title} sub={p.sub} onPress={() => setPage(key)} />)}
           </View>
         </>
