@@ -32,13 +32,12 @@ const REVIEW_TIMES = ['19:00', '20:00', '21:00', '22:00', '23:00'];
 function Quick({ title, sub, on, onToggle }) {
   const t = useTheme();
   const k = t.iosTok;
+  // The name gets the whole width (two lines at most), the line under it, then the switch: nothing is cut short beside a wide switch.
   return (
     <View style={{ flex: 1, backgroundColor: k.group, borderRadius: 16, borderWidth: k.dark ? 0 : 1, borderColor: k.sep, padding: 12 }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Text numberOfLines={2} style={{ flex: 1, color: k.label, fontSize: t.fs(13), fontWeight: '700', paddingRight: 6 }}>{tr(title)}</Text>
-        <IosSwitch value={!!on} onValueChange={onToggle} accessibilityLabel={tr(title)} />
-      </View>
-      <Text numberOfLines={1} style={{ color: k.secondary, fontSize: t.fs(11), marginTop: 4 }}>{sub}</Text>
+      <Text numberOfLines={2} style={{ color: k.label, fontSize: t.fs(13), fontWeight: '700' }}>{tr(title)}</Text>
+      <Text numberOfLines={1} style={{ color: k.secondary, fontSize: t.fs(11.5), marginTop: 2, marginBottom: 8 }}>{sub}</Text>
+      <View style={{ alignItems: 'flex-start' }}><IosSwitch value={!!on} onValueChange={onToggle} accessibilityLabel={tr(title)} /></View>
     </View>
   );
 }
