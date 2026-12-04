@@ -11,7 +11,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, Pressable, TextInput, BackHandler } from 'react-native';
 import { Sheet } from './ui';
 import { IosGroup, IosRow, IosSwitch } from './iosKit';
-import { tintFor } from './iosChrome';
+import { SettingTile } from './widgetKit/Tiles';
 import { Chip, ChipRow } from './kit/Chip';
 import { useTheme } from './theme';
 import { useExpensesLook } from './expensesLook';
@@ -42,20 +42,11 @@ function Quick({ title, sub, on, onToggle }) {
   );
 }
 
-/** One of the six cards: a coloured symbol, a name and what is inside. Tapping opens its page. */
+/** One of the six cards, as a pastel tile of the Widgets look: a name, what is inside, a faint symbol. Tapping opens its page. */
+const TILE_OF = { orange: 'orange', indigo: 'indigo', green: 'green', blue: 'blue', purple: 'purple', gray: 'slate' };
 function Card({ icon, tint, title, sub, onPress }) {
   const t = useTheme();
-  const k = t.iosTok;
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${tr(title)}. ${sub}`} onPress={onPress}
-      style={({ pressed }) => ({ width: '48.5%', backgroundColor: pressed ? k.pressed : k.group, borderRadius: 18, borderWidth: k.dark ? 0 : 1, borderColor: k.sep, padding: 14, minHeight: 112 })}>
-      <View style={{ width: 38, height: 38, borderRadius: 11, backgroundColor: tintFor(t, tint), alignItems: 'center', justifyContent: 'center', marginBottom: 10 }}>
-        <Text style={{ fontSize: t.fs(20) }}>{icon}</Text>
-      </View>
-      <Text numberOfLines={1} style={{ color: k.label, fontSize: t.fs(15.5), fontWeight: '700' }}>{tr(title)}</Text>
-      <Text numberOfLines={2} style={{ color: k.secondary, fontSize: t.fs(12), marginTop: 2 }}>{sub}</Text>
-    </Pressable>
-  );
+  return <SettingTile style={{ width: '48.5%' }} grad={TILE_OF[tint] || 'violet'} title={tr(title)} sub={sub} mark={icon} onPress={onPress} fs={t.fs} />;
 }
 
 /** A group of rows. `rows`: [{ key, icon, title, sub, value, onPress, switchValue, onSwitch, warn }]. */

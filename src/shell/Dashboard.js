@@ -2,8 +2,8 @@
  * Dashboard: the three parts of the app at a glance - this month's spending, the loans position and the portfolio - each a card
  * that opens its tab. Everything is read from the data the other tabs already keep; nothing is entered here.
  */
-import React, { useMemo } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { PermissionsAndroid, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStore, inr } from '../store';
 import { useTheme } from '../theme';
@@ -12,6 +12,13 @@ import { tr, trf } from '../i18n';
 import { Hero } from '../detailKit';
 import { expenseFigures, loanFigures, dueSoonCards, monthInsights, attentionItems } from './dashboardCore';
 import { useNavigation } from '@react-navigation/native';
+import { arrangeCards, moveCard, toggleCard, setupSteps } from '../dashboardCards';
+import { loadPlan } from '../autoBackup';
+import { placesOf } from '../backupSchedule';
+import { smsInBuild } from '../storeFlavor';
+import { Sheet } from '../ui';
+import { Chip, ChipRow } from '../kit/Chip';
+import { IosSwitch } from '../iosKit';
 import { dueBadge } from '../cardAccountCore';
 import { blend } from '../theme';
 import BankLogo from '../BankLogo';
@@ -29,7 +36,7 @@ function Card({ onPress, label, children }) {
 }
 
 export default function Dashboard({ onGo }) {
-  const { data } = useStore();
+  const { data, update } = useStore();
   const { state } = useInvestStore();
   const t = useTheme();
   const L = useExpensesLook();
@@ -53,44 +60,46 @@ export default function Dashboard({ onGo }) {
   const loanSub = ln.net < 0 ? trf('You owe {amt} more than you are owed.', { amt: inr(Math.abs(ln.net)) }) : ln.net > 0 ? trf('You are owed {amt} more than you owe.', { amt: inr(ln.net) }) : tr('Even.');
   const gainUp = pf.gain >= 0;
 
-  return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: L.bg }} edges={['top', 'left', 'right']}>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 6, paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
-        <Text accessibilityRole="header" style={{ color: k.label, fontSize: t.fs(24), fontWeight: '700', letterSpacing: 0.3, marginBottom: 10, marginLeft: 4 }}>{tr('Dashboard')}</Text>
-
-        {att.length ? (
-          <View style={{ backgroundColor: L.card, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, marginBottom: 10 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
-              <Text style={{ flex: 1, color: L.secondary, fontSize: t.fs(10.5), fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase' }}>{tr('Needs attention')}</Text>
-              <View accessible accessibilityLabel={`${att.length} ${tr('items')}`} style={{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, backgroundColor: k.red, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: t.fs(12), fontWeight: '700' }}>{att.length}</Text></View>
-            </View>
-            {att.map((a, i) => {
-              const tone = a.tone === 'red' ? k.red : a.tone === 'purple' ? k.icons.purple : k.icons.orange;
-              return (
-                <Pressable key={a.key} accessibilityRole="button" accessibilityLabel={`${tr(a.title)}${a.amount ? ` ${inr(a.amount)}` : ''}`} onPress={() => onGo(a.go)} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderTopWidth: i ? 1 : 0, borderTopColor: L.hair }}>
-                  <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: tone, marginRight: 10 }} />
-                  <View style={{ flex: 1 }}>
-                    <Text numberOfLines={1} style={{ color: L.ink, fontSize: t.fs(14), fontWeight: '700' }}>{a.amount ? `${tr(a.title)} · ${inr(a.amount)}` : tr(a.title)}</Text>
-                    <Text numberOfLines={1} style={{ color: a.tone === 'red' ? k.red : L.secondary, fontSize: t.fs(11.5) }}>{tr(a.sub)}</Text>
-                  </View>
-                  <Text style={{ color: L.secondary, fontSize: t.fs(20) }}>›</Text>
-                </Pressable>
-              );
-            })}
+  const layout = (data.settings && data.settings.dashCards) || {};
+  const cards = arrangeCards(layout);
+  const blocks = {
+    attention: (
+        att.length ? (
+        <View style={{ backgroundColor: L.card, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, marginBottom: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
+            <Text style={{ flex: 1, color: L.secondary, fontSize: t.fs(10.5), fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase' }}>{tr('Needs attention')}</Text>
+            <View accessible accessibilityLabel={`${att.length} ${tr('items')}`} style={{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, backgroundColor: k.red, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: t.fs(12), fontWeight: '700' }}>{att.length}</Text></View>
           </View>
-        ) : null}
-
+          {att.map((a, i) => {
+            const tone = a.tone === 'red' ? k.red : a.tone === 'purple' ? k.icons.purple : k.icons.orange;
+            return (
+              <Pressable key={a.key} accessibilityRole="button" accessibilityLabel={`${tr(a.title)}${a.amount ? ` ${inr(a.amount)}` : ''}`} onPress={() => onGo(a.go)} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderTopWidth: i ? 1 : 0, borderTopColor: L.hair }}>
+                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: tone, marginRight: 10 }} />
+                <View style={{ flex: 1 }}>
+                  <Text numberOfLines={1} style={{ color: L.ink, fontSize: t.fs(14), fontWeight: '700' }}>{a.amount ? `${tr(a.title)} · ${inr(a.amount)}` : tr(a.title)}</Text>
+                  <Text numberOfLines={1} style={{ color: a.tone === 'red' ? k.red : L.secondary, fontSize: t.fs(11.5) }}>{tr(a.sub)}</Text>
+                </View>
+                <Text style={{ color: L.secondary, fontSize: t.fs(20) }}>›</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null
+    ),
+    search: (
         <Pressable accessibilityRole="search" accessibilityLabel={tr('Search expenses')} onPress={() => onGo('expenses')} style={{ height: 38, borderRadius: k.searchRadius, backgroundColor: k.fill, paddingHorizontal: 12, marginBottom: 10, justifyContent: 'center' }}>
           <Text style={{ color: k.secondary, fontSize: t.fs(15) }}>{tr('Search expenses, loans, holdings…')}</Text>
         </Pressable>
-
+    ),
+    spend: (
         <Card label="Open Expenses" onPress={() => onGo('expenses')}>
           <Hero label="Spent this month" value={inr(ex.spent)} colour={ex.over > 0 ? H.over : undefined} sub={spendSub}
             bar={ex.hasBudget ? { pct: ex.spent / ex.budget, colour: ex.over > 0 ? H.over : (ex.spent / ex.budget >= 0.8 ? k.icons.orange : undefined) } : undefined}
             cells={[{ label: tr('Today'), value: inr(ex.today) }, { label: tr('Budget'), value: ex.hasBudget ? inr(ex.budget) : '—' }]} />
         </Card>
-
-        {ins.any || ins.earned > 0 ? (
+    ),
+    insights: (
+        ins.any || ins.earned > 0 ? (
           <Card label="Open Expenses" onPress={() => onGo('expenses')}>
             <View style={{ backgroundColor: L.card, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, marginBottom: 10 }}>
               <Text style={{ color: L.secondary, fontSize: t.fs(10.5), fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase', marginBottom: 6 }}>{tr('This month vs last')}</Text>
@@ -114,9 +123,10 @@ export default function Dashboard({ onGo }) {
               ))}
             </View>
           </Card>
-        ) : null}
-
-        {due.length ? (
+        ) : null
+    ),
+    due: (
+        due.length ? (
           <Card label="Credit card bills due soon" onPress={() => onGo('expenses')}>
             <View style={{ backgroundColor: L.card, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, marginBottom: 10 }}>
               <Text style={{ color: L.secondary, fontSize: t.fs(10.5), fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase', marginBottom: 4 }}>{tr('Due soon')}</Text>
@@ -143,19 +153,88 @@ export default function Dashboard({ onGo }) {
               })}
             </View>
           </Card>
-        ) : null}
-
+        ) : null
+    ),
+    loans: (
         <Card label="Open Loans" onPress={() => onGo('loans')}>
           <Hero label="Loans: net position" value={`${ln.net < 0 ? '−' : ''}${inr(Math.abs(ln.net))}`} colour={ln.net < 0 ? H.over : H.live} sub={loanSub}
             cells={[{ label: tr('I will get'), value: inr(ln.get), colour: H.live }, { label: tr('I have to pay'), value: inr(ln.pay), colour: H.over }]} />
         </Card>
-
+    ),
+    invest: (
         <Card label="Open Investments" onPress={() => onGo('investments')}>
           <Hero label="Investments: net worth" value={holdings ? moneyShort(pf.net) : '—'}
             sub={holdings ? `${gainUp ? '▲' : '▼'} ${moneyShort(Math.abs(pf.gain))} ${tr('overall')}` : tr('Nothing added yet')}
             cells={[{ label: tr('Invested'), value: holdings ? moneyShort(pf.invested) : '—' }, { label: tr('Holdings'), value: String(holdings) }]} />
         </Card>
+    ),
+  };
+  const [arrange, setArrange] = useState(false);
+  const [facts, setFacts] = useState({ backupPlace: false, smsOn: false, smsPossible: false });
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      let backupPlace = false; let smsOn = false;
+      try { const p = await loadPlan(); const pl = placesOf(p); backupPlace = pl.phone || pl.drive; } catch (e) { /* the step just stays open */ }
+      const smsPossible = smsInBuild();
+      try { if (smsPossible && Platform.OS === 'android') smsOn = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.READ_SMS); } catch (e) { /* the step just stays open */ }
+      if (live) setFacts({ backupPlace, smsOn, smsPossible });
+    })();
+    return () => { live = false; };
+  }, [data.expenses?.txns?.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const steps = useMemo(() => setupSteps(data, facts, new Date()), [data, facts]);
+  const todo = steps.filter((x) => !x.done);
+  const showSetup = !(data.settings && data.settings.setupHidden) && todo.length > 0;
+  const hideSetup = () => update((db) => ({ ...db, settings: { ...db.settings, setupHidden: true } }));
+  const setLayout = (next) => update((db) => ({ ...db, settings: { ...db.settings, dashCards: next } }));
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: L.bg }} edges={['top', 'left', 'right']}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 6, paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
+        <Text accessibilityRole="header" style={{ color: k.label, fontSize: t.fs(24), fontWeight: '700', letterSpacing: 0.3, marginBottom: 10, marginLeft: 4 }}>{tr('Dashboard')}</Text>
+
+        {showSetup ? (
+          <View style={{ backgroundColor: L.card, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12, marginBottom: 10 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Text style={{ flex: 1, color: L.ink, fontSize: t.fs(15), fontWeight: '700' }}>{tr('Set up Money Hub')}</Text>
+              <Text style={{ color: L.secondary, fontSize: t.fs(12) }}>{trf('{done} of {all}', { done: steps.length - todo.length, all: steps.length })}</Text>
+            </View>
+            <View style={{ height: 6, borderRadius: 3, backgroundColor: L.hair, marginVertical: 8, overflow: 'hidden' }}><View style={{ width: `${Math.round(((steps.length - todo.length) / steps.length) * 100)}%`, height: 6, borderRadius: 3, backgroundColor: k.green }} /></View>
+            {steps.map((x) => (
+              <Pressable key={x.key} accessibilityRole="button" accessibilityLabel={`${tr(x.title)}${x.done ? `, ${tr('done')}` : ''}`} onPress={x.done ? undefined : () => onGo(x.go)} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8 }}>
+                <View style={{ width: 22, height: 22, borderRadius: 11, marginRight: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: x.done ? k.green : 'transparent', borderWidth: x.done ? 0 : 2, borderColor: L.hair }}>{x.done ? <Text style={{ color: '#fff', fontSize: t.fs(13), fontWeight: '800' }}>✓</Text> : null}</View>
+                <View style={{ flex: 1 }}>
+                  <Text numberOfLines={1} style={{ color: x.done ? L.secondary : L.ink, fontSize: t.fs(14), fontWeight: x.done ? '400' : '700' }}>{tr(x.title)}</Text>
+                  {!x.done ? <Text numberOfLines={1} style={{ color: L.secondary, fontSize: t.fs(11.5) }}>{tr(x.sub)}</Text> : null}
+                </View>
+                {!x.done ? <Text style={{ color: k.blue, fontSize: t.fs(13), fontWeight: '700' }}>{tr('Go')}</Text> : null}
+              </Pressable>
+            ))}
+            <ChipRow style={{ marginTop: 6 }}><Chip label="Hide this checklist" onPress={hideSetup} /></ChipRow>
+          </View>
+        ) : null}
+
+        {cards.filter((c) => c.shown).map((c) => <React.Fragment key={c.key}>{blocks[c.key]}</React.Fragment>)}
+
+        <ChipRow style={{ justifyContent: 'center', marginTop: 4 }}><Chip label="Arrange cards" onPress={() => setArrange(true)} /></ChipRow>
       </ScrollView>
+
+      <Sheet visible={arrange} onClose={() => setArrange(false)} title={tr('Arrange Dashboard')}>
+        <View>
+          <Text style={{ color: L.secondary, fontSize: t.fs(12.5), marginBottom: 8 }}>{tr('Switch a card off to hide it, and use the arrows to move it.')}</Text>
+          {cards.map((c, i) => (
+            <View key={c.key} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 6 }}>
+              <Text numberOfLines={1} style={{ flex: 1, color: L.ink, fontSize: t.fs(14.5) }}>{tr(c.label)}</Text>
+              <ChipRow>
+                <Chip label="▲" onPress={i === 0 ? undefined : () => setLayout(moveCard(layout, c.key, -1))} accessibilityLabel={`${tr('Move up')} ${tr(c.label)}`} />
+                <Chip label="▼" onPress={i === cards.length - 1 ? undefined : () => setLayout(moveCard(layout, c.key, 1))} accessibilityLabel={`${tr('Move down')} ${tr(c.label)}`} />
+              </ChipRow>
+              <View style={{ marginLeft: 10 }}><IosSwitch value={c.shown} onValueChange={() => setLayout(toggleCard(layout, c.key))} accessibilityLabel={tr(c.label)} /></View>
+            </View>
+          ))}
+          <ChipRow style={{ justifyContent: 'center', marginTop: 10 }}><Chip label="Show all, original order" onPress={() => setLayout({ hidden: [], order: [] })} /></ChipRow>
+        </View>
+      </Sheet>
     </SafeAreaView>
   );
 }
