@@ -1,5 +1,11 @@
 # Working on this project
 
+## Owner's rule: no build without the owner's approval
+
+Never start a build, of any kind, without the owner's say-so: Build APK, Publish OTA update, Play bundle, or any other workflow that
+builds or publishes. When a change needs a build, **hold it, tell the owner what is waiting and why, and ask**. Only after the owner
+approves, start it. Merging or pushing to `main` starts nothing, so code can be pushed while a build is held. One approval covers one run.
+
 ## Owner's rule: preview every change first, as images AND a video
 
 For every new change that can be seen in the app (a screen, a layout, a colour, an animation, a new step), show the owner a
