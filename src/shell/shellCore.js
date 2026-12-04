@@ -1,6 +1,6 @@
 /** The app's five tabs and where Back goes from each (the pure part of MainTabs.js). */
 export const MAIN_TABS = [
-  { key: 'dashboard', label: 'Dashboard', icon: 'overview' },
+  { key: 'dashboard', label: 'Dashboard', icon: 'hub' },
   { key: 'expenses', label: 'Expenses', icon: 'register' },
   { key: 'loans', label: 'Loans', icon: 'person' },
   { key: 'investments', label: 'Investments', icon: 'trend' },
@@ -23,7 +23,7 @@ export const startSection = (route) => (route && route.params && route.params.ta
  * Inside a section the five main tabs are hidden; the section's own bottom bar starts with this one small icon that returns to the
  * Dashboard, where the five main tabs are.
  */
-export const DASHBOARD_TAB = { key: '__dashboard', label: 'Dashboard', icon: 'overview' };
+export const DASHBOARD_TAB = { key: '__dashboard', label: 'Dashboard', icon: 'hub' };
 
 /** A section's bar items with the way back to the Dashboard in front. */
 export const withDashboardTab = (tabs) => [DASHBOARD_TAB, ...tabs];

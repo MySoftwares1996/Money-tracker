@@ -106,7 +106,7 @@ function LoanTabBar({ tab, onTab, onAdd, onHome }) {
     <View style={{ flexDirection: 'row', alignItems: 'center', marginHorizontal: -8 }}>
       {onHome ? (
         <Pressable accessibilityRole="button" accessibilityLabel={tr('Dashboard')} onPress={onHome} style={{ flex: 0.8, minHeight: 46, alignItems: 'center', justifyContent: 'center' }}>
-          <TabIcon name="overview" size={22} color={k.secondary} />
+          <TabIcon name="hub" size={22} color={k.secondary} />
           <Text numberOfLines={1} style={{ color: k.secondary, fontSize: t.fs(10.5), fontWeight: '500', marginTop: 2 }}>{tr('Dashboard')}</Text>
         </Pressable>
       ) : null}
