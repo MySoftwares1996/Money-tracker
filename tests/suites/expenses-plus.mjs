@@ -77,6 +77,13 @@ export async function run({ ck, section }) {
   const shot = parsePaymentShot(['Payment successful', '₹1,250', 'Paid to', 'Sri Lakshmi Stores', 'UPI Transaction ID 1234567890', '30 Oct 2026, 3:01 pm']);
   ck('a UPI "paid" screenshot gives the amount and the payee', shot.amount === 1250 && shot.party === 'Sri Lakshmi Stores' && !shot.failed);
   ck('a failed payment is said to be failed; "To: name" on one line works', parsePaymentShot(['Payment failed', '₹500', 'To: Ravi Kumar']).failed && parsePaymentShot(['₹500', 'To: Ravi Kumar']).party === 'Ravi Kumar');
+  const pp = parsePaymentShot(['3:25 pm on 04 Dec 2026', 'Paid to', 'SG SRI SAI RAM MEDICAL AND ₹20', 'G', 'SBIBHIM.INSTANT5845@sbipay', 'Transfer Details', 'Message', 'StaticQR', 'PhonePe Transaction ID', 'T2612041524593833943743', 'Debited from', '356139XXXXXXXX09 ₹20', 'UTR: 955791488382']);
+  ck('PhonePe: the name loses its avatar letters and the amount, the wrapped letter is kept', pp.amount === 20 && pp.party === 'SRI SAI RAM MEDICAL AND G' && !pp.income);
+  ck('PhonePe: the UTR is the reference, the app is named, the date and time are read', pp.ref === '955791488382' && pp.app === 'PhonePe' && new Date(pp.at).getFullYear() === 2026 && new Date(pp.at).getMonth() === 11 && new Date(pp.at).getHours() === 15 && new Date(pp.at).getMinutes() === 25);
+  const gp = parsePaymentShot(['₹500', 'Completed', 'Dec 4, 2026, 9:05 AM', 'Paid to Ravi Kumar', 'Google transaction ID', 'CICAgIC1234567890']);
+  ck('Google Pay: the name on the "Paid to" row, the date in month-first form, the transaction id when there is no UTR', gp.party === 'Ravi Kumar' && gp.ref === 'CICAgIC1234567890' && gp.app === 'Google Pay' && new Date(gp.at).getHours() === 9);
+  const inc = parsePaymentShot(['Money received', '₹1,500', 'Received from', 'Anita Rao', '4 Dec 2026, 11:10 am', 'UPI Ref No 123456789012', 'Paytm']);
+  ck('Paytm: money received is income from the sender', inc.income === true && inc.party === 'Anita Rao' && inc.amount === 1500 && inc.app === 'Paytm' && inc.ref === '123456789012' && new Date(inc.at).getHours() === 11);
   const sum = makeShareSummary({ txns: [sp(1000, now, { category: 'Food', party: 'Secret shop', note: 'private' })] }, '2026-10', 'Ravi');
   ck('the family summary has totals only: no payees or notes', sum.total === 1000 && sum.byCategory.Food === 1000 && !JSON.stringify(sum).includes('Secret') && !JSON.stringify(sum).includes('private'));
   const back = parseShareSummary(JSON.stringify(sum));

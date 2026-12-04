@@ -254,10 +254,33 @@ export function healthScore({ budget = 0, spent = 0, income = 0, uncategorisedCo
 const UPI_PAYEE = /^(?:paid to|sent to|payment to|to|paying|transferred to|money sent to)\b\s*[:-]?\s*(.*)$/i;
 const AMOUNT_TOKEN = /₹\s*([\d,]+(?:\.\d{1,2})?)|(?:rs\.?|inr)\s*([\d,]+(?:\.\d{1,2})?)/i;
 
+const INCOME_FROM = /^(?:received from|money received from|payment received from|credited by|paid by|from)\b\s*[:-]?\s*(.*)$/i;
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const TIME_TOKEN = /(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap]\.?m\.?)?/i;
+
+/** The date and time on a payment screen ("03:25 pm on 04 Dec 2026", "4 Dec 2026, 3:25 PM", "Dec 4, 2026") as an ISO string, or null. */
+function shotDate(clean) {
+  for (let i = 0; i < clean.length; i++) {
+    const r = clean[i];
+    let d; let mo; let y;
+    let m = r.match(/(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,9})\.?,?\s+(\d{4})/);
+    if (m) { d = +m[1]; mo = MONTHS.indexOf(m[2].slice(0, 3).toLowerCase()); y = +m[3]; }
+    else { m = r.match(/([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})/); if (m) { mo = MONTHS.indexOf(m[1].slice(0, 3).toLowerCase()); d = +m[2]; y = +m[3]; } }
+    if (!m || mo < 0 || d < 1 || d > 31) continue;
+    const tm = r.match(TIME_TOKEN) || (clean[i - 1] || '').match(TIME_TOKEN) || (clean[i + 1] || '').match(TIME_TOKEN);
+    let h = 12; let mi = 0;
+    if (tm) { h = +tm[1]; mi = +tm[2]; const ap = (tm[3] || '').toLowerCase().replace(/\./g, ''); if (ap === 'pm' && h < 12) h += 12; if (ap === 'am' && h === 12) h = 0; }
+    const dt = new Date(y, mo, d, h, mi);
+    if (Number.isFinite(dt.getTime()) && dt.getDate() === d) return dt.toISOString();
+  }
+  return null;
+}
+
 /**
- * A UPI app's "paid" screen (PhonePe, Google Pay, Paytm ...) read into { amount, party, failed } from its text rows. The amount
- * is the first ₹ figure (the big one at the top); the payee is the line after or on "Paid to / To". A failed or pending payment
- * is said so, and is not to be saved as spending.
+ * A UPI app's result screen (PhonePe, Google Pay, Paytm ...) read into { amount, party, income, failed, at, ref, app } from its text rows.
+ * The amount is the first ₹ figure; the other side is the line after or on "Paid to / To" (a spend) or "Received from / From" (income).
+ * The date and time, the bank's UTR (else the app's transaction id) and the app are read too. A failed or pending payment is said so,
+ * and is not to be saved. The name's row may carry the amount at its end ("SRI SAI RAM MEDICAL ₹20"): that is cut off.
  */
 export function parsePaymentShot(rows = []) {
   const clean = rows.map((r) => String(r || '').replace(/\s+/g, ' ').trim()).filter(Boolean);
@@ -270,17 +293,39 @@ export function parsePaymentShot(rows = []) {
     const big = clean.map((r) => (/^\d{1,3}(?:,\d{2,3})*(?:\.\d{1,2})?$|^\d+(?:\.\d{1,2})?$/.test(r) ? Number(r.replace(/,/g, '')) : 0)).filter((n) => n > 0 && n < 1000000);
     if (big.length) amount = big[0];
   }
-  let party = null;
-  for (let i = 0; i < clean.length && !party; i++) {
-    const m = clean[i].match(UPI_PAYEE);
-    if (!m) continue;
-    const rest = m[1].trim();
-    const cand = rest && !AMOUNT_TOKEN.test(rest) ? rest : clean[i + 1];
-    if (cand && /[a-z]{2,}/i.test(cand) && !/@/.test(cand)) party = cand.replace(/\s*(?:\(.*\))?$/, '').slice(0, 60);
-  }
+  // The name at row `at` (cut at a trailing amount; a one or two letter row after it is the wrapped end of a long name).
+  const nameAt = (at, text) => {
+    if (!text || !/[a-z]{2,}/i.test(text) || /@/.test(text)) return null;
+    let n = text.replace(/^([A-Z]{2})\s+(?=\1?[A-Z]\w*\s+\w)/, (all, ini, off, str) => (str.slice(all.length)[0] === ini[0] ? '' : all)).replace(/\s*(?:₹|rs\.?|inr)\s*[\d,.]+\s*$/i, '').replace(/\s*(?:\(.*\))?$/, '').trim();
+    if (!n) return null;
+    if (at >= 0 && /^[A-Za-z]{1,2}$/.test(clean[at + 1] || '')) n = `${n} ${clean[at + 1]}`;
+    return n.slice(0, 60);
+  };
+  const find = (re) => {
+    for (let i = 0; i < clean.length; i++) {
+      const m = clean[i].match(re);
+      if (!m) continue;
+      const rest = m[1].trim();
+      const name = rest && !/^(?:₹|rs\.?|inr)?\s*[\d,.]+$/i.test(rest) ? nameAt(-1, rest) : nameAt(i + 1, clean[i + 1]);
+      if (name) return name;
+    }
+    return null;
+  };
+  const spendParty = find(UPI_PAYEE);
+  const incomeParty = spendParty ? null : find(INCOME_FROM);
   const text = clean.join(' ').toLowerCase();
+  const income = !spendParty && (!!incomeParty || /\b(money received|payment received|received from)\b/.test(text));
   const failed = /\b(failed|declined|pending|processing|cancelled)\b/.test(text);
-  return { amount, party, failed };
+  const refAfter = (re) => {
+    for (let i = 0; i < clean.length; i++) {
+      const m = clean[i].match(re);
+      if (m) { const v = m[1] || ((clean[i + 1] || '').match(/^[A-Za-z0-9]{8,}$/) || [null])[0]; if (v) return v; }
+    }
+    return null;
+  };
+  const ref = refAfter(/\b(?:utr|upi ref(?:erence)?(?: no\.?)?|ref(?:erence)? (?:id|no\.?))\b\s*[:#-]?\s*([A-Za-z0-9]{8,})?/i) || refAfter(/\btransaction id\b\s*[:#-]?\s*([A-Za-z0-9]{8,})?/i);
+  const app = /phonepe/i.test(text) ? 'PhonePe' : /google pay|gpay|google transaction id/i.test(text) ? 'Google Pay' : /paytm/i.test(text) ? 'Paytm' : null;
+  return { amount, party: spendParty || incomeParty, income, failed, at: shotDate(clean), ref, app };
 }
 
 /* ---------- a summary to share with family ---------- */
