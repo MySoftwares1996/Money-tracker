@@ -201,18 +201,7 @@ export default function Cards({ navigation, route }) {
     plan.ranked.forEach((x) => { const best = top.has(x.card.id); out[x.card.id] = { best, text: best ? trf('Use today · {n} days', { n: x.days }) : trf('{n} days', { n: x.days }) }; });
     return out;
   }, [plan]);
-  // Right after an unlock the faces fall in at the top; then the card to use today (or the first card) opens by itself, once.
-  const autoOpened = useRef(false);
-  useEffect(() => {
-    if (!unlocked) { autoOpened.current = false; return undefined; }
-    if (autoOpened.current || cards.length === 0 || detail || form) return undefined;
-    const shownFaces = walletFilter(filterCards(cards, query), kind);
-    if (!shownFaces.length) return undefined;
-    const best = plan.ranked.length > 1 ? shownFaces.find((c) => c.id === plan.ranked[0].card.id) : null;
-    const target = best || shownFaces[0];
-    const id = setTimeout(() => { if (autoOpened.current) return; autoOpened.current = true; springExpand(); setExpandedId((cur) => cur || target.id); }, 700 + Math.min(shownFaces.length, 8) * 90);
-    return () => clearTimeout(id);
-  }, [unlocked, cards, plan]); // eslint-disable-line react-hooks/exhaustive-deps
+  // No card opens by itself: the stack stays closed until you tap a face.
   const onWalletGone = useCallback((id) => finishDelete(id), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A bill day chosen: in the add / edit form it is part of the form; on a card's page it is saved on that card at once.
