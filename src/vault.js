@@ -201,7 +201,9 @@ export function clearAllHistory() {
  */
 export async function unlockVault(promptMessage = 'Unlock your passwords') {
   try {
-    const level = await LocalAuthentication.getEnrolledLevelAsync();
+    // Asking which lock the phone has can itself fail on some phones; then the prompt is asked for directly and answers for itself.
+    let level = 1;
+    try { level = await LocalAuthentication.getEnrolledLevelAsync(); } catch (e) { quiet('vault')(e); }
     if (!level) return { ok: true, unprotected: true };   // 0 = nothing enrolled
     const ask = () => LocalAuthentication.authenticateAsync({
       promptMessage,
@@ -217,6 +219,7 @@ export async function unlockVault(promptMessage = 'Unlock your passwords') {
     // Only a real wrong finger, face or PIN counts towards the wait after wrong unlocks. Closing the prompt, a prompt the phone could not show,
     // a time-out or any other system error is not a wrong try (it used to be, which locked the Cards out for minutes without one wrong try).
     const err = String(res.error || '');
+    if (!res.success && /not_enrolled|passcode_not_set/i.test(err)) return { ok: true, unprotected: true };
     return { ok: !!res.success, cancelled: !res.success && !!err && !/authentication_failed/i.test(err), error: err || undefined };
   } catch (e) { quiet('vault')(e);
     return { ok: false, cancelled: true, error: `exception: ${String(e?.message || e || 'unknown')}`.slice(0, 160) };

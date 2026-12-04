@@ -17,4 +17,10 @@ export async function run({ ck, section }) {
   LA.__setError(undefined);
   LA.__set(true, true, true);
   ck('the right finger unlocks', (await unlockVault('x')).ok === true);
+  LA.__setLevelThrows(true);
+  LA.__set(true, true, true);
+  ck('a phone that cannot say its lock level still asks and opens', (await unlockVault('x')).ok === true);
+  LA.__set(true, true, false); LA.__setError('not_enrolled');
+  ck('no lock set is told by the prompt', (await unlockVault('x')).unprotected === true);
+  LA.__setLevelThrows(false); LA.__set(true, true, true); LA.__setError(undefined);
 }
