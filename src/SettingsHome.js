@@ -1,16 +1,17 @@
 /**
  * The Settings tab, laid out for finding things quickly:
  *   - a summary on top (the app and its version, when the last backup was, how much data it holds);
- *   - four big tiles for what is used most: Budget, Loans, Milk & Water and Backup;
+ *   - three quick switches (Daily review, Bank SMS, Auto backup) and six cards (Money, Organise, Bank messages, Backup & data, Look, About) that open a page each;
  *   - a search box that finds a setting by name;
  *   - short groups (Money, Organise, Bank messages, Data, Look) where every row is the same: a symbol, a name, a line under it and an arrow or a switch.
  * Choices (theme, motion, the daily review time) and the import / export tools live one tap inside their row, so no row wraps or carries loose chips.
  * Delete and Reset are alone at the bottom, in red. The figures and actions come from the Expenses screen as props.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, Pressable, TextInput } from 'react-native';
+import { View, Text, Pressable, TextInput, BackHandler } from 'react-native';
 import { Sheet } from './ui';
-import { IosGroup, IosRow } from './iosKit';
+import { IosGroup, IosRow, IosSwitch } from './iosKit';
+import { tintFor } from './iosChrome';
 import { Chip, ChipRow } from './kit/Chip';
 import { useTheme } from './theme';
 import { useExpensesLook } from './expensesLook';
@@ -19,7 +20,7 @@ import { inr } from './store';
 import { Hero } from './detailKit';
 import AppUpdate from './AppUpdate';
 import Constants from 'expo-constants';
-import { loadPlan } from './autoBackup';
+import { loadPlan, savePlan } from './autoBackup';
 import { planWords, placesOf } from './backupSchedule';
 import { duesBreakdown } from './duesBreakdown';
 import { loanLine } from './loanCore';
@@ -27,16 +28,33 @@ import { normaliseAppearance, SHORT_APPEARANCES } from './nightModeCore';
 
 const REVIEW_TIMES = ['19:00', '20:00', '21:00', '22:00', '23:00'];
 
-/** One of the four big tiles: a symbol, a name and one line of status. */
-function Tile({ icon, title, line, warn, onPress }) {
+/** A quick on/off switch at the top: a name, a short line and the switch. */
+function Quick({ title, sub, on, onToggle }) {
   const t = useTheme();
   const k = t.iosTok;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${tr(title)}. ${line}`} onPress={onPress}
-      style={({ pressed }) => ({ width: '48.5%', backgroundColor: pressed ? k.pressed : k.group, borderRadius: k.radius, borderWidth: k.dark ? 0 : 1, borderColor: k.sep, padding: 12, minHeight: 88 })}>
-      <Text style={{ fontSize: t.fs(22) }}>{icon}</Text>
-      <Text numberOfLines={1} style={{ color: k.label, fontSize: t.fs(14), fontWeight: '800', marginTop: 6 }}>{tr(title)}</Text>
-      <Text numberOfLines={2} style={{ color: warn ? k.red : k.secondary, fontSize: t.fs(11.5), marginTop: 1 }}>{line}</Text>
+    <View style={{ flex: 1, backgroundColor: k.group, borderRadius: 16, borderWidth: k.dark ? 0 : 1, borderColor: k.sep, padding: 12 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text numberOfLines={2} style={{ flex: 1, color: k.label, fontSize: t.fs(13), fontWeight: '700', paddingRight: 6 }}>{tr(title)}</Text>
+        <IosSwitch value={!!on} onValueChange={onToggle} accessibilityLabel={tr(title)} />
+      </View>
+      <Text numberOfLines={1} style={{ color: k.secondary, fontSize: t.fs(11), marginTop: 4 }}>{sub}</Text>
+    </View>
+  );
+}
+
+/** One of the six cards: a coloured symbol, a name and what is inside. Tapping opens its page. */
+function Card({ icon, tint, title, sub, onPress }) {
+  const t = useTheme();
+  const k = t.iosTok;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${tr(title)}. ${sub}`} onPress={onPress}
+      style={({ pressed }) => ({ width: '48.5%', backgroundColor: pressed ? k.pressed : k.group, borderRadius: 18, borderWidth: k.dark ? 0 : 1, borderColor: k.sep, padding: 14, minHeight: 112 })}>
+      <View style={{ width: 38, height: 38, borderRadius: 11, backgroundColor: tintFor(t, tint), alignItems: 'center', justifyContent: 'center', marginBottom: 10 }}>
+        <Text style={{ fontSize: t.fs(20) }}>{icon}</Text>
+      </View>
+      <Text numberOfLines={1} style={{ color: k.label, fontSize: t.fs(15.5), fontWeight: '700' }}>{tr(title)}</Text>
+      <Text numberOfLines={2} style={{ color: k.secondary, fontSize: t.fs(12), marginTop: 2 }}>{sub}</Text>
     </Pressable>
   );
 }
@@ -61,7 +79,13 @@ export default function SettingsHome({ data, mk, isAll, monthName, budget, revie
   const [q, setQ] = useState('');
   const [sheet, setSheet] = useState(null);       // 'look' | 'review' | 'transfer'
   const [plan, setPlan] = useState(null);
-  const [advanced, setAdvanced] = useState(false);   // the top level shows five rows; everything else opens with "Advanced"
+  const [page, setPage] = useState(null);   // null = the cards; else one card's page: money | organise | sms | data | look | about
+  // The phone's Back goes from a page to the cards before it leaves Settings.
+  useEffect(() => {
+    if (!page) return undefined;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { setPage(null); return true; });
+    return () => sub.remove();
+  }, [page]);
   useEffect(() => { loadPlan().then(setPlan).catch(() => {}); }, [sheet]);
   const words = plan ? planWords(plan, new Date()) : null;
   const milk = useMemo(() => duesBreakdown(data), [data.expenses, data.deliveries]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -114,53 +138,73 @@ export default function SettingsHome({ data, mk, isAll, monthName, budget, revie
   const match = (r) => `${tr(r.title)} ${r.title} ${r.sub || ''} ${r.words || ''}`.toLowerCase().includes(query);
   const shown = query ? groups.map((g) => ({ ...g, rows: g.rows.filter(match) })).filter((g) => g.rows.length) : groups;
 
+  const rowsOf = (key) => groups.find((g) => g.key === key)?.rows || [];
+  const places = plan ? placesOf(plan) : { phone: false, drive: false };
+  const toggleAuto = (v) => {
+    if (v && !(places.phone || places.drive)) return go('backup');   // choose where to back up first
+    savePlan({ enabled: v }).then(setPlan).catch(() => {});
+  };
+  const PAGES = {
+    money: { title: 'Money', icon: '💰', tint: 'orange', sub: 'Budget, goals, repeats, reminders', body: (
+      <>
+        <Group title="" tint="orange" rows={[topRows[0], topRows[2]]} />
+        <Group title="" tint="orange" rows={rowsOf('money')} />
+      </>) },
+    organise: { title: 'Organise', icon: '🏷️', tint: 'indigo', sub: 'Categories, rules, duplicates', body: <Group title="" tint="indigo" rows={rowsOf('organise')} /> },
+    sms: { title: 'Bank messages', icon: '✉️', tint: 'green', sub: canReadSms ? 'SMS reading, paste' : 'Paste a message', body: <Group title="" tint="green" rows={rowsOf('sms')} /> },
+    data: { title: 'Backup & data', icon: '☁️', tint: 'blue', sub: 'One file for everything', body: (
+      <>
+        <Group title="" tint="blue" rows={rowsOf('data')} />
+        <IosGroup title="Careful" footer={tr('Delete entries removes saved entries of the month or all of them. Reset puts the app back to how it was on day one. Make a backup first.')}>
+          <IosRow compact icon="🗑️" tint="red" title="Delete entries…" destructive onPress={() => go('delete')} />
+          <IosRow compact icon="⚠️" tint="red" title="Reset the app…" destructive onPress={() => go('reset')} />
+        </IosGroup>
+      </>) },
+    look: { title: 'Look', icon: '🎨', tint: 'purple', sub: 'Theme and motion', body: <Group title="" tint="purple" rows={rowsOf('look')} /> },
+    about: { title: 'About', icon: 'ⓘ', tint: 'gray', sub: `v${Constants.expoConfig?.version || ''}, updates`, body: (
+      <>
+        <Hero label="Money Hub" value={`v${Constants.expoConfig?.version || ''}`}
+          sub={backedUp ? `${tr('Last backup')} ${words.last}` : tr('No backup yet. Set one up so nothing is ever lost.')}
+          cells={[{ label: tr('Entries'), value: String(entries) }, { label: tr('Accounts'), value: String(accounts) }, { label: tr('Backup'), value: backedUp ? '✓' : '—', colour: backedUp ? k.green : k.red }]} />
+        <IosGroup title="About"><AppUpdate /></IosGroup>
+      </>) },
+  };
+  const open = page && !query ? PAGES[page] : null;
+
   return (
     <View>
-      {!query && !advanced && (
+      {open && (
         <>
-          <Hero label="Money Hub" value={`v${Constants.expoConfig?.version || ''}`}
-            sub={backedUp ? `${tr('Last backup')} ${words.last}` : tr('No backup yet. Set one up so nothing is ever lost.')} cells={[{ label: tr('Entries'), value: String(entries) }, { label: tr('Accounts'), value: String(accounts) }]} />
-          <Group title="" tint="blue" rows={topRows} />
-          <IosGroup><IosRow compact icon="⚙️" tint="gray" title="Advanced" subtitle="Reminders, bank messages, rules, data, language" onPress={() => setAdvanced(true)} /></IosGroup>
+          <ChipRow style={{ marginBottom: 8 }}><Chip label="‹ Settings" onPress={() => setPage(null)} /></ChipRow>
+          <Text accessibilityRole="header" style={{ color: k.label, fontSize: t.fs(28), fontWeight: '800', marginBottom: 10 }}>{tr(open.title)}</Text>
+          {open.body}
         </>
       )}
-      {!query && advanced && <ChipRow style={{ marginBottom: 8 }}><Chip label="‹ Fewer settings" onPress={() => setAdvanced(false)} /></ChipRow>}
 
-      {!query && advanced && (
+      {!open && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: k.fill, borderRadius: 12, paddingHorizontal: 12, minHeight: 40, marginBottom: 10 }}>
+          <Text style={{ fontSize: t.fs(15), marginRight: 8 }}>🔍</Text>
+          <TextInput accessibilityLabel={tr('Search settings')} value={q} onChangeText={setQ} placeholder={tr('Search settings')} placeholderTextColor={k.secondary} autoCorrect={false}
+            style={{ flex: 1, color: k.label, fontSize: t.fs(14.5), paddingVertical: 8 }} />
+          {!!q && <Pressable accessibilityRole="button" accessibilityLabel={tr('Clear')} hitSlop={8} onPress={() => setQ('')}><Text style={{ color: k.secondary, fontSize: t.fs(16) }}>✕</Text></Pressable>}
+        </View>
+      )}
+
+      {!open && !query && (
         <>
-          <Hero label="Money Hub" value={`v${Constants.expoConfig?.version || ''}`}
-            sub={backedUp ? `${tr('Last backup')} ${words.last}` : tr('No backup yet. Set one up so nothing is ever lost.')}
-            cells={[{ label: tr('Entries'), value: String(entries) }, { label: tr('Accounts'), value: String(accounts) }, { label: tr('Backup'), value: backedUp ? '✓' : '—', colour: backedUp ? L.hero.live : L.hero.ahead }]} />
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8, marginBottom: 12 }}>
-            <Tile icon="💰" title="Budget" line={isAll ? '—' : budget ? `${monthName}: ${inr(budget)}` : `${monthName}: ${tr('not set')}`} warn={!isAll && !budget} onPress={() => go('budget')} />
-            <Tile icon="🤝" title="Loans" line={loanLine(data.loans)} onPress={() => go('loans')} />
-            <Tile icon="🥛" title="Milk & Water" line={hasMilk && milk ? (milk.owed > 0 ? trf('{amt} to pay', { amt: inr(milk.owed) }) : tr('Nothing to pay')) : tr('Set up daily deliveries')} onPress={() => go('milk')} />
-            <Tile icon="💾" title="Backup" line={backedUp ? `${tr('Last')}: ${words.last}` : tr('Not set up yet')} warn={!backedUp} onPress={() => go('backup')} />
+          <View style={{ flexDirection: 'row', gap: 10, marginBottom: 12 }}>
+            <Quick title="Daily review" sub={review.enabled ? review.time : tr('Off')} on={review.enabled} onToggle={(v) => setReview({ enabled: v })} />
+            {canReadSms ? <Quick title="Bank SMS" sub={smsCfg.capture ? tr('Reading') : tr('Off')} on={smsCfg.capture} onToggle={toggleSms} /> : null}
+            <Quick title="Auto backup" sub={plan && plan.enabled ? (plan.everyDays === 1 ? tr('Daily') : `${plan.everyDays} ${tr('days')}`) : tr('Off')} on={plan && plan.enabled} onToggle={toggleAuto} />
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, marginBottom: 12 }}>
+            {Object.entries(PAGES).map(([key, p]) => <Card key={key} icon={p.icon} tint={p.tint} title={p.title} sub={p.sub} onPress={() => setPage(key)} />)}
           </View>
         </>
       )}
 
-      <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: k.fill, borderRadius: 12, paddingHorizontal: 12, minHeight: 40, marginBottom: 10 }}>
-        <Text style={{ fontSize: t.fs(15), marginRight: 8 }}>🔍</Text>
-        <TextInput accessibilityLabel={tr('Search settings')} value={q} onChangeText={setQ} placeholder={tr('Search settings')} placeholderTextColor={k.secondary} autoCorrect={false}
-          style={{ flex: 1, color: k.label, fontSize: t.fs(14.5), paddingVertical: 8 }} />
-        {!!q && <Pressable accessibilityRole="button" accessibilityLabel={tr('Clear')} hitSlop={8} onPress={() => setQ('')}><Text style={{ color: k.secondary, fontSize: t.fs(16) }}>✕</Text></Pressable>}
-      </View>
-
-      {(advanced || !!query) && shown.map((g) => <Group key={g.key} title={g.title} tint={g.tint} rows={g.rows} />)}
+      {!!query && shown.map((g) => <Group key={g.key} title={g.title} tint={g.tint} rows={g.rows} />)}
       {!!query && !shown.length && <Text style={{ color: k.secondary, textAlign: 'center', marginVertical: 24 }}>{tr('No setting matches.')}</Text>}
-
-      {!query && advanced && (
-        <>
-          <IosGroup title="About">
-            <AppUpdate />
-          </IosGroup>
-          <IosGroup title="Careful" footer={tr('Delete entries removes saved entries of the month or all of them. Reset puts the app back to how it was on day one. Make a backup first.')}>
-            <IosRow compact icon="🗑️" tint="red" title="Delete entries…" destructive onPress={() => go('delete')} />
-            <IosRow compact icon="⚠️" tint="red" title="Reset the app…" destructive onPress={() => go('reset')} />
-          </IosGroup>
-        </>
-      )}
 
       <Sheet visible={sheet === 'look'} onClose={() => setSheet(null)} title="Appearance">
         <View>
