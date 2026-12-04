@@ -14,4 +14,6 @@ export async function authenticateAsync() { calls += 1; if (delay) await new Pro
 // 0 = no screen lock enrolled at all, 1 = PIN / pattern, 2+ = biometric.
 let level = 2;
 export const __setLevel = (n) => { level = n; };
-export async function getEnrolledLevelAsync() { return level; }
+let levelThrows = false;
+export const __setLevelThrows = (b) => { levelThrows = b; };
+export async function getEnrolledLevelAsync() { if (levelThrows) throw new Error('Call to function getEnrolledLevelAsync has been rejected'); return level; }

@@ -378,7 +378,7 @@ function AddTransactionForm({ navigation, route }) {
     if (paidAt && type !== 'transfer') row.paidAt = paidAt; else delete row.paidAt;
     // A split is saved as one entry per part (see expenseSplit.js); otherwise the one row.
     const rows = splitting
-      ? buildSplitRows({ ...row, main: null, category: null, sub: null }, parts, { total: amt, parse: parseAmountInput, firstId: newId })
+      ? buildSplitRows({ ...row, main: null, category: null, sub: null, superSub: null }, parts, { total: amt, parse: parseAmountInput, firstId: newId })
       : [row];
     const replacing = edit && !addAnother ? new Set(group.map((g) => g.id)) : null;
     // A new income or spend marked as a loan: it becomes the payment on that loan (or a new loan); the account moves exactly as before.
@@ -641,7 +641,7 @@ function AddTransactionForm({ navigation, route }) {
     const payeeLabel = type === 'spend' ? 'Paid to' : 'Received from';
     const startSplit = () => {
       // Start the split from what is already chosen: the first part takes this category.
-      setParts((ps) => [{ ...ps[0], main: ps[0].main || main, category: ps[0].category || category, sub: ps[0].sub || sub, tags: ps[0].tags?.length ? ps[0].tags : tags }, ...ps.slice(1)]);
+      setParts((ps) => [{ ...ps[0], main: ps[0].main || main, category: ps[0].category || category, sub: ps[0].sub || sub, superSub: ps[0].superSub || superSub, tags: ps[0].tags?.length ? ps[0].tags : tags }, ...ps.slice(1)]);
       setSplitOn(true);
     };
     const putTheRest = () => {
@@ -651,7 +651,7 @@ function AddTransactionForm({ navigation, route }) {
       setPart(i, { amount: String(Math.round(((parseAmountInput(parts[i].amount) || 0) + left) * 100) / 100) });
     };
     const spread = () => {
-      const ps = spreadParts(parseAmountExpr(amount), spreadN, at, { main: parts[0]?.main || main, category: parts[0]?.category || category, sub: parts[0]?.sub || sub, tags: parts[0]?.tags || tags });
+      const ps = spreadParts(parseAmountExpr(amount), spreadN, at, { main: parts[0]?.main || main, category: parts[0]?.category || category, sub: parts[0]?.sub || sub, superSub: parts[0]?.superSub || superSub, tags: parts[0]?.tags || tags });
       if (!ps.length) return alertTr(tr('Enter the amount and 2 to 60 months'));
       setParts(ps.map((p) => ({ ...p, key: uid() })));
     };
@@ -786,7 +786,8 @@ function AddTransactionForm({ navigation, route }) {
                 <IosPickRow title="Category" source={categorySource} value={p.category} onChange={(v) => setPart(i, { category: v })} />
                 <IosRow title="Amount" right={<InlineInput label={tr('Amount')} keyboardType="decimal-pad" value={p.amount} onChangeText={(v) => setPart(i, { amount: v })} placeholder="0" />} />
                 <IosPickRow title="Main category" source={SOURCES.mainCategory} value={p.main} onChange={(v) => setPart(i, { main: v })} parents="main" ctx={{ category: p.category }} />
-                <IosPickRow title="Sub-category" source={SOURCES.subCategoryList} value={p.sub} onChange={(v) => setPart(i, { sub: v })} parents="sub" ctx={{ category: p.category, main: p.main }} />
+                <IosPickRow title="Sub-category" source={SOURCES.subCategoryList} value={p.sub} onChange={(v) => setPart(i, { sub: v, superSub: null })} parents="sub" ctx={{ category: p.category, main: p.main }} />
+                <IosPickRow title="Super sub-category" source={SOURCES.superSubList} value={p.superSub} onChange={(v) => setPart(i, { superSub: v })} parents="super" ctx={{ category: p.category, main: p.main, sub: p.sub }} />
                 <IosPickRow title="Tags" source={SOURCES.tag} value={p.tags || []} onChange={(v) => setPart(i, { tags: v })} multi placeholder="None" />
                 {/* Each part can be on its own day, in another month too. */}
                 <View style={{ paddingHorizontal: k.inset, paddingTop: 10 }}>
@@ -1055,7 +1056,10 @@ function AddTransactionForm({ navigation, route }) {
                           </Row>
                           <Row style={{ gap: 10 }}>
                             {col(<OptionPicker label="Main category" source={SOURCES.mainCategory} value={p.main} onChange={(v) => setPart(i, { main: v })} placeholder="Choose" />)}
-                            {col(<OptionPicker label="Sub-category" source={SOURCES.subCategoryList} value={p.sub} onChange={(v) => setPart(i, { sub: v })} placeholder="Choose" />)}
+                            {col(<OptionPicker label="Sub-category" source={SOURCES.subCategoryList} value={p.sub} onChange={(v) => setPart(i, { sub: v, superSub: null })} placeholder="Choose" />)}
+                          </Row>
+                          <Row style={{ gap: 10 }}>
+                            {col(<OptionPicker label="Super sub-category" source={SOURCES.superSubList} value={p.superSub} onChange={(v) => setPart(i, { superSub: v })} placeholder="Choose" />)}
                           </Row>
                           <OptionPicker label="Tags" source={SOURCES.tag} value={p.tags || []} onChange={(v) => setPart(i, { tags: v })} multi placeholder="None" />
                           {/* Each part can be on its own day, in another month too. */}

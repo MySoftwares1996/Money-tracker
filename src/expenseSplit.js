@@ -58,6 +58,7 @@ export function buildSplitRows(base, parts, { total, parse = Number, splitId = u
     main: p.main || null,
     category: p.category || null,
     sub: p.sub || null,
+    superSub: p.superSub || null,
     // Each part has its own tags; a part without its own list (an older caller) keeps the payment's.
     tags: Array.isArray(p.tags) ? p.tags : (base.tags || []),
     splitId, splitIndex: i + 1, splitCount: n, splitTotal: round2(Number(total)),
@@ -74,7 +75,7 @@ export function splitGroup(txns = [], entry) {
 
 /** The editor's parts for an existing split (amounts as text, ready for the inputs). */
 export function partsFromGroup(group = []) {
-  return group.map((x, i) => ({ key: x.id, main: x.main || null, category: x.category || null, sub: x.sub || null, tags: x.tags || [], amount: String(x.amount ?? ''),
+  return group.map((x, i) => ({ key: x.id, main: x.main || null, category: x.category || null, sub: x.sub || null, superSub: x.superSub || null, tags: x.tags || [], amount: String(x.amount ?? ''),
     ...(i > 0 && group[0] && x.at !== group[0].at ? { at: x.at } : {}) }));
 }
 
@@ -93,14 +94,14 @@ export function addMonthsTo(iso, n) {
  * the first ones), the first on the payment's date and each next one a month later, all with the same category. The parts add
  * up to the total exactly. [] when it cannot be spread (no total, or fewer than 2 or more than 60 months).
  */
-export function spreadParts(total, months, at, { main = null, category = null, sub = null, tags = [] } = {}) {
+export function spreadParts(total, months, at, { main = null, category = null, sub = null, superSub = null, tags = [] } = {}) {
   const n = Math.round(Number(months));
   const cents = Math.round((Number(total) || 0) * 100);
   if (!(cents > 0) || !(n >= 2 && n <= 60)) return [];
   const base = Math.floor(cents / n); let extra = cents - base * n;
   return Array.from({ length: n }, (_, i) => {
     const c = base + (extra > 0 ? 1 : 0); if (extra > 0) extra -= 1;
-    return { key: `spread${i}`, main, category, sub, tags, amount: String(c / 100), ...(i > 0 ? { at: addMonthsTo(at, i) } : {}) };
+    return { key: `spread${i}`, main, category, sub, superSub, tags, amount: String(c / 100), ...(i > 0 ? { at: addMonthsTo(at, i) } : {}) };
   });
 }
 
