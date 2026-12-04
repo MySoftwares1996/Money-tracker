@@ -32,7 +32,10 @@ export async function savePlan(patch) {
 
 /** The small things the phone keeps outside the data (answers waiting from a Milk & Water notice). */
 export async function packPhoneLocal() {
-  try { const deliveryAnswers = await peekDeliveryAnswers(); return deliveryAnswers.length ? { deliveryAnswers } : null; } catch (e) { quiet('autoBackup')(e); return null; }
+  const out = {};
+  try { const deliveryAnswers = await peekDeliveryAnswers(); if (deliveryAnswers.length) out.deliveryAnswers = deliveryAnswers; } catch (e) { quiet('autoBackup')(e); }
+  try { const portfolio = await require('./portfolioBackup').portfolioForBackup(); if (portfolio) out.portfolio = portfolio; } catch (e) { quiet('autoBackup')(e); }   // the Investments portfolio rides along
+  return Object.keys(out).length ? out : null;
 }
 
 /** The whole-app backup as text, plus what it holds (for the read-back check). */
@@ -190,13 +193,18 @@ export async function shareBackup(db) {
 }
 
 /** The phone-only things of a restored backup (answers waiting from a Milk & Water notice) put back, merged with what is waiting. */
-export async function restorePhoneLocal(local) {
+export async function restorePhoneLocal(local, mode = 'merge') {
+  let n = 0;
   try {
-    if (!local || !Array.isArray(local.deliveryAnswers) || !local.deliveryAnswers.length) return 0;
+    if (local && local.portfolio) await require('./portfolioBackup').restorePortfolio(local.portfolio, mode);   // the Investments portfolio
+  } catch (e) { quiet('autoBackup')(e); }
+  try {
+    if (!local || !Array.isArray(local.deliveryAnswers) || !local.deliveryAnswers.length) return n;
     const { recordDeliveryAnswer } = require('./deliveryAnswers');
     for (const a of local.deliveryAnswers) await recordDeliveryAnswer({ itemId: a.itemId, key: a.key, qty: a.qty });
-    return local.deliveryAnswers.length;
-  } catch (e) { quiet('autoBackup')(e); return 0; }
+    n = local.deliveryAnswers.length;
+  } catch (e) { quiet('autoBackup')(e); }
+  return n;
 }
 
 // The background run: the phone calls it now and then, even with the app closed; it backs up only when the plan says it is due.

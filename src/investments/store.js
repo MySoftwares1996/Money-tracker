@@ -10,6 +10,9 @@ const STORAGE_KEY = 'investment-tracker:data:v1';
 const PREFS_KEY = 'investment-tracker:prefs:v1';
 export const DATA_VERSION = 1;
 
+/** Lets the Money Hub backup read and replace the live portfolio (src/portfolioBackup.js); set while the store is on screen. */
+export const bridge = { get: null, set: null };
+
 export function uid() {
   return 'id-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 }
@@ -195,6 +198,12 @@ export function StoreProvider({ children }) {
     if (res.patches.length || res.settings) setState((s) => applyRefresh(s, res));
     return { updated: res.updated, failed: res.failed, stale: res.stale };
   }, []);
+
+  useEffect(() => {
+    bridge.get = () => stateRef.current;
+    bridge.set = (next) => replaceAll(next);
+    return () => { bridge.get = null; bridge.set = null; };
+  }, [replaceAll]);
 
   const value = useMemo(() => ({
     state, prefs, ready, saveError, setPrefs, saveItem, patchItem, deleteItem, setRate, replaceAll, addEntry, refresh,

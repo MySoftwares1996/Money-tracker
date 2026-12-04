@@ -1039,7 +1039,7 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
         try {
           const restored = await withPhotosRestored(parsed.backup);
           update((db) => restoreBackup(db, restored, mode));
-          if (restored.full) await restorePhoneLocal(restored.local);
+          if (restored.full) await restorePhoneLocal(restored.local, mode);
           alertTr('Restored', trf('{n} entries and {a} accounts are in this backup.', { n: sum.entries, a: sum.accounts }));
         } catch (e) { alertTr('Restore failed', e.message); }
       };
