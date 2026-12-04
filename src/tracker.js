@@ -400,6 +400,9 @@ export async function copySensitive(text, clearAfterMs = 0) {
 /** PBKDF2-HMAC-SHA256 on the native side: Uint8Array, or null when the native function is missing or fails (use the JS one then). */
 export async function pbkdf2Native(passwordBytes, salt, iterations, length) {
   if (!NativeTools?.pbkdf2Sha256) return null;
+  // The phone's own code only takes 1,000..5,000,000 rounds and 16..64 bytes out; anything else (an old file with other numbers) goes straight to
+  // the JavaScript one, which does any count, instead of being turned away and logged as a problem.
+  if (!(iterations >= 1000 && iterations <= 5000000) || !(length >= 16 && length <= 64)) return null;
   try {
     const out = await NativeTools.pbkdf2Sha256(toBase64(passwordBytes), toBase64(salt), iterations, length);
     const bytes = fromBase64(out);
