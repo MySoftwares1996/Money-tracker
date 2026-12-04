@@ -1,6 +1,6 @@
 name: Build APK
 
-# Builds the signed release APK of Monthly Expenses. Start it from Actions > Build APK > Run workflow; it never starts by
+# Builds the signed release APK of Money Hub. Start it from Actions > Build APK > Run workflow; it never starts by
 # itself (a merge or push starts nothing). The APK is attached to the run as "monthly-expenses-apk".
 # Only needed when something under modules/, plugins/ or app.json changed (or the version went up); every other change goes
 # out with "Publish OTA update" (docs/OTA_UPDATES.md).

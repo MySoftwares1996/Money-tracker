@@ -1,6 +1,6 @@
 # Updates: over the air (OTA) or a new APK
 
-Monthly Expenses gets updates over the air from Expo's update service (EAS Update). The app checks when it opens, downloads a new
+Money Hub gets updates over the air from Expo's update service (EAS Update). The app checks when it opens, downloads a new
 update in the background and uses it from the next start. No new APK is needed for that.
 
 ## Which one?
@@ -36,3 +36,12 @@ Neither workflow starts by itself: merging or pushing starts nothing.
 - `app.json`: `updates.enabled`, `updates.url` (`https://u.expo.dev/<projectId>`), the `expo-channel-name: production` header,
   `extra.eas.projectId` and `owner`. The APK carries these; an APK built before they were added never receives updates.
 - Repository secret `EXPO_TOKEN`: an Expo access token (expo.dev > Account settings > Access tokens).
+
+## First-time setup for Money Hub (this app has its own Expo project)
+
+Money Hub does not share the Monthly Expenses update service, so its updates need their own Expo project:
+
+1. On expo.dev create a project (name `money-hub`, slug `money-hub`), or run `npx eas-cli init` in this folder. Copy its project id.
+2. `node scripts/set-expo-project.mjs <project id>` writes the update address into `app.json`; commit it.
+3. Add the repository secret `EXPO_TOKEN` (expo.dev > Account settings > Access tokens) and the signing-key secrets used by Build APK.
+4. Run **Build APK** once. Only an APK built after step 2 receives updates; from then on JavaScript changes go out with **Publish OTA update**.

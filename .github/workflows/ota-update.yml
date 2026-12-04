@@ -1,6 +1,6 @@
 name: Publish OTA update
 
-# Sends the JavaScript of this branch to every phone running a Monthly Expenses APK with the same version (runtime) as app.json,
+# Sends the JavaScript of this branch to every phone running a Money Hub APK with the same version (runtime) as app.json,
 # over the air: the app downloads it when it opens and uses it from the next start. Start it from Actions > Publish OTA update >
 # Run workflow; it never starts by itself. ONE run per release: merge everything that is ready first, then run this once.
 #
