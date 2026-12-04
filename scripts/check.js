@@ -203,7 +203,7 @@ if (traverse) {
 const FORBIDDEN = [
   // The photo editor is a fixed dark surface on purpose (a photo reads best on
   // near-black whatever the app theme); only its accent follows the theme.
-  [/#[0-9A-Fa-f]{6}/, 'hardcoded colour (use the theme)', (f) => !/theme\.js|themeData\.js|ledgerCore\.js|bankMarks\.js|withAnimatedSplashIcon\.js|charts\.js|glassIconsCore\.js|colour\.js|ErrorBoundary\.js|ImageEditor\.js|imageEditorHtml\.js|pdfEditorHtml\.js|widgets\.js|widgetStyles\.js|WidgetConfigScreen\.js/.test(f)],
+  [/#[0-9A-Fa-f]{6}/, 'hardcoded colour (use the theme)', (f) => !/theme\.js|themeData\.js|ledgerCore\.js|bankMarks\.js|withAnimatedSplashIcon\.js|charts\.js|glassIconsCore\.js|colour\.js|ErrorBoundary\.js|ImageEditor\.js|imageEditorHtml\.js|pdfEditorHtml\.js|widgets\.js|widgetTokens\.js|widgetStyles\.js|WidgetConfigScreen\.js/.test(f)],
 ];
 for (const f of files) {
   const src = fs.readFileSync(f, 'utf8');

@@ -36,7 +36,8 @@ import FilterTabMulti from '../FilterTabMulti';
 import { emptyFilters, activeCountOf } from '../multiFilterCore';
 import { useExpensesLook, LookCard, RoundIconButton, LookPill, DarkButton, SquareIconButton } from '../expensesLook';
 import ExpensesAccountsTab from '../ExpensesAccountsTab';
-import { InsightTabBar, CategoryCards, MerchantsList, TrendsView } from '../ExpensesInsightsTabs';
+import { InsightTabBar, CategoryCards, MerchantsList, TrendsView, CalendarView } from '../ExpensesInsightsTabs';
+import { spendCalendar } from '../spendCalendar';
 import TxnTopHeader, { LookTabStrip, TXN_TABS } from '../ExpensesTxnHeader';
 import MerchantPage from '../MerchantPage';
 import SplitPeople from '../SplitPeople';
@@ -1819,6 +1820,7 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
               )}
               {t.ios && insightTab === 'filters' && <FilterTabMulti all={multiF} setAll={setMultiF} txns={month.filter((x) => !x.needsReview)} accounts={data.expenses.accounts || []} period={periodLabel(mk)} renderRow={(x, i) => <TxnRow key={x.id} x={x} first={!i} onPress={() => navigation.navigate('AddTransaction', { edit: x })} />} />}
               {t.ios && insightTab === 'merchants' && <MerchantsList rows={merchantsRanking(txns, isAll ? undefined : mk, 30)} onPick={(name) => setMerchantOpen(name)} />}
+              {t.ios && insightTab === 'calendar' && <CalendarView cal={spendCalendar(txns, isAll ? monthKey() : mk, new Date())} title={isAll ? periodLabel(monthKey()) : periodLabel(mk)} />}
               {t.ios && insightTab === 'trends' && <TrendsView series={monthSeries(txns, isAll ? monthKey() : mk, 6)} selected={isAll ? monthKey() : mk} onSelect={(m) => setMk(m)} onReview={(m) => { setMk(m); setInsightTab('categories'); }} />}
               </MonthSlide>}
               {(!t.ios || insightTab === 'budgets') && (<>

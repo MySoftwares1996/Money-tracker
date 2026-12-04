@@ -189,7 +189,7 @@ export function arcPath(cx, cy, r, start, end) {
 /* ---------- the new look: gauge, merchants, trends, account cards ---------- */
 
 /** The Insights sub-tabs. */
-export const INSIGHT_TABS = [['categories', 'Categories'], ['merchants', 'Merchants'], ['trends', 'Trends'], ['budgets', 'Budgets'], ['filters', 'Filters']];
+export const INSIGHT_TABS = [['categories', 'Categories'], ['merchants', 'Merchants'], ['trends', 'Trends'], ['calendar', 'Calendar'], ['budgets', 'Budgets'], ['filters', 'Filters']];
 
 /** The gauge of the Home: fraction (0..1) of the ring filled, the whole percent of the budget (may pass 100), over, and whether there is a budget. */
 export function gaugeModel({ spent = 0, budget = 0 } = {}) {

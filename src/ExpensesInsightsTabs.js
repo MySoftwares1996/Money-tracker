@@ -13,6 +13,7 @@ import { Chip, ChipRow } from './kit/Chip';
 import { useCountUp } from './iosMotion';
 import { INSIGHT_TABS, barHeights } from './expensesHomeCore';
 import { StaggerItem } from './kit';
+import { blend } from './theme';
 import { GrowBar, GrowColumn } from './ExpensesMotion';
 
 /** Categories | Merchants | Trends | Budgets | Filters, as a row of small chips (the chosen one filled). */
@@ -155,6 +156,56 @@ export function TrendsView({ series = [], selected, onSelect, onReview }) {
         )}
       </View>
       {!!cur && <DarkButton small label={trf('Review {month}', { month: monthLabel(cur.mk) })} onPress={() => onReview && onReview(cur.mk)} style={{ alignSelf: 'flex-start' }} />}
+    </View>
+  );
+}
+
+/** The month as a calendar: each day shaded by what was spent (light to dark green), the busiest day and the days with no spending. */
+export function CalendarView({ cal, title }) {
+  const t = useTheme();
+  const L = useExpensesLook();
+  const k = t.iosTok;
+  const shade = (level) => (level ? blend(k.green, [0.18, 0.38, 0.62, 0.9][level - 1], L.card) : blend(L.secondary, 0.1, L.card));
+  const cells = [...Array(cal.lead).fill(null), ...cal.days];
+  while (cells.length % 7) cells.push(null);
+  const rows = [];
+  for (let i = 0; i < cells.length; i += 7) rows.push(cells.slice(i, i + 7));
+  return (
+    <View>
+      <LookCard>
+        <Text style={{ color: L.ink, fontSize: t.fs(15), fontWeight: '700', marginBottom: 8 }}>{title}</Text>
+        <View style={{ flexDirection: 'row', marginBottom: 4 }}>
+          {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <Text key={i} style={{ flex: 1, textAlign: 'center', color: L.secondary, fontSize: t.fs(11), fontWeight: '600' }}>{d}</Text>)}
+        </View>
+        {rows.map((r, ri) => (
+          <View key={ri} style={{ flexDirection: 'row' }}>
+            {r.map((c, ci) => (
+              <View key={ci} style={{ flex: 1, aspectRatio: 1, padding: 2 }}>
+                {c ? (
+                  <View accessible accessibilityLabel={`${c.day}: ${c.future ? tr('not yet') : inr(c.amount)}`} style={{ flex: 1, borderRadius: 8, backgroundColor: c.future ? 'transparent' : shade(c.level), borderWidth: c.future ? 1 : 0, borderColor: L.hair, alignItems: 'center', justifyContent: 'center' }}>
+                    <Text style={{ color: c.level >= 3 ? '#fff' : c.future ? L.secondary : L.ink, fontSize: t.fs(11), fontWeight: c.level >= 3 ? '700' : '400' }}>{c.day}</Text>
+                  </View>
+                ) : null}
+              </View>
+            ))}
+          </View>
+        ))}
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
+          <Text style={{ color: L.secondary, fontSize: t.fs(11) }}>{tr('Less')}</Text>
+          <View style={{ flexDirection: 'row', gap: 3 }}>{[0, 1, 2, 3, 4].map((l) => <View key={l} style={{ width: 14, height: 14, borderRadius: 4, backgroundColor: shade(l) }} />)}</View>
+          <Text style={{ color: L.secondary, fontSize: t.fs(11) }}>{tr('More')}</Text>
+        </View>
+      </LookCard>
+      <LookCard>
+        <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 4 }}>
+          <View style={{ flex: 1 }}><Text style={{ color: L.ink, fontSize: t.fs(14), fontWeight: '700' }}>{tr('Busiest day')}</Text><Text style={{ color: L.secondary, fontSize: t.fs(11.5) }}>{cal.busiest ? new Date(Number(cal.mk.slice(0, 4)), Number(cal.mk.slice(5)) - 1, cal.busiest.day).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }) : '—'}</Text></View>
+          <Text style={{ color: L.ink, fontSize: t.fs(15), fontWeight: '800' }}>{cal.busiest ? inr(cal.busiest.amount) : '—'}</Text>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 4, borderTopWidth: 1, borderTopColor: L.hair }}>
+          <View style={{ flex: 1 }}><Text style={{ color: L.ink, fontSize: t.fs(14), fontWeight: '700' }}>{tr('No-spend days')}</Text><Text style={{ color: L.secondary, fontSize: t.fs(11.5) }}>{tr('So far this month')}</Text></View>
+          <Text style={{ color: L.ink, fontSize: t.fs(15), fontWeight: '800' }}>{String(cal.noSpend)}</Text>
+        </View>
+      </LookCard>
     </View>
   );
 }
