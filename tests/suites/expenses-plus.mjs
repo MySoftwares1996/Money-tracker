@@ -8,7 +8,7 @@ import {
   samePoint, spendPattern, noSpendDays, uncategorised, weekStatus, tagBudgetLines, envelopeLines, leftoverOf, rolledCats, healthScore,
   parsePaymentShot, makeShareSummary, parseShareSummary, householdMonth,
 } from '../../src/expensePlus.js';
-import { dailyLimitStatus } from '../../src/expenseSmart.js';
+import { dailyLimitStatus, refundCandidates } from '../../src/expenseSmart.js';
 import { generateRecurring } from '../../src/moneyBudget.js';
 import { carryBudgets } from '../../src/expenseMore.js';
 
@@ -84,6 +84,13 @@ export async function run({ ck, section }) {
   ck('Google Pay: the name on the "Paid to" row, the date in month-first form, the transaction id when there is no UTR', gp.party === 'Ravi Kumar' && gp.ref === 'CICAgIC1234567890' && gp.app === 'Google Pay' && new Date(gp.at).getHours() === 9);
   const inc = parsePaymentShot(['Money received', '₹1,500', 'Received from', 'Anita Rao', '4 Dec 2026, 11:10 am', 'UPI Ref No 123456789012', 'Paytm']);
   ck('Paytm: money received is income from the sender', inc.income === true && inc.party === 'Anita Rao' && inc.amount === 1500 && inc.app === 'Paytm' && inc.ref === '123456789012' && new Date(inc.at).getHours() === 11);
+  const rc = refundCandidates([
+    { id: 'a', type: 'spend', amount: 20, party: 'Pujitha', category: 'Food', at: new Date(2026, 11, 3).toISOString() },
+    { id: 'b', type: 'spend', amount: 500, party: 'Big Mart', category: 'Grocery', at: new Date(2026, 10, 20).toISOString() },
+    { id: 'c', type: 'spend', amount: 90, party: 'Old', at: new Date(2024, 0, 1).toISOString() },
+    { id: 'd', type: 'spend', amount: -20, refundOf: 'b', at: new Date(2026, 11, 2).toISOString() },
+  ], { amount: 20, at: new Date(2026, 11, 4, 15).toISOString(), party: 'Pujitha' });
+  ck('refund candidates: the same payee and amount first, a year back only, refunds themselves left out', rc.length === 2 && rc[0].txn.id === 'a' && rc[1].txn.id === 'b' && rc[1].left === 480);
   const sum = makeShareSummary({ txns: [sp(1000, now, { category: 'Food', party: 'Secret shop', note: 'private' })] }, '2026-10', 'Ravi');
   ck('the family summary has totals only: no payees or notes', sum.total === 1000 && sum.byCategory.Food === 1000 && !JSON.stringify(sum).includes('Secret') && !JSON.stringify(sum).includes('private'));
   const back = parseShareSummary(JSON.stringify(sum));

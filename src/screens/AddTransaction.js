@@ -18,6 +18,7 @@ import { defaultAccountId } from '../defaultAccount';
 import { findPayeeUpi, rememberPayeeUpi, planTxnUpi, PAID_BY_UPI } from '../txnUpiCore';
 import PayUpiSheet from '../PayUpiSheet';
 import RepayMatch from '../RepayMatchSheet';
+import RefundPick from '../RefundPick';
 import LoanPick from '../LoanPick';
 import { Chip, ChipRow } from '../kit/Chip';
 import { usualEntries } from '../usualEntries';
@@ -131,6 +132,7 @@ function AddTransactionForm({ navigation, route }) {
   const [more, setMore] = useState(false);       // a new entry shows the amount and the category; the rest opens with "More"
   const [pathOpen, setPathOpen] = useState(false);       // the one-field category path (src/CategoryPathSheet.js)   // the fourth level, under the sub-category
   const [tags, setTags] = useState(seed.tags || []);
+  const [refundPick, setRefundPick] = useState(null);   // the payment a credit marked Refund was chosen to give back
   const [note, setNote] = useState(seed.note || '');         // the Notes box under Details
   const [repeats, setRepeats] = useState(seed.repeats || false);
   // One payment shared between categories: a part per category, each with its own amount.
@@ -283,7 +285,7 @@ function AddTransactionForm({ navigation, route }) {
     const amt = parseAmountExpr(amount);   // "1,250" was rejected by Number()
     if (!amt || amt <= 0) return alertTr('Enter an amount first');
     // A money-back credit: offered to be taken off the payment it refunds instead of counting as income.
-    if (type === 'income' && category === 'Refund' && !isRefundRow && !confirmed) {
+    if (type === 'income' && category === 'Refund' && !isRefundRow && !confirmed && !refundPick) {
       const target = findRefundTarget((ex.txns || []).filter((x) => !group.some((g) => g.id === x.id)), { type, amount: amt, at, party });
       if (target) {
         const when = new Date(target.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
@@ -357,7 +359,8 @@ function AddTransactionForm({ navigation, route }) {
     if (sharing) { const b = buildShared(amt, people, payer, splitSpec); row.amount = b.amount; row.shared = groupId && groupList.some((g) => g.id === groupId) ? { ...b.shared, group: groupId } : b.shared; }
 
     // A refund (linked now, or edited) stays a negative spend in its payment's category.
-    if (refundTarget) Object.assign(row, asRefundOf(row, refundTarget));
+    const chosenRefund = refundTarget || (type === 'income' && category === 'Refund' && !isRefundRow ? refundPick : null);
+    if (chosenRefund) Object.assign(row, asRefundOf(row, chosenRefund));
     else if (isRefundRow && type === 'spend') Object.assign(row, { amount: -Math.abs(row.amount), refundOf: seed.refundOf });
 
     // A new entry - or a bank SMS being saved - that matches a payment already saved (same amount within 3 days) is
@@ -809,6 +812,11 @@ function AddTransactionForm({ navigation, route }) {
             {/* A new entry that is a loan: pick the loan it settles, or start one (src/LoanPick.js). */}
             {(!edit || edit.needsReview) && !splitting && !sharing && !seed.refundOf && (type === 'income' || type === 'spend') && (parseAmountExpr(amount) || 0) > 0 && (
               <LoanPick draft={{ type, amount: parseAmountExpr(amount) || 0, at, account: account || defaultAccountId(ex), party }} value={loanTarget} onChange={setLoanTarget} />
+            )}
+
+            {/* A credit marked Refund: choose which payment it gives back (src/RefundPick.js). */}
+            {type === 'income' && category === 'Refund' && !isRefundRow && !splitting && (parseAmountExpr(amount) || 0) > 0 && (
+              <RefundPick txns={(ex.txns || []).filter((x) => !group.some((g) => g.id === x.id))} refund={{ id: edit?.id, amount: parseAmountExpr(amount) || 0, at, party }} value={refundPick} onChange={setRefundPick} />
             )}
 
             {/* Someone paying back: match this entry to a loan or a shared bill (src/RepayMatchSheet.js). */}

@@ -158,6 +158,23 @@ export function findRefundTarget(txns = [], refund, { waiting = false } = {}) {
   return similarParty(best.party, refund.party) || Math.abs(Number(best.amount) - amt) < 0.005 ? best : null;
 }
 
+/**
+ * The payments a refund could be for, to choose from by hand: counted spends (not refunds) up to a year before it, best guess first
+ * (same payee, same amount, then nearest in time), each with how much of it is still un-refunded. At most `limit`.
+ */
+export function refundCandidates(txns = [], refund, limit = 30) {
+  const at = new Date(refund?.at).getTime() || Date.now();
+  const amt = Math.abs(Number(refund?.amount) || 0);
+  const refunded = new Map();
+  for (const x of txns) if (x.refundOf) refunded.set(x.refundOf, (refunded.get(x.refundOf) || 0) + Math.abs(Number(x.amount) || 0));
+  const rows = txns.filter((x) => x.type === 'spend' && !x.refundOf && Number(x.amount) > 0 && x.isExpense !== false && !(refund && refund.id && x.id === refund.id)
+    && new Date(x.at).getTime() <= at + 60000 && at - new Date(x.at).getTime() <= 365 * DAY)
+    .map((x) => ({ txn: x, left: Math.round((Number(x.amount) - (refunded.get(x.id) || 0)) * 100) / 100 }))
+    .filter((r) => r.left > 0.004);
+  const score = (r) => (similarParty(r.txn.party, refund?.party) ? 4 : 0) + (Math.abs(r.txn.amount - amt) < 0.005 ? 2 : 0) + (r.left + 0.005 >= amt ? 1 : 0) - (at - new Date(r.txn.at).getTime()) / (365 * DAY);
+  return rows.sort((a, b) => score(b) - score(a)).slice(0, limit);
+}
+
 /** A refund as a negative spend in the refunded payment's category, so that category (and Spent) goes down. */
 export function asRefundOf(refund, target) {
   return {
