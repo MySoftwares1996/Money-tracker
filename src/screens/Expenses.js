@@ -2242,7 +2242,10 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
                     <Small style={{ marginTop: 2 }}>{tr(setup ? (editAcct.owedMode === 'outstanding' ? 'The outstanding on the closing date. After it, what you spend on this card is added and what you pay into it is taken off.' : 'The limit minus the available credit on that date. After it, what you spend on this card is added and what you pay into it is taken off.') : (editAcct.owedMode === 'outstanding' ? 'Enter the outstanding amount on the statement\'s closing date to see what you have to pay.' : 'Enter the limit and the available credit to see what you have to pay.'))}</Small>
                   </View>
                   <Field label="Statement day (1-31)" keyboardType="number-pad" maxLength={2} value={editAcct.statementDay} onChangeText={(v) => setEditAcct({ ...editAcct, statementDay: v.replace(/[^0-9]/g, '') })} />
+                  <KitChipRow style={{ marginBottom: 8 }}><KitChip label="Last day of month" selected={editAcct.statementDay === '31'} onPress={() => setEditAcct({ ...editAcct, statementDay: '31' })} /></KitChipRow>
                   <Field label="Due day (1-31)" keyboardType="number-pad" maxLength={2} value={editAcct.dueDay} onChangeText={(v) => setEditAcct({ ...editAcct, dueDay: v.replace(/[^0-9]/g, '') })} />
+                  <KitChipRow style={{ marginBottom: 8 }}><KitChip label="Last day of month" selected={editAcct.dueDay === '31'} onPress={() => setEditAcct({ ...editAcct, dueDay: '31' })} /></KitChipRow>
+                  {(editAcct.statementDay === '31' || editAcct.dueDay === '31') ? <Small style={{ marginBottom: 8 }}>{tr('31 means the last day of every month: the 30th in April, the 28th or 29th in February.')}</Small> : null}
                   {(() => {
                     // The next due date at once, so a wrong day is seen while it is being entered; and the one question the app cannot answer itself:
                     // is the bill of the last statement already paid? (src/cardAccountCore.js dueChoice / nextUnpaidDue)
