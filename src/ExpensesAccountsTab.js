@@ -10,6 +10,8 @@ import { tr, trf } from './i18n';
 import { inr } from './store';
 import { useExpensesLook } from './expensesLook';
 import { initialOf } from './expensesHomeCore';
+import { dueBadge, limitUsed } from './cardAccountCore';
+import { blend } from './colour';
 import { bankMark } from './bankMarks';
 import BankLogo from './BankLogo';
 import { StaggerItem } from './kit';
@@ -26,6 +28,9 @@ export function AccountCard({ name, kindLabel, spent, balance, updated, tint, is
   const panel = L.bank[tint % L.bank.length];
   const owing = card && card.setup ? card.owed > 0 : balance < 0;
   const mark = bankMark(name, card ? 'credit card' : isCash ? 'cash' : kindLabel);
+  const usage = card ? limitUsed(card) : null;
+  const badge = card && card.due ? dueBadge(card.daysToDue) : null;
+  const badgeColour = badge ? (badge.tone === 'red' ? L.danger : badge.tone === 'amber' ? L.warn || t.iosTok.icons.orange : L.live || t.iosTok.green) : null;
   // Ledger: one 52 dp row of the group's list: a 28 dp coloured initial, the name with what was spent this month, the balance.
   return (
     <StaggerItem index={index}>
@@ -42,21 +47,40 @@ export function AccountCard({ name, kindLabel, spent, balance, updated, tint, is
         )}
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text numberOfLines={1} style={{ color: L.ink, fontSize: t.fs(14), fontWeight: '700' }}>{name}</Text>
+          {usage ? (
+            <>
+              {/* A card with a limit: the bill and statement on one line, then how much of the limit is used (a bar), the due badge on the right. */}
+              <Text numberOfLines={2} style={{ color: L.secondary, fontSize: t.fs(11.5), marginTop: 1 }}>
+                {`${card.bill ? `${tr('Bill')} ${inr(card.bill.amount)} · ` : ''}${card.statement ? `${tr('Statement')} ${shortDay(card.bill ? card.bill.statement : card.statement)} · ${tr('next')} ${shortDay(card.statement)}` : `${tr('Spent')} ${inr(spent)} · ${kindLabel}`}`}
+              </Text>
+              <View accessibilityElementsHidden importantForAccessibility="no" style={{ height: 6, borderRadius: 3, backgroundColor: L.hair, marginTop: 7, overflow: 'hidden' }}>
+                <View style={{ width: `${Math.round(usage.pct * 100)}%`, height: 6, borderRadius: 3, backgroundColor: usage.high ? L.danger : L.primary }} />
+              </View>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 3 }}>
+                <Text numberOfLines={1} style={{ color: L.secondary, fontSize: t.fs(11) }}>{`${tr('Used')} ${inr(usage.used)} ${tr('of')} ${inr(usage.limit)}`}</Text>
+                <Text style={{ color: usage.high ? L.danger : L.secondary, fontSize: t.fs(11), fontWeight: usage.high ? '700' : '400' }}>{`${Math.round(usage.pct * 100)}%`}</Text>
+              </View>
+            </>
+          ) : (
+            <>
           <CountText play={intro} text={`${tr('Spent')} ${inr(spent)} · ${kindLabel}`} numberOfLines={1} style={{ color: L.secondary, fontSize: t.fs(11.5), marginTop: 1 }} />
-          {!!card && card.setup && card.limit > 0 && <Text numberOfLines={1} style={{ color: L.secondary, fontSize: t.fs(11.5) }}>{`${tr('Limit')} ${inr(card.limit)} · ${tr('Available')} ${inr(card.available)}`}</Text>}
-          {!!card && !!card.due && (
-            <Text numberOfLines={1} style={{ color: card.owed > 0 && card.daysToDue <= 3 ? L.danger : L.secondary, fontSize: t.fs(11.5), fontWeight: card.owed > 0 && card.daysToDue <= 3 ? '700' : '400' }}>
-              {`${card.bill ? `${tr('Bill')} ${inr(card.bill.amount)} · ` : card.statement ? `${tr('Statement')} ${shortDay(card.statement)} · ` : ''}${tr('Due')} ${shortDay(card.due)} · ${card.daysToDue === 0 ? tr('Due today') : trf('in {n} days', { n: card.daysToDue })}`}
-            </Text>
-          )}
-          {!!card && !!card.due && !!card.bill && !!card.statement && (
-            <Text numberOfLines={1} style={{ color: L.secondary, fontSize: t.fs(11.5) }}>{`${tr('Statement')} ${shortDay(card.bill.statement)} · ${tr('next')} ${shortDay(card.statement)}`}</Text>
-          )}
-          {!!card && !card.due && !!card.bill && !!card.statement && (
-            <Text numberOfLines={1} style={{ color: L.secondary, fontSize: t.fs(11.5) }}>{`${tr('Bill paid')} · ${tr('Next statement')} ${shortDay(card.statement)}`}</Text>
+            {!!card && card.setup && card.limit > 0 && <Text numberOfLines={1} style={{ color: L.secondary, fontSize: t.fs(11.5) }}>{`${tr('Limit')} ${inr(card.limit)} · ${tr('Available')} ${inr(card.available)}`}</Text>}
+            {!!card && !!card.due && (
+              <Text numberOfLines={1} style={{ color: card.owed > 0 && card.daysToDue <= 3 ? L.danger : L.secondary, fontSize: t.fs(11.5), fontWeight: card.owed > 0 && card.daysToDue <= 3 ? '700' : '400' }}>
+                {`${card.bill ? `${tr('Bill')} ${inr(card.bill.amount)} · ` : card.statement ? `${tr('Statement')} ${shortDay(card.statement)} · ` : ''}${tr('Due')} ${shortDay(card.due)} · ${card.daysToDue === 0 ? tr('Due today') : trf('in {n} days', { n: card.daysToDue })}`}
+              </Text>
+            )}
+            {!!card && !!card.due && !!card.bill && !!card.statement && (
+              <Text numberOfLines={1} style={{ color: L.secondary, fontSize: t.fs(11.5) }}>{`${tr('Statement')} ${shortDay(card.bill.statement)} · ${tr('next')} ${shortDay(card.statement)}`}</Text>
+            )}
+            {!!card && !card.due && !!card.bill && !!card.statement && (
+              <Text numberOfLines={1} style={{ color: L.secondary, fontSize: t.fs(11.5) }}>{`${tr('Bill paid')} · ${tr('Next statement')} ${shortDay(card.statement)}`}</Text>
+            )}
+              </>
           )}
         </View>
         <View style={{ alignItems: 'flex-end', marginLeft: 8 }}>
+          {badge ? <View style={{ backgroundColor: blend(badgeColour, 0.16, L.card), borderRadius: 12, paddingHorizontal: 9, height: 22, justifyContent: 'center', marginBottom: 3 }}><Text numberOfLines={1} style={{ color: badgeColour, fontSize: t.fs(11), fontWeight: '700' }}>{tr(badge.text)}</Text></View> : null}
           <CountText play={intro} text={card && card.setup ? inr(card.owed) : inr(balance)} numberOfLines={1} style={{ color: owing ? L.danger : L.ink, fontSize: t.fs(14), fontWeight: '800', fontVariant: ['tabular-nums'] }} />
           {card && card.setup ? <Text numberOfLines={1} style={{ color: L.secondary, fontSize: t.fs(10.5) }}>{tr('To pay')}</Text> : !!updated && <Text numberOfLines={1} style={{ color: L.secondary, fontSize: t.fs(10.5) }}>{updated}</Text>}
         </View>
