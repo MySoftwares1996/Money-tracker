@@ -5,6 +5,7 @@
 import { monthSpends, monthIncome, prevMonth } from '../monthDetail';
 import { monthCard } from '../expensesHomeCore';
 import { loansView } from '../loansView';
+import { findSubscriptions } from '../subscriptions';
 
 const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const pad = (n) => String(n).padStart(2, '0');
@@ -53,4 +54,24 @@ export function monthInsights(data, now = new Date()) {
     spent, prevSpent, change: prevSpent > 0 ? Math.round(((spent - prevSpent) / prevSpent) * 100) : null,
     earned, saved, rate: earned > 0 ? Math.round((saved / earned) * 100) : null, top, any: rows.length > 0,
   };
+}
+
+/** What needs you today: bank messages waiting for review, overdue loans and subscriptions renewing within a day. Pure, tested. */
+export function attentionItems(data, now = new Date()) {
+  const txns = (data && data.expenses && data.expenses.txns) || [];
+  const items = [];
+  const review = txns.filter((x) => x && x.needsReview).length;
+  if (review) items.push({ key: 'review', go: 'expenses', title: review === 1 ? '1 entry to review' : `${review} entries to review`, sub: 'Check the category and account', tone: 'orange' });
+  const v = loansView(data || {}, now);
+  for (const r of (v.dueSoon || []).filter((x) => x.state === 'overdue').slice(0, 2)) {
+    items.push({ key: `loan:${r.id}`, go: 'loans', title: r.dir === 'borrowed' ? `You owe ${r.person}` : `${r.person} owes you`, amount: r.amount, sub: `Overdue by ${Math.abs(r.daysToDue)} ${Math.abs(r.daysToDue) === 1 ? 'day' : 'days'}`, tone: 'red' });
+  }
+  const recurring = (data && data.expenses && data.expenses.recurring) || [];
+  const hidden = (data && data.settings && data.settings.subsHidden) || [];
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const key = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  for (const sub of findSubscriptions(txns, { recurring, hidden, now }).filter((x) => x.next === key(tomorrow) || x.next === key(now)).slice(0, 2)) {
+    items.push({ key: `sub:${sub.key}`, go: 'expenses', title: `${sub.name} renews ${sub.next === key(now) ? 'today' : 'tomorrow'}`, amount: sub.amount, sub: 'Subscription', tone: 'purple' });
+  }
+  return items;
 }

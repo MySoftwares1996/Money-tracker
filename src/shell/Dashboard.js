@@ -10,7 +10,7 @@ import { useTheme } from '../theme';
 import { useExpensesLook } from '../expensesLook';
 import { tr, trf } from '../i18n';
 import { Hero } from '../detailKit';
-import { expenseFigures, loanFigures, dueSoonCards, monthInsights } from './dashboardCore';
+import { expenseFigures, loanFigures, dueSoonCards, monthInsights, attentionItems } from './dashboardCore';
 import { useNavigation } from '@react-navigation/native';
 import { dueBadge } from '../cardAccountCore';
 import { blend } from '../theme';
@@ -39,6 +39,7 @@ export default function Dashboard({ onGo }) {
   const ln = useMemo(() => loanFigures(data, new Date()), [data]);
   const nav = useNavigation();
   const ins = useMemo(() => monthInsights(data, new Date()), [data]);
+  const att = useMemo(() => attentionItems(data, new Date()), [data]);
   const due = useMemo(() => dueSoonCards(data, new Date()), [data]);
   const pf = useMemo(() => {
     const per = CATEGORIES.map((cat) => Calc.summarize(rowsFor(state, cat).map((r) => r.v)));
@@ -56,6 +57,28 @@ export default function Dashboard({ onGo }) {
     <SafeAreaView style={{ flex: 1, backgroundColor: L.bg }} edges={['top', 'left', 'right']}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 14, paddingTop: 6, paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
         <Text accessibilityRole="header" style={{ color: k.label, fontSize: t.fs(24), fontWeight: '700', letterSpacing: 0.3, marginBottom: 10, marginLeft: 4 }}>{tr('Dashboard')}</Text>
+
+        {att.length ? (
+          <View style={{ backgroundColor: L.card, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, marginBottom: 10 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
+              <Text style={{ flex: 1, color: L.secondary, fontSize: t.fs(10.5), fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase' }}>{tr('Needs attention')}</Text>
+              <View accessible accessibilityLabel={`${att.length} ${tr('items')}`} style={{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, backgroundColor: k.red, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: t.fs(12), fontWeight: '700' }}>{att.length}</Text></View>
+            </View>
+            {att.map((a, i) => {
+              const tone = a.tone === 'red' ? k.red : a.tone === 'purple' ? k.icons.purple : k.icons.orange;
+              return (
+                <Pressable key={a.key} accessibilityRole="button" accessibilityLabel={`${tr(a.title)}${a.amount ? ` ${inr(a.amount)}` : ''}`} onPress={() => onGo(a.go)} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderTopWidth: i ? 1 : 0, borderTopColor: L.hair }}>
+                  <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: tone, marginRight: 10 }} />
+                  <View style={{ flex: 1 }}>
+                    <Text numberOfLines={1} style={{ color: L.ink, fontSize: t.fs(14), fontWeight: '700' }}>{a.amount ? `${tr(a.title)} · ${inr(a.amount)}` : tr(a.title)}</Text>
+                    <Text numberOfLines={1} style={{ color: a.tone === 'red' ? k.red : L.secondary, fontSize: t.fs(11.5) }}>{tr(a.sub)}</Text>
+                  </View>
+                  <Text style={{ color: L.secondary, fontSize: t.fs(20) }}>›</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
 
         <Pressable accessibilityRole="search" accessibilityLabel={tr('Search expenses')} onPress={() => onGo('expenses')} style={{ height: 38, borderRadius: k.searchRadius, backgroundColor: k.fill, paddingHorizontal: 12, marginBottom: 10, justifyContent: 'center' }}>
           <Text style={{ color: k.secondary, fontSize: t.fs(15) }}>{tr('Search expenses, loans, holdings…')}</Text>

@@ -16,13 +16,19 @@ const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const days = (a, b) => Math.round((parseKey(b).getTime() - parseKey(a).getTime()) / 86400000);
 const dayOfIso = (iso) => { const d = new Date(iso); return Number.isFinite(d.getTime()) ? dayKeyOf(d) : ''; };
 
+/** How much of the loan is paid back, 0 to 1: what was paid against what was paid plus what is still due (null when nothing has been paid yet). */
+export function repaidShare(g) {
+  const paid = Number(g && g.paid) || 0; const due = Number(g && g.totalDue) || 0;
+  return paid > 0 && paid + due > 0 ? Math.min(1, Math.round((paid / (paid + due)) * 1000) / 1000) : null;
+}
+
 /** One loan as a row: { kind: 'loan', id, person, dir: 'lent' | 'borrowed', amount (principal + interest still due), state, due, daysToDue (negative: late) }. */
 function loanRow(loan, now) {
   const today = dayKeyOf(now);
   const l = makeLoan(loan, loan.id);
   const st = stateOf(l, now);
   const g = ledger(l, today);
-  return { kind: 'loan', id: l.id, person: l.person, dir: l.dir, amount: g.totalDue, principal: g.outstanding, interest: g.interestDue, state: st, due: l.due || '', daysToDue: l.due ? days(today, l.due) : null, start: l.start };
+  return { kind: 'loan', id: l.id, person: l.person, dir: l.dir, repaid: repaidShare(g), amount: g.totalDue, principal: g.outstanding, interest: g.interestDue, state: st, due: l.due || '', daysToDue: l.due ? days(today, l.due) : null, start: l.start };
 }
 
 /** The loan's money movements: the money given or taken, then each repayment. `amount` is signed for YOUR money: + came in, - went out. */

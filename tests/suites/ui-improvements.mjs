@@ -1,5 +1,6 @@
+import { repaidShare } from '../../src/loansView.js';
 import { dueBadge, limitUsed } from '../../src/cardAccountCore.js';
-import { dueSoonCards, monthInsights } from '../../src/shell/dashboardCore.js';
+import { dueSoonCards, monthInsights, attentionItems } from '../../src/shell/dashboardCore.js';
 
 export async function run({ ck, section }) {
   section('Due badges, limit bars and the Dashboard due list');
@@ -26,4 +27,8 @@ export async function run({ ck, section }) {
   ck('insights: top categories biggest first with their share', ins.top[0].name === 'Food' && ins.top[0].pct === 60 && ins.top[1].name === 'Rent');
   const none = monthInsights({}, now);
   ck('insights: no entries means nothing to show, no rate', none.any === false && none.change === null && none.rate === null && none.top.length === 0);
+  ck('repaid share: nothing paid is null, half paid is 50%, fully paid is 100%', repaidShare({ paid: 0, totalDue: 100 }) === null && repaidShare({ paid: 50, totalDue: 50 }) === 0.5 && repaidShare({ paid: 100, totalDue: 0 }) === 1);
+  const att = attentionItems({ expenses: { txns: [{ id: 'r1', type: 'spend', amount: 5, at: at(11, 3), needsReview: true }, { id: 'r2', type: 'spend', amount: 5, at: at(11, 3), needsReview: true }] }, loans: { items: [{ id: 'l1', person: 'Ravi', dir: 'lent', principal: 5000, start: '2026-09-01', due: '2026-11-28' }] } }, now);
+  ck('attention: reviews are counted and an overdue loan is listed', att.some((a) => a.key === 'review' && a.title === '2 entries to review') && att.some((a) => a.key === 'loan:l1' && a.tone === 'red' && a.sub === 'Overdue by 6 days'));
+  ck('attention: nothing to do means an empty list', attentionItems({}, now).length === 0);
 }
