@@ -1,4 +1,5 @@
 import { spendCalendar } from '../../src/spendCalendar.js';
+import { dataGlance, cardsGlance, remindersGlance } from '../../src/settingsGlanceCore.js';
 import { arrangeCards, moveCard, toggleCard, setupSteps, DASH_CARDS } from '../../src/dashboardCards.js';
 
 export async function run({ ck, section }) {
@@ -32,4 +33,8 @@ export async function run({ ck, section }) {
   ck('steps: everything done is all done', done.every((x) => x.done));
   const noCards = setupSteps({ expenses: { accounts: [{ id: 'b', kind: 'bank' }] } }, { smsPossible: false }, now);
   ck('steps: no credit cards leaves out the limits step; a build without messages leaves out that step', noCards.map((x) => x.key).join() === 'data,backup,budget');
+  const gd = { expenses: { txns: [{ id: 'a' }, { id: 'b', needsReview: true }], accounts: [{ kind: 'bank' }, { kind: 'credit card', creditLimit: 1000 }, { kind: 'credit card' }], recurring: [{}, {}, {}] }, loans: { items: [{ id: 1 }] } };
+  ck('settings tiles: entries (without those waiting for review), accounts and loans', JSON.stringify(dataGlance(gd)) === JSON.stringify({ entries: 1, accounts: 3, loans: 1 }) && dataGlance({}).entries === 0);
+  ck('settings tiles: credit cards and how many have a limit', cardsGlance(gd).count === 2 && cardsGlance(gd).withLimit === 1 && cardsGlance({}).count === 0);
+  ck('settings tiles: repeating expenses and the review time', remindersGlance(gd, { enabled: true, time: '21:00' }).repeating === 3 && remindersGlance(gd, { enabled: true, time: '21:00' }).review === '21:00' && remindersGlance(gd, { enabled: false, time: '21:00' }).review === null);
 }
