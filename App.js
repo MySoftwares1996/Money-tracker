@@ -141,6 +141,7 @@ function Root() {
         }}
       >
         <Stack.Screen name="Expenses" getComponent={() => require('./src/shell/MainTabs').default} options={{ title: tr('Expenses'), headerShown: false }} />
+        <Stack.Screen name="Cards" getComponent={() => require('./src/screens/Cards').default} options={{ title: tr('Cards'), animation: 'slide_from_right' }} />
         <Stack.Screen name="AddTransaction" getComponent={() => require('./src/screens/AddTransaction').default} options={{ presentation: 'fullScreenModal', title: tr('Add transaction'), animation: 'slide_from_bottom' }} />
       </Stack.Navigator>
     </NavigationContainer>
