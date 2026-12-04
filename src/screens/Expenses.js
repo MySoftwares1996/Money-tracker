@@ -23,6 +23,7 @@ import { accountEmoji } from '../bankMarks';
 import BackupSheet from '../BackupSheet';
 import SettingsHome from '../SettingsHome';
 import { restorePhoneLocal, loadPlan } from '../autoBackup';
+import { holdingCount } from '../portfolioCore';
 import { checkIntegrity } from '../backupSchedule';
 import { CategoryDetailBody, MonthDetailSheet, PayDetailSheet } from '../MonthDetailSheets';
 import { adoptEntry } from '../repayMatch';
@@ -1030,6 +1031,19 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
       if (text == null) return;
       const parsed = parseBackupText(text);
       if (parsed.error) return alertTr('Cannot restore', parsed.error);
+      if (parsed.backup.portfolioOnly) {   // an old Investment Tracker file: only the portfolio comes in
+        const n = holdingCount(parsed.backup.local.portfolio);
+        const put = async (mode) => { await restorePhoneLocal(parsed.backup.local, mode); alertTr('Restored', trf('{n} investment holdings were in this file. They are in Investments now.', { n })); };
+        return alertTr(
+          'Restore Investment Tracker file',
+          trf('This is an Investment Tracker backup with {n} holdings. Only Investments changes; your expenses and loans are not touched.', { n }),
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Add what is missing', onPress: () => put('merge') },
+            { text: 'Replace Investments', style: 'destructive', onPress: () => alertTr('Replace Investments?', 'Holdings that are not in the file will be gone from Investments. Add what is missing is safer.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Replace', style: 'destructive', onPress: () => put('replace') }]) },
+          ],
+        );
+      }
       const sound = checkIntegrity(parsed.backup);
       if (!sound.ok) return alertTr('Cannot restore', `This backup file is damaged (${sound.problem}). Nothing was changed. Try an earlier backup.`);
       const sum = backupSummary(parsed.backup);

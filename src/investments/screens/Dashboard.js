@@ -83,7 +83,7 @@ export default function Home({ onOpenCat, onAdd, onLoadSample, onRestore, onImpo
             <Group inset={56}>
               <ListRow icon="camera" color={t.accent} title="Import from a broker screenshot" subtitle="A stock or mutual fund, read on this phone" chevron onPress={onImport} />
               <ListRow icon="plus" color={t.c1} title="Add something by hand" subtitle="Stocks, funds, gold, property, EPF and more" chevron onPress={onAdd} />
-              <ListRow icon="restore" color={t.c5} title="Restore from a backup" chevron onPress={onRestore} />
+              {onRestore ? <ListRow icon="restore" color={t.c5} title="Restore from a backup" chevron onPress={onRestore} /> : null}
               <ListRow icon="dashboard" color={t.c6} title="Try it with sample data" subtitle="See how the app looks when it has data" chevron onPress={onLoadSample} />
             </Group>
           </>

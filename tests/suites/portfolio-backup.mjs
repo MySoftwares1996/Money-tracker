@@ -1,4 +1,5 @@
-import { packPortfolio, mergePortfolio } from '../../src/portfolioCore.js';
+import { packPortfolio, mergePortfolio, isInvestmentTrackerBackup, holdingCount } from '../../src/portfolioCore.js';
+import { parseBackupText } from '../../src/jsonBackupCore.js';
 import { buildFullBackup } from '../../src/backup.js';
 
 export async function run({ ck, section }) {
@@ -25,4 +26,10 @@ export async function run({ ck, section }) {
 
   const full = await buildFullBackup({ schema: 1, expenses: { txns: [] } }, async () => null, ['expenses'], { local: async () => ({ portfolio: packPortfolio(mine) }) });
   ck('a whole-app backup carries the portfolio in its local part', full.local && full.local.portfolio.holdings.stocks.length === 2);
+
+  const old = JSON.stringify({ version: 1, settings: {}, holdings: { stocks: [{ id: 'a', name: 'X' }], mf: [{ id: 'b' }] }, transactions: [] });
+  ck('an old Investment Tracker file is recognised, a Money Hub backup is not', isInvestmentTrackerBackup(JSON.parse(old)) && !isInvestmentTrackerBackup({ app: 'Monthly_Expenses', data: { expenses: {} } }));
+  const p = parseBackupText(old);
+  ck('Settings > Restore opens an old Investment Tracker file as a portfolio-only backup', !p.error && p.backup.portfolioOnly === true && holdingCount(p.backup.local.portfolio) === 2 && Object.keys(p.backup.data).length === 0);
+  ck('a Money Hub backup still opens as before', !parseBackupText(JSON.stringify({ app: 'Monthly_Expenses', schema: 1, data: { expenses: { txns: [], accounts: [] } } })).error);
 }

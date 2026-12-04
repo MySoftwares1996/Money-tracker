@@ -10,6 +10,7 @@ import { withoutDuplicatesOf } from './dupEntries';
 import { checkIntegrity } from './backupSchedule';
 import { REMOVED_SECTIONS } from './storeCore';
 import { withoutLink } from './links';
+import { isInvestmentTrackerBackup, fromInvestmentTracker } from './portfolioCore';
 
 export const JSON_BACKUP_SECTIONS = ['settings', 'expenses', 'deliveries', 'loans'];   // deliveries: Milk & Water (items, daily marks, payments); loans: the Loans tool
 
@@ -26,7 +27,9 @@ export function parseBackupText(text) {
   try {
     const raw = String(text ?? '');
     if (isSealedBackup(raw)) return { error: LOCKED_BACKUP };
-    const backup = normaliseBackupFile(JSON.parse(raw.replace(/^﻿/, '')));
+    const json = JSON.parse(raw.replace(/^﻿/, ''));
+    if (isInvestmentTrackerBackup(json)) return { backup: fromInvestmentTracker(json) };   // an old Investment Tracker file: its portfolio comes in, nothing else changes
+    const backup = normaliseBackupFile(json);
     const ex = backup.data && backup.data.expenses;
     if (!ex || typeof ex !== 'object' || Array.isArray(ex)) return { error: 'This backup has no Daily Expenses data in it.' };
     return { backup };

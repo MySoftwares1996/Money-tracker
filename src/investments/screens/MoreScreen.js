@@ -37,8 +37,9 @@ export default function MoreScreen({ onOpenCat, onAction, themeLabel, updateHint
 
         <SectionLabel>Your data</SectionLabel>
         <Group>
+          {embedded ? <ListRow title="Back up and restore" subtitle="One file for the whole app: Settings > Backup. Old Investment Tracker files open there too." /> : null}
           {embedded ? null : <ListRow title="Back up data" subtitle="Save a file to Drive, email or WhatsApp" chevron onPress={() => onAction('backup')} />}
-          <ListRow title={embedded ? 'Restore an old Investment Tracker file' : 'Restore from backup'} subtitle={embedded ? 'Backing up is in Settings > Backup, with everything else' : undefined} chevron onPress={() => onAction('restore')} />
+          {embedded ? null : <ListRow title="Restore from backup" chevron onPress={() => onAction('restore')} />}
           <ListRow title="Export all as CSV" subtitle="Open in Excel or Google Sheets" chevron onPress={() => onAction('csvAll')} />
         </Group>
 
