@@ -9,7 +9,7 @@ import { Group, LargeTitle, ListRow, SectionLabel } from '../components/ui';
 const EXTRA = ['property', 'epf', 'others'];
 
 /** More: the asset types without their own tab, plus backup and settings. */
-export default function MoreScreen({ onOpenCat, onAction, themeLabel, updateHint }) {
+export default function MoreScreen({ onOpenCat, onAction, themeLabel, updateHint, embedded = false }) {
   const t = useTheme();
   const { state } = useStore();
   return (
@@ -37,15 +37,15 @@ export default function MoreScreen({ onOpenCat, onAction, themeLabel, updateHint
 
         <SectionLabel>Your data</SectionLabel>
         <Group>
-          <ListRow title="Back up data" subtitle="Save a file to Drive, email or WhatsApp" chevron onPress={() => onAction('backup')} />
-          <ListRow title="Restore from backup" chevron onPress={() => onAction('restore')} />
+          {embedded ? null : <ListRow title="Back up data" subtitle="Save a file to Drive, email or WhatsApp" chevron onPress={() => onAction('backup')} />}
+          <ListRow title={embedded ? 'Restore an old Investment Tracker file' : 'Restore from backup'} subtitle={embedded ? 'Backing up is in Settings > Backup, with everything else' : undefined} chevron onPress={() => onAction('restore')} />
           <ListRow title="Export all as CSV" subtitle="Open in Excel or Google Sheets" chevron onPress={() => onAction('csvAll')} />
         </Group>
 
-        <SectionLabel>App</SectionLabel>
+        <SectionLabel>{embedded ? 'Sample' : 'App'}</SectionLabel>
         <Group>
-          <ListRow title="Appearance" value={themeLabel} chevron onPress={() => onAction('theme')} />
-          <ListRow title="Check for updates" subtitle={updateHint} chevron onPress={() => onAction('update')} />
+          {embedded ? null : <ListRow title="Appearance" value={themeLabel} chevron onPress={() => onAction('theme')} />}
+          {embedded ? null : <ListRow title="Check for updates" subtitle={updateHint} chevron onPress={() => onAction('update')} />}
           <ListRow title="Load sample data" chevron onPress={() => onAction('sample')} />
         </Group>
 

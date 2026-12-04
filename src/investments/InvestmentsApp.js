@@ -23,10 +23,10 @@ import AddMenu from './components/AddMenu';
 const TAB_CAT = { stocks: 'stocks', funds: 'mf', gold: 'metals' };
 const CAT_TAB = { stocks: 'stocks', mf: 'funds', metals: 'gold' };
 
-function Main({ active = true, onExit }) {
+function Main({ active = true, onExit, dark }) {
   const { state, prefs, ready, saveError, setPrefs, replaceAll, refresh } = useStore();
   const system = useColorScheme();
-  const theme = palettes[prefs.theme || (system === 'dark' ? 'dark' : 'light')];
+  const theme = palettes[typeof dark === 'boolean' ? (dark ? 'dark' : 'light') : (prefs.theme || (system === 'dark' ? 'dark' : 'light'))];   // inside Money Hub the light / dark choice is the app's (Settings)
   // Navigation: one of five tabs, plus screens pushed on top (a list, then one holding).
   const [tab, setTab] = useState('home');
   const [stack, setStack] = useState([]);
@@ -236,7 +236,7 @@ function Main({ active = true, onExit }) {
       />
     );
   } else if (tab === 'more') {
-    screen = <MoreScreen onOpenCat={(id) => push({ type: 'category', catId: id })} onAction={onAction} themeLabel={themeLabel} updateHint={describeRunning()} />;
+    screen = <MoreScreen onOpenCat={(id) => push({ type: 'category', catId: id })} onAction={onAction} themeLabel={themeLabel} updateHint={describeRunning()} embedded={typeof dark === 'boolean'} />;
   } else {
     const cat = catById(TAB_CAT[tab]);
     screen = (
@@ -277,8 +277,8 @@ function Main({ active = true, onExit }) {
 }
 
 /** Inside Money Hub: the same app without its own SafeAreaProvider (the host's insets apply), with the store from the host and Back handed to the host. */
-export function Embedded({ active, onExit }) {
-  return <Main active={active} onExit={onExit} />;   // the host (src/shell/MainTabs.js) provides the store, so the Dashboard can read it too
+export function Embedded({ active, onExit, dark }) {
+  return <Main active={active} onExit={onExit} dark={!!dark} />;   // the host (src/shell/MainTabs.js) provides the store, so the Dashboard can read it too
 }
 
 export default function App() {
