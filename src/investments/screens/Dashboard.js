@@ -30,11 +30,15 @@ export default function Home({ onOpenCat, onAdd, onLoadSample, onRestore, onImpo
       .map((x) => ({ x, days: Calc.daysBetween(today(), x.maturityDate) }))
       .filter((m) => m.days <= 60)
       .sort((a, b) => a.days - b.days);
-    return { perCat, all, soon };
+    const moves = perCat.flatMap((x) => rowsFor(state, x.cat).filter((r) => r.gainPct != null && r.v.invested > 0).map((r) => ({ id: r.item.id, name: r.item.name || r.item.title || x.cat.label, pct: r.gainPct })));
+    moves.sort((a, b) => b.pct - a.pct);
+    const best = moves.filter((m) => m.pct > 0).slice(0, 2);
+    const worst = moves.slice().reverse().filter((m) => m.pct < 0).slice(0, 2);
+    return { perCat, all, soon, best, worst };
   }, [state]);
 
   const empty = total === 0;
-  const { perCat, all, soon } = data;
+  const { perCat, all, soon, best, worst } = data;
   return (
     <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 100 }}
@@ -101,6 +105,20 @@ export default function Home({ onOpenCat, onAdd, onLoadSample, onRestore, onImpo
                     <Text style={{ color: t.neg, fontSize: 14, fontWeight: '600' }}>Losses −{moneyShort(x.s.loss)}</Text>
                     <Text style={{ color: t.muted, fontSize: 14 }}>Net {x.s.gain >= 0 ? '+' : '−'}{moneyShort(Math.abs(x.s.gain))}</Text>
                   </View>
+                </View>
+              ))}
+            </Group>
+          </>
+        ) : null}
+
+        {!empty && (best.length || worst.length) ? (
+          <>
+            <SectionLabel>Best and worst</SectionLabel>
+            <Group>
+              {[...best, ...worst].map((m, i) => (
+                <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', padding: 14, borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderTopColor: t.line }}>
+                  <Text numberOfLines={1} style={{ flex: 1, color: t.text, fontSize: 15 }}>{m.name}</Text>
+                  <Text style={{ color: m.pct >= 0 ? t.pos : t.neg, fontSize: 14, fontWeight: '700' }}>{`${m.pct >= 0 ? '▲' : '▼'} ${Math.abs(m.pct * 100).toFixed(1)}%`}</Text>
                 </View>
               ))}
             </Group>

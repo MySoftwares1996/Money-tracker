@@ -48,6 +48,12 @@ const Row = ({ r, first, onOpen, onPay, index = 0 }) => {
         <Text numberOfLines={1} style={{ color: k.label, fontSize: t.fs(14), fontWeight: '700' }}>{r.person}</Text>
         <Text numberOfLines={1} style={{ color: k.secondary, fontSize: t.fs(11.5) }}>{w.top}</Text>
         {!!w.bottom && <Text numberOfLines={1} style={{ color: w.late ? k.red : k.secondary, fontSize: t.fs(11.5), fontWeight: w.late ? '700' : '400' }}>{w.bottom}</Text>}
+        {r.kind === 'loan' && r.repaid != null ? (
+          <View accessible accessibilityLabel={`${Math.round(r.repaid * 100)} ${tr('percent repaid')}`} style={{ flexDirection: 'row', alignItems: 'center', marginTop: 3 }}>
+            <View style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: k.fill, overflow: 'hidden' }}><View style={{ width: `${Math.round(r.repaid * 100)}%`, height: 5, borderRadius: 3, backgroundColor: k.green }} /></View>
+            <Text style={{ color: k.secondary, fontSize: t.fs(10.5), marginLeft: 6 }}>{`${Math.round(r.repaid * 100)}% ${tr('repaid')}`}</Text>
+          </View>
+        ) : null}
       </View>
       <Text numberOfLines={1} style={{ color: k.label, fontSize: t.fs(14), fontWeight: '800', marginLeft: 8, fontVariant: ['tabular-nums'] }}>{inr(r.amount)}</Text>
       {!!press && !!onPay && r.kind === 'loan' && <View style={{ marginLeft: 6 }}><Chip tone="blue" small label={r.dir === 'borrowed' ? 'I paid' : 'Got paid'} accessibilityLabel={`${tr(r.dir === 'borrowed' ? 'I paid' : 'Got paid')} ${r.person}`} onPress={() => onPay(r)} /></View>}
