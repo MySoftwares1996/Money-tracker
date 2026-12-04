@@ -208,9 +208,11 @@ export async function unlockVault(promptMessage = 'Unlock your passwords') {
       disableDeviceFallback: false,   // the phone's screen PIN / pattern is allowed too
       requireConfirmation: false,
     });
-    // Closing the prompt is not a wrong try (it does not count towards the wait after wrong unlocks); only a real failure does.
-    return { ok: !!res.success, cancelled: !res.success && /cancel|not_enrolled/i.test(String(res.error || '')) };
+    // Only a real wrong finger, face or PIN counts towards the wait after wrong unlocks. Closing the prompt, a prompt the phone could not show,
+    // a time-out or any other system error is not a wrong try (it used to be, which locked the Cards out for minutes without one wrong try).
+    const err = String(res.error || '');
+    return { ok: !!res.success, cancelled: !res.success && !!err && !/authentication_failed/i.test(err), error: err || undefined };
   } catch (e) { quiet('vault')(e);
-    return { ok: false };
+    return { ok: false, cancelled: true };
   }
 }
