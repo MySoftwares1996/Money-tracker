@@ -18,11 +18,13 @@ export default function TabIcon({ name, color, size = 24 }) {
         </>
       );
       break;
-    case 'appHome': // house: back to the Money Hub Dashboard
+    case 'appHome': // gauge: back to the Money Hub Dashboard
       body = (
         <>
-          <Path d="M3.5 11.2 12 4l8.5 7.2" {...line} />
-          <Path d="M5.8 9.6V19a1 1 0 0 0 1 1h3.7v-5.2h3V20h3.7a1 1 0 0 0 1-1V9.6" {...line} />
+          <Path d="M6.2 18.8A8.2 8.2 0 1 1 17.8 18.8Z" {...line} />
+          <Path d="M12 13.2 15.6 8.8" {...line} />
+          <Circle cx="12" cy="13.2" r="1.3" fill={color} stroke="none" />
+          <Path d="M12 6.4v1.4M6.6 9.2l1 1M17.4 9.2l-1 1" {...line} strokeWidth={1.6} />
         </>
       );
       break;
