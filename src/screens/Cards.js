@@ -2,11 +2,10 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { View, Text, Pressable, AppState, Vibration, Animated } from 'react-native';
 import { quiet } from '../errorLog';
 import { alertTr } from '../alertTr';
-import { copyCleared, useSecureScreen } from '../vaultDevice';
-import { cardsAccess, CARDS_UNPROTECTED_MESSAGE, unlockNote } from '../vaultSafetyCore';
-import { gatedUnlock, gateWait, clearGate } from '../unlockGate';
+import { copyCleared } from '../vaultDevice';
+import { CARDS_UNPROTECTED_MESSAGE } from '../vaultSafetyCore';
 import { useIdleLock, useAutoHide } from '../useVaultSession';
-import { idleSeconds, hideSeconds, clipSeconds, shotsBlocked, waitText, countsAsFail } from '../securityCore';
+import { idleSeconds, hideSeconds, clipSeconds, waitText } from '../securityCore';
 import { LockCircle, FlipText, CopyBtn, CopyToast, useCardsTimes } from '../CardsMotion';
 import { lockPhase, unlockSequenceMs, RELOCK_NOTE_MS } from '../cardsMotionCore';
 import SecurityPage from '../SecurityPage';
@@ -28,7 +27,7 @@ import DayPick from '../CardDayPick';
 import Which from '../CardWhich';
 import { rankCards, topCards, bankNames, walletOrder } from '../cardPlanCore';
 import { fmtDay } from '../CardBillDates';
-import { loadCards, saveCard, deleteCard, importCards, unlockCards } from '../cards';
+import { loadCards, saveCard, deleteCard, importCards } from '../cards';
 import { vaultGraceMin, locksOnLeaving, locksAfterAbsence } from '../vaultCore';
 import { checkPassphrase, MIN_PASSPHRASE } from '../vaultCrypto';
 import { exportCards, pickCardsFile, openCardsFile } from '../cardsFile';
@@ -104,7 +103,7 @@ export default function Cards({ navigation, route }) {
   const [imp, setImp] = useState(null);
   const [busy, setBusy] = useState(null);
   const copiedTimer = useRef(null);
-  useSecureScreen(shotsBlocked(data.settings));   // screenshots, recordings and the recent-apps picture are blank here (Security can switch it off)
+  // (no secure-screen call: Cards open without a lock)   // screenshots, recordings and the recent-apps picture are blank here (Security can switch it off)
   const wanted = useRef(null);
   const [wantTick, setWantTick] = useState(0);
   useOpenParam(route, navigation, (id) => { wanted.current = id; setWantTick((n) => n + 1); });
@@ -114,41 +113,14 @@ export default function Cards({ navigation, route }) {
     catch (e) { alertTr('Could not read your saved cards', e?.message || 'Try again in a moment.'); return null; }
   }, []);
 
+  // Cards open straight away: no fingerprint, face or PIN is asked (the phone's lock prompt crashed the app on some phones).
   const unlock = useCallback(async () => {
-    if (checking) return;
-    const wasWaiting = waitUntil > Date.now();
-    setRelocked(false);
-    setNote('');
-    setChecking(true);
-    // A fresh wallet (no card saved yet) has nothing to protect: it opens straight away with no prompt and no wait. The lock starts
-    // once the first card is saved.
-    const saved = await loadCards().catch(() => null);
-    if (saved && saved.length === 0) {
-      await clearGate('cards').catch(quiet('Cards'));
-      setChecking(false); setWaitUntil(0); setCards([]); setUnlocked(true);
-      return;
-    }
-    const r = await gatedUnlock('cards', unlockCards);
-    setChecking(false);
-    if (r.waitMs) { setWaitUntil(Date.now() + r.waitMs); if (!wasWaiting) setShakeKey((n) => n + 1); return; }
-    if (!r.ok) { if (countsAsFail(r)) setShakeKey((n) => n + 1); setNote(unlockNote(r)); return; }
-    // A phone with no screen lock cannot ask anything, so no card is read or shown (vaultSafetyCore.cardsAccess).
-    setUnprotected(!!r.unprotected);
-    if (!cardsAccess(r).allowed) return;
-    if (!(await reload())) { setNote('Your saved cards could not be read. Tap Unlock to try again.'); return; }
-    setWaitUntil(0);
-    // The lock turns away, a tick is drawn, then the list slides in (all at once when the phone asks for reduced motion).
-    const seq = unlockSequenceMs(timesRef.current);
-    rowsPlay.current = seq > 0;
-    if (seq > 0) {
-      setCelebrate(true);
-      clearTimeout(seqTimer.current);
-      seqTimer.current = setTimeout(() => { setCelebrate(false); setUnlocked(true); }, seq);
-    } else setUnlocked(true);
-  }, [checking, reload, waitUntil]);
+    setRelocked(false); setNote(''); setWaitUntil(0);
+    const l = await reload();
+    if (l) setUnlocked(true);
+  }, [reload]);
 
   // A wait after wrong unlocks is kept across restarts: read it when the screen opens and count it down on the locked page.
-  useEffect(() => { gateWait('cards').then((ms) => { if (ms > 0) setWaitUntil(Date.now() + ms); }).catch(quiet('Cards')); }, []);
   useEffect(() => {
     if (waitUntil <= Date.now()) return undefined;
     const id = setInterval(() => { if (Date.now() >= waitUntil) { setWaitUntil(0); clearInterval(id); } setTick((n) => n + 1); }, 1000);
@@ -158,8 +130,7 @@ export default function Cards({ navigation, route }) {
   useEffect(() => { unlock(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const lockNow = useCallback(() => {
-    clearTimeout(seqTimer.current); setCelebrate(false);
-    if (unlockedRef.current) { setRelocked(true); clearTimeout(relockTimer.current); relockTimer.current = setTimeout(() => setRelocked(false), RELOCK_NOTE_MS); }
+    // Cards no longer lock: nothing to do when the app is left or idle.
     setToast(null); setLeaving(null);
     setUnlocked(false); setCards([]); setShown({}); setExpandedId(null); setDetail(null); setForm(null); setExp(null); setImp(null); setCopied(null); setSecOpen(false); setDayPick(null); setWhichOpen(false);
   }, []);
