@@ -1,0 +1,452 @@
+[
+ {
+  "text": "27.0",
+  "confidence": 0.684,
+  "frame": {
+   "left": 727,
+   "top": 51,
+   "width": 59,
+   "height": 25
+  }
+ },
+ {
+  "text": "Vo",
+  "confidence": 0.656,
+  "frame": {
+   "left": 791,
+   "top": 51,
+   "width": 34,
+   "height": 23
+  }
+ },
+ {
+  "text": "9:05",
+  "confidence": 0.768,
+  "frame": {
+   "left": 80,
+   "top": 52,
+   "width": 93,
+   "height": 39
+  }
+ },
+ {
+  "text": "5G",
+  "confidence": 0.581,
+  "frame": {
+   "left": 840,
+   "top": 50,
+   "width": 28,
+   "height": 20
+  }
+ },
+ {
+  "text": "53",
+  "confidence": 0.667,
+  "frame": {
+   "left": 945,
+   "top": 55,
+   "width": 43,
+   "height": 33
+  }
+ },
+ {
+  "text": "LTE",
+  "confidence": 0.727,
+  "frame": {
+   "left": 792,
+   "top": 71,
+   "width": 41,
+   "height": 22
+  }
+ },
+ {
+  "text": "KB/S",
+  "confidence": 0.72,
+  "frame": {
+   "left": 730,
+   "top": 72,
+   "width": 51,
+   "height": 21
+  }
+ },
+ {
+  "text": "Holding details",
+  "confidence": 0.873,
+  "frame": {
+   "left": 167,
+   "top": 172,
+   "width": 325,
+   "height": 47
+  }
+ },
+ {
+  "text": "Eternal (Zomato)",
+  "confidence": 0.829,
+  "frame": {
+   "left": 205,
+   "top": 328,
+   "width": 314,
+   "height": 36
+  }
+ },
+ {
+  "text": "373.60 +0.00 (0.00%)",
+  "confidence": 0.876,
+  "frame": {
+   "left": 200,
+   "top": 383,
+   "width": 360,
+   "height": 38
+  }
+ },
+ {
+  "text": "Current",
+  "confidence": 0.843,
+  "frame": {
+   "left": 95,
+   "top": 583,
+   "width": 124,
+   "height": 34
+  }
+ },
+ {
+  "text": "Invested",
+  "confidence": 0.86,
+  "frame": {
+   "left": 848,
+   "top": 582,
+   "width": 137,
+   "height": 37
+  }
+ },
+ {
+  "text": "6,351.20",
+  "confidence": 0.789,
+  "frame": {
+   "left": 94,
+   "top": 636,
+   "width": 209,
+   "height": 44
+  }
+ },
+ {
+  "text": "4,809.47",
+  "confidence": 0.788,
+  "frame": {
+   "left": 768,
+   "top": 636,
+   "width": 216,
+   "height": 44
+  }
+ },
+ {
+  "text": "Unrealised returns",
+  "confidence": 0.813,
+  "frame": {
+   "left": 97,
+   "top": 848,
+   "width": 334,
+   "height": 37
+  }
+ },
+ {
+  "text": "+1,541.73 (32.06%)",
+  "confidence": 0.864,
+  "frame": {
+   "left": 602,
+   "top": 847,
+   "width": 380,
+   "height": 39
+  }
+ },
+ {
+  "text": "1D returns",
+  "confidence": 0.743,
+  "frame": {
+   "left": 95,
+   "top": 951,
+   "width": 192,
+   "height": 39
+  }
+ },
+ {
+  "text": "+#0.00 (0.00%)",
+  "confidence": 0.836,
+  "frame": {
+   "left": 706,
+   "top": 949,
+   "width": 274,
+   "height": 40
+  }
+ },
+ {
+  "text": "Mkt price",
+  "confidence": 0.828,
+  "frame": {
+   "left": 95,
+   "top": 1139,
+   "width": 173,
+   "height": 42
+  }
+ },
+ {
+  "text": "373.60",
+  "confidence": 0.807,
+  "frame": {
+   "left": 834,
+   "top": 1139,
+   "width": 152,
+   "height": 38
+  }
+ },
+ {
+  "text": "Avg price",
+  "confidence": 0.812,
+  "frame": {
+   "left": 94,
+   "top": 1243,
+   "width": 173,
+   "height": 44
+  }
+ },
+ {
+  "text": "282.91",
+  "confidence": 0.801,
+  "frame": {
+   "left": 833,
+   "top": 1243,
+   "width": 151,
+   "height": 37
+  }
+ },
+ {
+  "text": "Total qty",
+  "confidence": 0.853,
+  "frame": {
+   "left": 93,
+   "top": 1350,
+   "width": 161,
+   "height": 52
+  }
+ },
+ {
+  "text": "17",
+  "confidence": 0.666,
+  "frame": {
+   "left": 938,
+   "top": 1357,
+   "width": 45,
+   "height": 36
+  }
+ },
+ {
+  "text": "XIRR",
+  "confidence": 0.798,
+  "frame": {
+   "left": 94,
+   "top": 1551,
+   "width": 93,
+   "height": 36
+  }
+ },
+ {
+  "text": "35.16%",
+  "confidence": 0.785,
+  "frame": {
+   "left": 845,
+   "top": 1551,
+   "width": 141,
+   "height": 37
+  }
+ },
+ {
+  "text": "Order history",
+  "confidence": 0.874,
+  "frame": {
+   "left": 419,
+   "top": 1725,
+   "width": 244,
+   "height": 48
+  }
+ },
+ {
+  "text": "Breakdown",
+  "confidence": 0.857,
+  "frame": {
+   "left": 50,
+   "top": 1979,
+   "width": 269,
+   "height": 46
+  }
+ },
+ {
+  "text": "<> Avg price (Invested)",
+  "confidence": 0.849,
+  "frame": {
+   "left": 598,
+   "top": 1977,
+   "width": 431,
+   "height": 47
+  }
+ },
+ {
+  "text": "2 qty",
+  "confidence": 0.83,
+  "frame": {
+   "left": 41,
+   "top": 2112,
+   "width": 105,
+   "height": 54
+  }
+ },
+ {
+  "text": "237.25",
+  "confidence": 0.732,
+  "frame": {
+   "left": 884,
+   "top": 2116,
+   "width": 149,
+   "height": 37
+  }
+ },
+ {
+  "text": "04 Mar °26",
+  "confidence": 0.812,
+  "frame": {
+   "left": 48,
+   "top": 2177,
+   "width": 166,
+   "height": 33
+  }
+ },
+ {
+  "text": "(474.50)",
+  "confidence": 0.85,
+  "frame": {
+   "left": 882,
+   "top": 2176,
+   "width": 150,
+   "height": 38
+  }
+ },
+ {
+  "text": "5 qty",
+  "confidence": 0.817,
+  "frame": {
+   "left": 41,
+   "top": 2320,
+   "width": 105,
+   "height": 55
+  }
+ },
+ {
+  "text": "277",
+  "confidence": 0.593,
+  "frame": {
+   "left": 935,
+   "top": 2324,
+   "width": 98,
+   "height": 41
+  }
+ },
+ {
+  "text": "07 Jan ‘26",
+  "confidence": 0.768,
+  "frame": {
+   "left": 48,
+   "top": 2386,
+   "width": 161,
+   "height": 33
+  }
+ },
+ {
+  "text": "(1,385.00)",
+  "confidence": 0.859,
+  "frame": {
+   "left": 855,
+   "top": 2387,
+   "width": 176,
+   "height": 37
+  }
+ },
+ {
+  "text": "10 qty",
+  "confidence": 0.782,
+  "frame": {
+   "left": 43,
+   "top": 2530,
+   "width": 123,
+   "height": 53
+  }
+ },
+ {
+  "text": "295",
+  "confidence": 0.734,
+  "frame": {
+   "left": 935,
+   "top": 2534,
+   "width": 98,
+   "height": 39
+  }
+ },
+ {
+  "text": "15 Dec‘25",
+  "confidence": 0.78,
+  "frame": {
+   "left": 46,
+   "top": 2594,
+   "width": 166,
+   "height": 35
+  }
+ },
+ {
+  "text": "(R2,950.00)",
+  "confidence": 0.775,
+  "frame": {
+   "left": 855,
+   "top": 2593,
+   "width": 176,
+   "height": 37
+  }
+ },
+ {
+  "text": "Need help?",
+  "confidence": 0.872,
+  "frame": {
+   "left": 131,
+   "top": 2829,
+   "width": 233,
+   "height": 46
+  }
+ },
+ {
+  "text": "Sell",
+  "confidence": 0.783,
+  "frame": {
+   "left": 375,
+   "top": 3028,
+   "width": 91,
+   "height": 48
+  }
+ },
+ {
+  "text": "SIP",
+  "confidence": 0.746,
+  "frame": {
+   "left": 85,
+   "top": 3031,
+   "width": 69,
+   "height": 42
+  }
+ },
+ {
+  "text": "Buy",
+  "confidence": 0.743,
+  "frame": {
+   "left": 793,
+   "top": 3024,
+   "width": 94,
+   "height": 61
+  }
+ }
+]

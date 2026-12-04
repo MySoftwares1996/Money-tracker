@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 100 100"><defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="#14C08E"/><stop offset="1" stop-color="#06795A"/></linearGradient>
+ <radialGradient id="sheen" cx="0.25" cy="0" r="0.9"><stop offset="0" stop-color="#fff" stop-opacity="0.28"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+ <linearGradient id="page" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E8F7F1"/></linearGradient>
+ <filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2.2" stdDeviation="2.2" flood-color="#03392A" flood-opacity="0.35"/></filter>
+</defs><g transform="translate(50 50) scale(0.72) translate(-50 -50)"><g filter="url(#sh)">
+  <rect x="22" y="26" width="56" height="52" rx="10" fill="url(#page)"/>
+  <path d="M22 36a10 10 0 0 1 10-10h36a10 10 0 0 1 10 10v4H22z" fill="#FFB703"/>
+  <rect x="34" y="20" width="6" height="13" rx="3" fill="#FFFFFF" stroke="#06795A" stroke-width="2"/>
+  <rect x="60" y="20" width="6" height="13" rx="3" fill="#FFFFFF" stroke="#06795A" stroke-width="2"/>
+  <text stroke="#06795A" stroke-width="0.9" x="50" y="68.5" text-anchor="middle" font-family="NotoSansBold" font-weight="700" font-size="37" fill="#06795A">₹</text>
+  <rect x="30" y="72.2" width="12" height="2.4" rx="1.3" fill="#7FD9BC"/>
+  <rect x="44" y="72.2" width="12" height="2.4" rx="1.3" fill="#22B386"/>
+  <rect x="58" y="72.2" width="12" height="2.4" rx="1.3" fill="#06795A"/>
+</g></g></svg>

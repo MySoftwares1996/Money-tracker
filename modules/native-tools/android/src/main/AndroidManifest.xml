@@ -1,0 +1,117 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+  <!-- Screen time: Android's "Usage access" (the person turns it on in Settings) and the names of the apps used. -->
+  <!--
+    The apps that appear on the home screen are visible to Screen time without QUERY_ALL_PACKAGES, which the Play build
+    leaves out (Google Play allows it only for a few kinds of app). Every app a person opens and uses has a launcher entry.
+  -->
+  <queries>
+    <intent>
+      <action android:name="android.intent.action.MAIN" />
+      <category android:name="android.intent.category.LAUNCHER" />
+    </intent>
+  </queries>
+  <!-- Bank message capture (the downloaded app only): the Google Play build removes this permission (app.config.js blockedPermissions). -->
+  <uses-permission android:name="android.permission.READ_SMS" />
+  <!--
+    Lets AlarmReceiver's notification actually launch AlarmRingingActivity
+    full screen when the device is locked or asleep, instead of only ever
+    showing a heads-up banner - see AlarmReceiver's own doc comment.
+  -->
+
+  <application>
+    <!--
+      health   - the step counter (used only with ACTIVITY_RECOGNITION granted)
+      shortService - only to enter and leave the foreground at once when a start cannot run
+        (Android kills an app whose startForegroundService never reaches startForeground)
+      No dataSync: Android 15 stops a dataSync service after 6 hours a day,
+      which would have taken step counting down with it.
+    -->
+    <service
+      android:name="expo.modules.nativetools.TrackerService"
+      android:enabled="true"
+      android:exported="false"
+      android:stopWithTask="false"
+      android:foregroundServiceType="shortService" />
+
+    <!-- Plays a ringing task alarm (looping sound + vibration) until it is answered. -->
+    <service
+      android:name="expo.modules.nativetools.AlarmRingService"
+      android:enabled="true"
+      android:exported="false"
+      android:foregroundServiceType="shortService" />
+
+    <!-- The Snooze / Done buttons on the ringing notification: no screen, hands the action to the app. -->
+    <activity
+      android:name="expo.modules.nativetools.AlarmActionActivity"
+      android:exported="false"
+      android:excludeFromRecents="true"
+      android:taskAffinity=""
+      android:theme="@android:style/Theme.NoDisplay" />
+
+    <!-- Fills a saved login in Chrome and other apps (Android's Autofill service); the phone's own lock is asked before it fills. -->
+    <service
+      android:name="expo.modules.nativetools.PasswordAutofillService"
+      android:exported="true"
+      android:label="Monthly Expenses"
+      android:permission="android.permission.BIND_AUTOFILL_SERVICE">
+      <intent-filter>
+        <action android:name="android.service.autofill.AutofillService" />
+      </intent-filter>
+    </service>
+
+    <activity
+      android:name="expo.modules.nativetools.AutofillUnlockActivity"
+      android:exported="false"
+      android:excludeFromRecents="true"
+      android:taskAffinity=""
+      android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+    <receiver
+      android:name="expo.modules.nativetools.BootReceiver"
+      android:enabled="true"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+      </intent-filter>
+    </receiver>
+
+    <!-- Clears a copied password / card number from the clipboard after a delay, with the app in the background or killed. -->
+    <receiver
+      android:name="expo.modules.nativetools.ClipboardClearReceiver"
+      android:enabled="true"
+      android:exported="false" />
+
+    <!-- The tracker's watchdog: starts the step tracker again if Android or the phone maker stopped it. -->
+    <receiver
+      android:name="expo.modules.nativetools.WatchdogReceiver"
+      android:enabled="true"
+      android:exported="false" />
+
+    <!-- Fires a task alarm's exact AlarmManager trigger, even with the app killed. -->
+    <receiver
+      android:name="expo.modules.nativetools.AlarmReceiver"
+      android:enabled="true"
+      android:exported="false" />
+
+    <!--
+      showOnLockScreen is the pre-API-27 equivalent of the runtime
+      setShowWhenLocked()/setTurnScreenOn() calls this activity makes itself;
+      harmless to also declare here for anything running Build.VERSION < 27.
+      DeviceDefault rather than a Theme.AppCompat.* style, since AppCompat is
+      not guaranteed to be on this app's classpath.
+    -->
+    <activity
+      android:name="expo.modules.nativetools.AlarmRingingActivity"
+      android:exported="false"
+      android:launchMode="singleInstance"
+      android:excludeFromRecents="true"
+      android:showOnLockScreen="true"
+      android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
+  </application>
+</manifest>

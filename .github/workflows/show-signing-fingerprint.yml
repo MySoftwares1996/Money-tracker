@@ -1,0 +1,26 @@
+name: Show signing fingerprint
+
+# Prints the SHA-1 fingerprint of the key the APK is signed with (a public value, not a secret) so it can be entered when registering the app with
+# Google (Google Cloud console > Credentials > OAuth client ID > Android) for the Google Drive backup. Start it from Actions > Show signing
+# fingerprint > Run workflow. It builds nothing and publishes nothing.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  show:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Read the fingerprint
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          SP: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KA: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          keytool -list -v -keystore "$RUNNER_TEMP/release.keystore" -alias "$KA" -storepass "$SP" | grep -E "SHA1:|Alias name" | sed 's/^ *//'
+          rm -f "$RUNNER_TEMP/release.keystore"

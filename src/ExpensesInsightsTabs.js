@@ -1,0 +1,160 @@
+/**
+ * Daily Expenses > Insights sub-tabs (iOS look): the tab bar, the category cards, the merchants list and the trends bars.
+ * The figures come from src/expensesHomeCore.js (merchantsRanking, monthSeries, barHeights); this file only draws them.
+ */
+import React from 'react';
+import { View, Text, Pressable } from 'react-native';
+import { useTheme } from './theme';
+import { tr, trf } from './i18n';
+import { inr, monthLabel } from './store';
+import { iconFor } from './categoryIcons';
+import { useExpensesLook, LookCard, DarkButton } from './expensesLook';
+import { Chip, ChipRow } from './kit/Chip';
+import { useCountUp } from './iosMotion';
+import { INSIGHT_TABS, barHeights } from './expensesHomeCore';
+import { StaggerItem } from './kit';
+import { GrowBar, GrowColumn } from './ExpensesMotion';
+
+/** Categories | Merchants | Trends | Budgets | Filters, as a row of small chips (the chosen one filled). */
+export function InsightTabBar({ value, onChange }) {
+  return (
+    <ChipRow style={{ marginBottom: 6 }}>
+      {INSIGHT_TABS.map(([key, label]) => <Chip key={key} label={label} selected={value === key} onPress={() => onChange(key)} />)}
+    </ChipRow>
+  );
+}
+
+/** One small round-cornered square holding an icon or an initial (28 dp), the row marker of every Ledger list. */
+function Mark({ children, L, t }) {
+  return <View style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: L.chip, alignItems: 'center', justifyContent: 'center', marginRight: 10, flexShrink: 0 }}>{typeof children === 'string' ? <Text style={{ color: L.ink, fontWeight: '800', fontSize: t.fs(13) }}>{children}</Text> : children}</View>;
+}
+
+/** The categories as one list card: icon, name, share, a thin bar, the amount; "Categorise ›" (no category yet) or "Set budget ›" (no budget yet) under it. */
+export function CategoryCards({ rows = [], total = 0, budgets = {}, onPick, onBudget, onCategorise, selected = [], onToggle }) {
+  const t = useTheme();
+  const L = useExpensesLook();
+  if (!rows.length) return null;
+  return (
+    <LookCard style={{ paddingHorizontal: 12 }}>
+      {rows.map((r, rowIndex) => {
+        const pct = total > 0 ? Math.round((Number(r.value) / total) * 100) : 0;
+        const none = r.label === 'Uncategorised';
+        const cap = Number(budgets[r.label] || 0);
+        const action = none ? tr('Categorise') : !cap ? tr('Set budget') : '';
+        const on = selected.includes(r.label);
+        return (
+          <StaggerItem key={r.label} index={rowIndex}>
+            <View style={{ borderTopWidth: rowIndex ? 1 : 0, borderTopColor: L.hair, backgroundColor: on ? L.chip : 'transparent', marginHorizontal: on ? -12 : 0, paddingHorizontal: on ? 12 : 0 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 52 }}>
+                {!!onToggle && (
+                  <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on }} accessibilityLabel={`${tr('Select')} ${r.label}`} onPress={() => onToggle(r.label)} hitSlop={12}
+                    style={{ width: 20, height: 20, borderRadius: 6, borderWidth: 2, borderColor: on ? L.primary : L.secondary, backgroundColor: on ? L.primary : 'transparent', alignItems: 'center', justifyContent: 'center', marginRight: 9, flexShrink: 0 }}>
+                    {on && <Text style={{ color: L.onPrimary, fontSize: t.fs(12), fontWeight: '800' }}>✓</Text>}
+                  </Pressable>
+                )}
+                <Pressable accessibilityRole="button" accessibilityLabel={`${r.label}, ${inr(r.value)}, ${pct}%`} onPress={() => onPick && onPick(r.label)}
+                  style={{ flex: 1, flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingVertical: 6 }}>
+                  <Mark L={L} t={t}><Text style={{ fontSize: t.fs(14) }}>{none ? '❔' : iconFor(r.label)}</Text></Mark>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
+                      <Text numberOfLines={1} style={{ color: L.ink, fontSize: t.fs(14), fontWeight: '700', flexShrink: 1 }}>{r.label}</Text>
+                      <Text style={{ color: L.secondary, fontSize: t.fs(11), marginLeft: 6, flexShrink: 0 }}>{`${pct}%`}</Text>
+                    </View>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 3 }}>
+                      <View style={{ flex: 1 }}>
+                        <GrowBar index={rowIndex} height={4} track={L.track} color={cap && Number(r.value) > cap ? L.danger || L.blue : L.blue} share={Math.max(2, Math.min(100, cap ? Math.round((Number(r.value) / cap) * 100) : pct)) / 100} />
+                      </View>
+                      {!!cap && <Text numberOfLines={1} style={{ color: L.secondary, fontSize: t.fs(10.5), marginLeft: 6 }}>{trf('budget {amt}', { amt: inr(cap) })}</Text>}
+                    </View>
+                  </View>
+                  <View style={{ alignItems: 'flex-end', marginLeft: 8, flexShrink: 0 }}>
+                    <Text numberOfLines={1} style={{ color: L.ink, fontSize: t.fs(14), fontWeight: '800', fontVariant: ['tabular-nums'] }}>{inr(r.value)}</Text>
+                    {!!action && (
+                      <Pressable accessibilityRole="button" accessibilityLabel={`${action}: ${r.label}`} onPress={() => (none ? onCategorise : onBudget)?.(r.label)} hitSlop={{ top: 12, bottom: 12, left: 10 }}>
+                        <Text style={{ color: L.blue, fontSize: t.fs(11), fontWeight: '700' }}>{`${action} ›`}</Text>
+                      </Pressable>
+                    )}
+                  </View>
+                </Pressable>
+              </View>
+            </View>
+          </StaggerItem>
+        );
+      })}
+    </LookCard>
+  );
+}
+
+/** Merchants ranked by what was spent in the month. */
+export function MerchantsList({ rows = [], onPick }) {
+  const t = useTheme();
+  const L = useExpensesLook();
+  if (!rows.length) return <Text style={{ color: L.secondary, fontSize: t.fs(14), textAlign: 'center', marginVertical: 24 }}>{tr('No spending this month yet.')}</Text>;
+  const maxTotal = Math.max(1, ...rows.map((m) => Number(m.total) || 0));
+  return (
+    <LookCard>
+      {rows.map((m, i) => (
+        <Pressable key={m.name} accessibilityRole="button" accessibilityLabel={`${m.name}, ${inr(m.total)}, ${m.count}`} onPress={() => onPick && onPick(m.name)} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingVertical: 6, borderTopWidth: i ? 1 : 0, borderTopColor: L.hair }}>
+          <Mark L={L} t={t}>{(m.name.trim()[0] || '?').toUpperCase()}</Mark>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
+              <Text numberOfLines={1} style={{ color: L.ink, fontSize: t.fs(14), fontWeight: '700', flexShrink: 1 }}>{m.name}</Text>
+              <Text style={{ color: L.secondary, fontSize: t.fs(11), marginLeft: 6, flexShrink: 0 }}>{m.count === 1 ? tr('1 payment') : trf('{n} payments', { n: m.count })}</Text>
+            </View>
+            <View style={{ marginTop: 3 }}>
+              <GrowBar index={i} height={4} track={L.track} color={L.blue} share={Math.max(2, Math.round((Number(m.total) / maxTotal) * 100)) / 100} />
+            </View>
+          </View>
+          <Text numberOfLines={1} style={{ color: L.ink, fontSize: t.fs(14), fontWeight: '800', marginLeft: 8, fontVariant: ['tabular-nums'] }}>{inr(m.total)}</Text>
+          {!!onPick && <Text style={{ color: L.secondary, fontSize: t.fs(20), marginLeft: 4 }}>›</Text>}
+        </Pressable>
+      ))}
+    </LookCard>
+  );
+}
+
+/** The months as bars on one ink card (the chosen month in the accent), Spent | Income | Saved under it, and a small "Review {month}" button. */
+export function TrendsView({ series = [], selected, onSelect, onReview }) {
+  const t = useTheme();
+  const L = useExpensesLook();
+  const H0 = L.hero;
+  const spendH = barHeights(series, 'spend');
+  const cur = series.find((x) => x.mk === selected) || series[series.length - 1];
+  const H = 96;
+  const spent = inr(useCountUp(Math.round(cur?.spend || 0)));
+  const income = inr(useCountUp(Math.round(cur?.income || 0)));
+  const saved = (cur?.income || 0) - (cur?.spend || 0);
+  const savedShown = inr(useCountUp(Math.round(Math.abs(saved))));
+  const cell = (cap, val, first, colour) => (
+    <View style={{ flex: 1, paddingLeft: first ? 0 : 10, borderLeftWidth: first ? 0 : 1, borderLeftColor: H0.hair }}>
+      <Text numberOfLines={1} style={{ color: H0.dim, fontSize: t.fs(10.5) }}>{cap}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: colour || H0.ink, fontSize: t.fs(16), fontWeight: '800', marginTop: 1, fontVariant: ['tabular-nums'] }}>{val}</Text>
+    </View>
+  );
+  return (
+    <View>
+      <View style={{ backgroundColor: H0.bg, borderRadius: 16, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 10, marginBottom: 10 }}>
+        <Text numberOfLines={1} style={{ color: H0.dim, fontSize: t.fs(10.5), fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase' }}>{cur ? monthLabel(cur.mk) : tr('Trends')}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', height: H + 8, marginTop: 8 }}>
+          {series.map((x, i) => (
+            <Pressable key={x.mk} accessibilityRole="button" accessibilityLabel={`${monthLabel(x.mk)}, ${tr('Spent')} ${inr(x.spend)}, ${tr('Income')} ${inr(x.income)}`} onPress={() => onSelect && onSelect(x.mk)}
+              style={{ flex: 1, minHeight: 44, paddingHorizontal: 3, alignItems: 'center', justifyContent: 'flex-end' }}>
+              <GrowColumn index={i} height={Math.max(4, Math.round(spendH[i] * H))} width="100%" radius={4} color={x.mk === cur?.mk ? H0.bar : H0.week} />
+            </Pressable>
+          ))}
+        </View>
+        <View style={{ flexDirection: 'row' }}>
+          {series.map((x) => <Text key={x.mk} numberOfLines={1} style={{ flex: 1, textAlign: 'center', color: x.mk === cur?.mk ? H0.ink : H0.dim, fontWeight: x.mk === cur?.mk ? '800' : '400', fontSize: t.fs(10), marginTop: 5 }}>{monthLabel(x.mk).slice(0, 3)}</Text>)}
+        </View>
+        {!!cur && (
+          <View style={{ flexDirection: 'row', marginTop: 10, paddingTop: 9, borderTopWidth: 1, borderTopColor: H0.hair }}>
+            {cell(tr('Spent'), spent, true)}
+            {cell(tr('Income'), income, false, H0.live)}
+            {cell(tr(saved >= 0 ? 'Saved' : 'Over'), savedShown, false, saved >= 0 ? undefined : H0.over)}
+          </View>
+        )}
+      </View>
+      {!!cur && <DarkButton small label={trf('Review {month}', { month: monthLabel(cur.mk) })} onPress={() => onReview && onReview(cur.mk)} style={{ alignSelf: 'flex-start' }} />}
+    </View>
+  );
+}

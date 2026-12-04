@@ -1,0 +1,13 @@
+TAX INVOICE
+Sri Lakshmi Traders, Vijayawada
+Invoice No: INV-2024-0042      Invoice Date: 12/04/2024
+Bill To: Venkata Rao, Guntur
+
+S.No Description HSN Qty Rate Amount
+1 Basmati Rice 25 kg 1006 2 1,850.00 3,700.00
+2 Sunflower Oil 5 L 1512 3 780.00 2,340.00
+3 Toor Dal 10 kg 0713 1 1,150.00 1,150.00
+Subtotal 7,190.00
+GST 5% 359.50
+Total Rs. 7,549.50
+Thank you for your business.

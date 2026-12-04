@@ -1,0 +1,692 @@
+[
+ {
+  "text": "15.0",
+  "confidence": 0.716,
+  "frame": {
+   "left": 686,
+   "top": 50,
+   "width": 61,
+   "height": 28
+  }
+ },
+ {
+  "text": "Vo",
+  "confidence": 0.661,
+  "frame": {
+   "left": 752,
+   "top": 50,
+   "width": 35,
+   "height": 23
+  }
+ },
+ {
+  "text": "7:30",
+  "confidence": 0.781,
+  "frame": {
+   "left": 75,
+   "top": 53,
+   "width": 87,
+   "height": 36
+  }
+ },
+ {
+  "text": "5G+",
+  "confidence": 0.746,
+  "frame": {
+   "left": 799,
+   "top": 49,
+   "width": 36,
+   "height": 22
+  }
+ },
+ {
+  "text": "89",
+  "confidence": 0.666,
+  "frame": {
+   "left": 904,
+   "top": 57,
+   "width": 47,
+   "height": 31
+  }
+ },
+ {
+  "text": "KB/S",
+  "confidence": 0.779,
+  "frame": {
+   "left": 692,
+   "top": 72,
+   "width": 51,
+   "height": 21
+  }
+ },
+ {
+  "text": "LTE",
+  "confidence": 0.748,
+  "frame": {
+   "left": 754,
+   "top": 71,
+   "width": 40,
+   "height": 22
+  }
+ },
+ {
+  "text": "Investment details",
+  "confidence": 0.887,
+  "frame": {
+   "left": 170,
+   "top": 185,
+   "width": 437,
+   "height": 40
+  }
+ },
+ {
+  "text": "Motilal Oswal Diversified Equity",
+  "confidence": 0.899,
+  "frame": {
+   "left": 237,
+   "top": 338,
+   "width": 580,
+   "height": 50
+  }
+ },
+ {
+  "text": "motilal",
+  "confidence": 0.855,
+  "frame": {
+   "left": 63,
+   "top": 384,
+   "width": 108,
+   "height": 38
+  }
+ },
+ {
+  "text": "Flexicap Passive FoF Direct Growth",
+  "confidence": 0.906,
+  "frame": {
+   "left": 240,
+   "top": 401,
+   "width": 638,
+   "height": 39
+  }
+ },
+ {
+  "text": "oswal",
+  "confidence": 0.781,
+  "frame": {
+   "left": 98,
+   "top": 411,
+   "width": 86,
+   "height": 27
+  }
+ },
+ {
+  "text": "Mutucal Fund",
+  "confidence": 0.847,
+  "frame": {
+   "left": 112,
+   "top": 441,
+   "width": 72,
+   "height": 14
+  }
+ },
+ {
+  "text": "Invested for 10 months",
+  "confidence": 0.884,
+  "frame": {
+   "left": 240,
+   "top": 462,
+   "width": 356,
+   "height": 29
+  }
+ },
+ {
+  "text": "Folio n0. 910154164106",
+  "confidence": 0.825,
+  "frame": {
+   "left": 74,
+   "top": 597,
+   "width": 433,
+   "height": 30
+  }
+ },
+ {
+  "text": "Demat",
+  "confidence": 0.753,
+  "frame": {
+   "left": 506,
+   "top": 596,
+   "width": 136,
+   "height": 34
+  }
+ },
+ {
+  "text": "Prime Verdict @",
+  "confidence": 0.875,
+  "frame": {
+   "left": 98,
+   "top": 789,
+   "width": 340,
+   "height": 37
+  }
+ },
+ {
+  "text": "No verdict",
+  "confidence": 0.854,
+  "frame": {
+   "left": 770,
+   "top": 789,
+   "width": 192,
+   "height": 37
+  }
+ },
+ {
+  "text": "Not enough track record yet to give a clear view on this",
+  "confidence": 0.906,
+  "frame": {
+   "left": 94,
+   "top": 867,
+   "width": 850,
+   "height": 37
+  }
+ },
+ {
+  "text": "fund.",
+  "confidence": 0.833,
+  "frame": {
+   "left": 92,
+   "top": 918,
+   "width": 86,
+   "height": 36
+  }
+ },
+ {
+  "text": "CURRENT",
+  "confidence": 0.77,
+  "frame": {
+   "left": 96,
+   "top": 1171,
+   "width": 177,
+   "height": 27
+  }
+ },
+ {
+  "text": "10,746",
+  "confidence": 0.845,
+  "frame": {
+   "left": 96,
+   "top": 1234,
+   "width": 207,
+   "height": 54
+  }
+ },
+ {
+  "text": "1D returns",
+  "confidence": 0.818,
+  "frame": {
+   "left": 95,
+   "top": 1409,
+   "width": 193,
+   "height": 40
+  }
+ },
+ {
+  "text": "+26.93(0.25%)",
+  "confidence": 0.753,
+  "frame": {
+   "left": 683,
+   "top": 1409,
+   "width": 298,
+   "height": 37
+  }
+ },
+ {
+  "text": "Total returns",
+  "confidence": 0.886,
+  "frame": {
+   "left": 95,
+   "top": 1513,
+   "width": 231,
+   "height": 38
+  }
+ },
+ {
+  "text": "+865.00(8.75%)",
+  "confidence": 0.845,
+  "frame": {
+   "left": 662,
+   "top": 1514,
+   "width": 320,
+   "height": 36
+  }
+ },
+ {
+  "text": "Invested",
+  "confidence": 0.877,
+  "frame": {
+   "left": 94,
+   "top": 1618,
+   "width": 157,
+   "height": 37
+  }
+ },
+ {
+  "text": "R9,881",
+  "confidence": 0.72,
+  "frame": {
+   "left": 856,
+   "top": 1616,
+   "width": 129,
+   "height": 42
+  }
+ },
+ {
+  "text": "XIRR",
+  "confidence": 0.723,
+  "frame": {
+   "left": 93,
+   "top": 1720,
+   "width": 102,
+   "height": 38
+  }
+ },
+ {
+  "text": "10.88%",
+  "confidence": 0.809,
+  "frame": {
+   "left": 850,
+   "top": 1720,
+   "width": 137,
+   "height": 38
+  }
+ },
+ {
+  "text": "Long term (>2Y)",
+  "confidence": 0.874,
+  "frame": {
+   "left": 93,
+   "top": 1875,
+   "width": 299,
+   "height": 47
+  }
+ },
+ {
+  "text": "20.00",
+  "confidence": 0.683,
+  "frame": {
+   "left": 878,
+   "top": 1878,
+   "width": 109,
+   "height": 38
+  }
+ },
+ {
+  "text": "Short term (<2Y)",
+  "confidence": 0.895,
+  "frame": {
+   "left": 96,
+   "top": 1981,
+   "width": 304,
+   "height": 41
+  }
+ },
+ {
+  "text": "10,745.81",
+  "confidence": 0.86,
+  "frame": {
+   "left": 781,
+   "top": 1981,
+   "width": 203,
+   "height": 43
+  }
+ },
+ {
+  "text": "Current NAV",
+  "confidence": 0.83,
+  "frame": {
+   "left": 97,
+   "top": 2208,
+   "width": 223,
+   "height": 34
+  }
+ },
+ {
+  "text": "#10.9346",
+  "confidence": 0.74,
+  "frame": {
+   "left": 816,
+   "top": 2209,
+   "width": 170,
+   "height": 34
+  }
+ },
+ {
+  "text": "Avg NAV",
+  "confidence": 0.852,
+  "frame": {
+   "left": 92,
+   "top": 2308,
+   "width": 163,
+   "height": 47
+  }
+ },
+ {
+  "text": "10.05",
+  "confidence": 0.823,
+  "frame": {
+   "left": 858,
+   "top": 2311,
+   "width": 128,
+   "height": 37
+  }
+ },
+ {
+  "text": "Redeemable units",
+  "confidence": 0.831,
+  "frame": {
+   "left": 98,
+   "top": 2416,
+   "width": 323,
+   "height": 33
+  }
+ },
+ {
+  "text": "982.734",
+  "confidence": 0.686,
+  "frame": {
+   "left": 837,
+   "top": 2416,
+   "width": 149,
+   "height": 34
+  }
+ },
+ {
+  "text": "Redeem to",
+  "confidence": 0.802,
+  "frame": {
+   "left": 96,
+   "top": 2526,
+   "width": 196,
+   "height": 39
+  }
+ },
+ {
+  "text": "HDFC Bank ....0985",
+  "confidence": 0.862,
+  "frame": {
+   "left": 636,
+   "top": 2529,
+   "width": 348,
+   "height": 33
+  }
+ },
+ {
+  "text": "Nominee",
+  "confidence": 0.76,
+  "frame": {
+   "left": 95,
+   "top": 2700,
+   "width": 164,
+   "height": 41
+  }
+ },
+ {
+  "text": "Yarram Deepika",
+  "confidence": 0.854,
+  "frame": {
+   "left": 697,
+   "top": 2702,
+   "width": 285,
+   "height": 37
+  }
+ },
+ {
+  "text": "Switch",
+  "confidence": 0.793,
+  "frame": {
+   "left": 126,
+   "top": 3123,
+   "width": 108,
+   "height": 34
+  }
+ },
+ {
+  "text": "STP",
+  "confidence": 0.748,
+  "frame": {
+   "left": 505,
+   "top": 3121,
+   "width": 71,
+   "height": 37
+  }
+ },
+ {
+  "text": "Redeem",
+  "confidence": 0.84,
+  "frame": {
+   "left": 831,
+   "top": 3125,
+   "width": 130,
+   "height": 31
+  }
+ },
+ {
+  "text": "Transaction history",
+  "confidence": 0.866,
+  "frame": {
+   "left": 48,
+   "top": 3332,
+   "width": 465,
+   "height": 52
+  }
+ },
+ {
+  "text": "Invested",
+  "confidence": 0.879,
+  "frame": {
+   "left": 48,
+   "top": 3487,
+   "width": 155,
+   "height": 34
+  }
+ },
+ {
+  "text": "+689.97",
+  "confidence": 0.819,
+  "frame": {
+   "left": 858,
+   "top": 3486,
+   "width": 172,
+   "height": 34
+  }
+ },
+ {
+  "text": "06 Apr '26",
+  "confidence": 0.787,
+  "frame": {
+   "left": 48,
+   "top": 3545,
+   "width": 159,
+   "height": 37
+  }
+ },
+ {
+  "text": "73.677 units/ 9.3648 NAV",
+  "confidence": 0.939,
+  "frame": {
+   "left": 616,
+   "top": 3547,
+   "width": 416,
+   "height": 29
+  }
+ },
+ {
+  "text": "Invested",
+  "confidence": 0.835,
+  "frame": {
+   "left": 49,
+   "top": 3697,
+   "width": 155,
+   "height": 34
+  }
+ },
+ {
+  "text": "+690.97",
+  "confidence": 0.808,
+  "frame": {
+   "left": 859,
+   "top": 3696,
+   "width": 171,
+   "height": 34
+  }
+ },
+ {
+  "text": "06 Mar '26",
+  "confidence": 0.811,
+  "frame": {
+   "left": 48,
+   "top": 3754,
+   "width": 165,
+   "height": 33
+  }
+ },
+ {
+  "text": "70.313 units/ 9.827 NAV",
+  "confidence": 0.852,
+  "frame": {
+   "left": 637,
+   "top": 3756,
+   "width": 396,
+   "height": 30
+  }
+ },
+ {
+  "text": "Invested",
+  "confidence": 0.862,
+  "frame": {
+   "left": 47,
+   "top": 3904,
+   "width": 158,
+   "height": 37
+  }
+ },
+ {
+  "text": "+2,999.85",
+  "confidence": 0.819,
+  "frame": {
+   "left": 824,
+   "top": 3904,
+   "width": 208,
+   "height": 37
+  }
+ },
+ {
+  "text": "18 Feb '26",
+  "confidence": 0.799,
+  "frame": {
+   "left": 47,
+   "top": 3963,
+   "width": 163,
+   "height": 33
+  }
+ },
+ {
+  "text": "290.689 units/ 10.3198 NAV",
+  "confidence": 0.943,
+  "frame": {
+   "left": 578,
+   "top": 3965,
+   "width": 454,
+   "height": 29
+  }
+ },
+ {
+  "text": "Invested",
+  "confidence": 0.836,
+  "frame": {
+   "left": 49,
+   "top": 4114,
+   "width": 155,
+   "height": 34
+  }
+ },
+ {
+  "text": "+499.98",
+  "confidence": 0.811,
+  "frame": {
+   "left": 859,
+   "top": 4113,
+   "width": 174,
+   "height": 34
+  }
+ },
+ {
+  "text": "10 Feb '26",
+  "confidence": 0.82,
+  "frame": {
+   "left": 48,
+   "top": 4172,
+   "width": 161,
+   "height": 33
+  }
+ },
+ {
+  "text": "48.080 units/ 10.399 NAV",
+  "confidence": 0.941,
+  "frame": {
+   "left": 618,
+   "top": 4174,
+   "width": 414,
+   "height": 29
+  }
+ },
+ {
+  "text": "Invested",
+  "confidence": 0.848,
+  "frame": {
+   "left": 47,
+   "top": 4321,
+   "width": 157,
+   "height": 37
+  }
+ },
+ {
+  "text": "+4,999.75",
+  "confidence": 0.869,
+  "frame": {
+   "left": 824,
+   "top": 4321,
+   "width": 207,
+   "height": 37
+  }
+ },
+ {
+  "text": "22 Jan '26",
+  "confidence": 0.84,
+  "frame": {
+   "left": 48,
+   "top": 4380,
+   "width": 160,
+   "height": 35
+  }
+ },
+ {
+  "text": "499.975 units/ 10.000 NAV",
+  "confidence": 0.896,
+  "frame": {
+   "left": 599,
+   "top": 4381,
+   "width": 433,
+   "height": 32
+  }
+ },
+ {
+  "text": "Invest more in Regular Fund",
+  "confidence": 0.891,
+  "frame": {
+   "left": 248,
+   "top": 4617,
+   "width": 584,
+   "height": 46
+  }
+ }
+]

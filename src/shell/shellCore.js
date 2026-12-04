@@ -1,0 +1,20 @@
+/** The app's five tabs and where Back goes from each (the pure part of MainTabs.js). */
+export const MAIN_TABS = [
+  { key: 'dashboard', label: 'Dashboard', icon: 'overview' },
+  { key: 'expenses', label: 'Expenses', icon: 'register' },
+  { key: 'loans', label: 'Loans', icon: 'person' },
+  { key: 'investments', label: 'Investments', icon: 'trend' },
+  { key: 'settings', label: 'Settings', icon: 'config' },
+];
+
+/**
+ * The tab a Back press goes to straight away: Loans and Settings return to the Dashboard. Expenses (its own Home / Transactions /
+ * Accounts / Insights steps go first) and Investments (its own tabs and pages go first) pass Back on until they are at their first page.
+ */
+export const backSection = (section) => (section === 'loans' || section === 'settings' ? 'dashboard' : null);
+
+/** At its first page, Expenses and Investments go back to the Dashboard; the Dashboard leaves the app. */
+export const lastBackTo = (section) => (section === 'expenses' || section === 'investments' ? 'dashboard' : null);
+
+/** The tab the app opens on: the Dashboard, unless a notification or link asked for an Expenses tab. */
+export const startSection = (route) => (route && route.params && route.params.tab ? (route.params.tab === 'settings' ? 'settings' : 'expenses') : 'dashboard');

@@ -1,0 +1,201 @@
+/**
+ * The Settings tab, laid out for finding things quickly:
+ *   - a summary on top (the app and its version, when the last backup was, how much data it holds);
+ *   - four big tiles for what is used most: Budget, Loans, Milk & Water and Backup;
+ *   - a search box that finds a setting by name;
+ *   - short groups (Money, Organise, Bank messages, Data, Look) where every row is the same: a symbol, a name, a line under it and an arrow or a switch.
+ * Choices (theme, motion, the daily review time) and the import / export tools live one tap inside their row, so no row wraps or carries loose chips.
+ * Delete and Reset are alone at the bottom, in red. The figures and actions come from the Expenses screen as props.
+ */
+import React, { useEffect, useMemo, useState } from 'react';
+import { View, Text, Pressable, TextInput } from 'react-native';
+import { Sheet } from './ui';
+import { IosGroup, IosRow } from './iosKit';
+import { Chip, ChipRow } from './kit/Chip';
+import { useTheme } from './theme';
+import { useExpensesLook } from './expensesLook';
+import { tr, trf } from './i18n';
+import { inr } from './store';
+import { Hero } from './detailKit';
+import AppUpdate from './AppUpdate';
+import Constants from 'expo-constants';
+import { loadPlan } from './autoBackup';
+import { planWords, placesOf } from './backupSchedule';
+import { duesBreakdown } from './duesBreakdown';
+import { loanLine } from './loanCore';
+import { normaliseAppearance, SHORT_APPEARANCES } from './nightModeCore';
+
+const REVIEW_TIMES = ['19:00', '20:00', '21:00', '22:00', '23:00'];
+
+/** One of the four big tiles: a symbol, a name and one line of status. */
+function Tile({ icon, title, line, warn, onPress }) {
+  const t = useTheme();
+  const k = t.iosTok;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${tr(title)}. ${line}`} onPress={onPress}
+      style={({ pressed }) => ({ width: '48.5%', backgroundColor: pressed ? k.pressed : k.group, borderRadius: k.radius, borderWidth: k.dark ? 0 : 1, borderColor: k.sep, padding: 12, minHeight: 88 })}>
+      <Text style={{ fontSize: t.fs(22) }}>{icon}</Text>
+      <Text numberOfLines={1} style={{ color: k.label, fontSize: t.fs(14), fontWeight: '800', marginTop: 6 }}>{tr(title)}</Text>
+      <Text numberOfLines={2} style={{ color: warn ? k.red : k.secondary, fontSize: t.fs(11.5), marginTop: 1 }}>{line}</Text>
+    </Pressable>
+  );
+}
+
+/** A group of rows. `rows`: [{ key, icon, title, sub, value, onPress, switchValue, onSwitch, warn }]. */
+function Group({ title, tint, rows }) {
+  if (!rows.length) return null;
+  return (
+    <IosGroup title={title}>
+      {rows.map((r) => (
+        <IosRow key={r.key} compact icon={r.icon} tint={tint} title={r.title} subtitle={r.sub} value={r.value} valueColor={r.valueColor}
+          switchValue={r.switchValue} onSwitch={r.onSwitch} onPress={r.onPress} destructive={r.destructive} />
+      ))}
+    </IosGroup>
+  );
+}
+
+export default function SettingsHome({ data, mk, isAll, monthName, budget, review, setReview, setLook, hasSample, onSample, dupCount, canReadSms, smsCfg, smsFromText, toggleSms, go, tools }) {
+  const t = useTheme();
+  const k = t.iosTok;
+  const L = useExpensesLook();
+  const [q, setQ] = useState('');
+  const [sheet, setSheet] = useState(null);       // 'look' | 'review' | 'transfer'
+  const [plan, setPlan] = useState(null);
+  const [advanced, setAdvanced] = useState(false);   // the top level shows five rows; everything else opens with "Advanced"
+  useEffect(() => { loadPlan().then(setPlan).catch(() => {}); }, [sheet]);
+  const words = plan ? planWords(plan, new Date()) : null;
+  const milk = useMemo(() => duesBreakdown(data), [data.expenses, data.deliveries]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hasMilk = (data.deliveries?.items || []).length > 0;
+  const backedUp = !!(plan && plan.lastOkAt);
+  const appearance = SHORT_APPEARANCES[normaliseAppearance(data.settings?.appearance)] || 'Auto';
+  const motion = data.settings?.motionMode === 'follow' ? 'Follow phone' : 'Always';
+  const entries = (data.expenses?.txns || []).filter((x) => !x.needsReview).length;
+  const accounts = (data.expenses?.accounts || []).length;
+
+  const groups = [
+    { key: 'money', title: 'Money', tint: 'orange', rows: [
+      { key: 'review', icon: '🌙', title: 'Daily review', sub: review.enabled ? `${tr('Every evening at')} ${review.time}` : tr('A nightly check of the day'), switchValue: !!review.enabled, onSwitch: (v) => setReview({ enabled: v }), words: 'reminder night evening' },
+      ...(review.enabled ? [{ key: 'reviewtime', icon: '🕙', title: 'Review time', value: review.time, onPress: () => setSheet('review'), words: 'daily review time' }] : []),
+      { key: 'ring', icon: '🎯', title: 'Home ring', sub: 'What the ring on Home counts', onPress: () => go('ring'), words: 'ring budget circle' },
+      { key: 'repeat', icon: '🔁', title: 'Repeating expenses', sub: 'Rent, fees, subscriptions on their day', onPress: () => go('repeat'), words: 'recurring monthly' },
+      { key: 'goals', icon: '🪙', title: 'Savings goals', sub: 'Gold, emergency fund, annuity plan', onPress: () => go('goals'), words: 'gold emergency annuity sip saving target' },
+      { key: 'subs', icon: '🔔', title: 'Subscriptions', sub: 'Payments that repeat, found for you', onPress: () => go('subs'), words: 'netflix recurring yearly cost' },
+      { key: 'remind', icon: '⏰', title: 'Reminders', sub: 'Bills and dues to remember', onPress: () => go('remind'), words: 'alerts notifications' },
+      { key: 'split', icon: '👥', title: 'Split with people', sub: 'Shared bills and who owes whom', onPress: () => go('split'), words: 'friends share' },
+    ] },
+    { key: 'organise', title: 'Organise', tint: 'indigo', rows: [
+      { key: 'lists', icon: '🏷️', title: 'Categories & tags', sub: 'Categories, main categories, sub-categories, payment modes', onPress: () => go('lists'), words: 'category subcategory tag mode' },
+      { key: 'rules', icon: '🔎', title: 'Merchant rules', sub: 'A shop name sets the category', onPress: () => go('rules'), words: 'payee automatic' },
+      { key: 'dups', icon: '🧬', title: 'Duplicate entries', sub: dupCount ? trf('{n} possible duplicates', { n: dupCount }) : 'None found', onPress: () => go('dups'), words: 'twice same' },
+    ] },
+    { key: 'sms', title: 'Bank messages', tint: 'green', rows: [
+      ...(canReadSms ? [{ key: 'smson', icon: '✉️', title: 'Add expenses from bank SMS', sub: 'Reads bank messages and lists them to check', switchValue: smsCfg.capture, onSwitch: toggleSms, words: 'sms read capture' }] : []),
+      ...(canReadSms ? [{ key: 'smsfrom', icon: '📅', title: 'Start reading from', value: smsFromText, onPress: () => go('smsFrom'), words: 'date' }] : []),
+      ...(canReadSms && smsCfg.capture ? [{ key: 'smsnow', icon: '📥', title: 'Read messages now', onPress: () => go('smsNow'), words: 'fetch' }] : []),
+      { key: 'paste', icon: '📋', title: 'Paste a message', sub: canReadSms ? 'Add one from text you copied' : 'This build cannot read messages by itself', onPress: () => go('paste'), words: 'copy sms' },
+    ] },
+    { key: 'data', title: 'Data', tint: 'blue', rows: [
+      { key: 'backup', icon: '☁️', title: 'Backup & restore', sub: words ? (plan && (placesOf(plan).phone || placesOf(plan).drive) ? `${[placesOf(plan).phone ? tr('This phone') : '', placesOf(plan).drive ? 'Google Drive' : ''].filter(Boolean).join(' + ')} · ${tr('Last backup')}: ${words.last}` : tr('Choose where to back up: this phone, Google Drive, or both')) : undefined, onPress: () => go('backup'), words: 'google drive phone folder save automatic' },
+      { key: 'transfer', icon: '🔄', title: 'Import & export', sub: 'Older backup file, CSV and sample data', onPress: () => setSheet('transfer'), words: 'csv json file sample restore' },
+    ] },
+    { key: 'look', title: 'Look', tint: 'purple', rows: [
+      { key: 'appearance', icon: '🎨', title: 'Appearance', value: `${tr(appearance)} · ${tr(motion)}`, onPress: () => setSheet('look'), words: 'theme dark light motion animation' },
+    ] },
+  ];
+  const topRows = [
+    { key: 'top-budget', icon: '💰', title: 'Budget', value: isAll ? '' : budget ? inr(budget) : tr('not set'), onPress: () => go('budget') },
+    { key: 'top-goals', icon: '🪙', title: 'Savings goals', onPress: () => go('goals') },
+    { key: 'top-loans', icon: '🤝', title: 'Loans', value: loanLine(data.loans), onPress: () => go('loans') },
+    { key: 'top-backup', icon: '☁️', title: 'Backup & restore', value: backedUp ? words.last : tr('Not set up yet'), onPress: () => go('backup') },
+    { key: 'top-cats', icon: '🏷️', title: 'Categories & tags', onPress: () => go('lists') },
+    { key: 'top-look', icon: '🎨', title: 'Appearance', value: `${tr(appearance)}`, onPress: () => setSheet('look') },
+  ];
+  const query = q.trim().toLowerCase();
+  const match = (r) => `${tr(r.title)} ${r.title} ${r.sub || ''} ${r.words || ''}`.toLowerCase().includes(query);
+  const shown = query ? groups.map((g) => ({ ...g, rows: g.rows.filter(match) })).filter((g) => g.rows.length) : groups;
+
+  return (
+    <View>
+      {!query && !advanced && (
+        <>
+          <Hero label="Money Hub" value={`v${Constants.expoConfig?.version || ''}`}
+            sub={backedUp ? `${tr('Last backup')} ${words.last}` : tr('No backup yet. Set one up so nothing is ever lost.')} cells={[{ label: tr('Entries'), value: String(entries) }, { label: tr('Accounts'), value: String(accounts) }]} />
+          <Group title="" tint="blue" rows={topRows} />
+          <IosGroup><IosRow compact icon="⚙️" tint="gray" title="Advanced" subtitle="Reminders, bank messages, rules, data, language" onPress={() => setAdvanced(true)} /></IosGroup>
+        </>
+      )}
+      {!query && advanced && <ChipRow style={{ marginBottom: 8 }}><Chip label="‹ Fewer settings" onPress={() => setAdvanced(false)} /></ChipRow>}
+
+      {!query && advanced && (
+        <>
+          <Hero label="Money Hub" value={`v${Constants.expoConfig?.version || ''}`}
+            sub={backedUp ? `${tr('Last backup')} ${words.last}` : tr('No backup yet. Set one up so nothing is ever lost.')}
+            cells={[{ label: tr('Entries'), value: String(entries) }, { label: tr('Accounts'), value: String(accounts) }, { label: tr('Backup'), value: backedUp ? '✓' : '—', colour: backedUp ? L.hero.live : L.hero.ahead }]} />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8, marginBottom: 12 }}>
+            <Tile icon="💰" title="Budget" line={isAll ? '—' : budget ? `${monthName}: ${inr(budget)}` : `${monthName}: ${tr('not set')}`} warn={!isAll && !budget} onPress={() => go('budget')} />
+            <Tile icon="🤝" title="Loans" line={loanLine(data.loans)} onPress={() => go('loans')} />
+            <Tile icon="🥛" title="Milk & Water" line={hasMilk && milk ? (milk.owed > 0 ? trf('{amt} to pay', { amt: inr(milk.owed) }) : tr('Nothing to pay')) : tr('Set up daily deliveries')} onPress={() => go('milk')} />
+            <Tile icon="💾" title="Backup" line={backedUp ? `${tr('Last')}: ${words.last}` : tr('Not set up yet')} warn={!backedUp} onPress={() => go('backup')} />
+          </View>
+        </>
+      )}
+
+      <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: k.fill, borderRadius: 12, paddingHorizontal: 12, minHeight: 40, marginBottom: 10 }}>
+        <Text style={{ fontSize: t.fs(15), marginRight: 8 }}>🔍</Text>
+        <TextInput accessibilityLabel={tr('Search settings')} value={q} onChangeText={setQ} placeholder={tr('Search settings')} placeholderTextColor={k.secondary} autoCorrect={false}
+          style={{ flex: 1, color: k.label, fontSize: t.fs(14.5), paddingVertical: 8 }} />
+        {!!q && <Pressable accessibilityRole="button" accessibilityLabel={tr('Clear')} hitSlop={8} onPress={() => setQ('')}><Text style={{ color: k.secondary, fontSize: t.fs(16) }}>✕</Text></Pressable>}
+      </View>
+
+      {(advanced || !!query) && shown.map((g) => <Group key={g.key} title={g.title} tint={g.tint} rows={g.rows} />)}
+      {!!query && !shown.length && <Text style={{ color: k.secondary, textAlign: 'center', marginVertical: 24 }}>{tr('No setting matches.')}</Text>}
+
+      {!query && advanced && (
+        <>
+          <IosGroup title="About">
+            <AppUpdate />
+          </IosGroup>
+          <IosGroup title="Careful" footer={tr('Delete entries removes saved entries of the month or all of them. Reset puts the app back to how it was on day one. Make a backup first.')}>
+            <IosRow compact icon="🗑️" tint="red" title="Delete entries…" destructive onPress={() => go('delete')} />
+            <IosRow compact icon="⚠️" tint="red" title="Reset the app…" destructive onPress={() => go('reset')} />
+          </IosGroup>
+        </>
+      )}
+
+      <Sheet visible={sheet === 'look'} onClose={() => setSheet(null)} title="Appearance">
+        <View>
+          <Text style={{ color: k.secondary, fontSize: t.fs(12.5), marginBottom: 6 }}>{tr('Theme')}</Text>
+          <ChipRow wrap style={{ marginBottom: 12 }}>{['system', 'light', 'dark'].map((key) => <Chip key={key} label={SHORT_APPEARANCES[key]} selected={normaliseAppearance(data.settings?.appearance) === key} onPress={() => setLook({ appearance: key })} />)}</ChipRow>
+          <Text style={{ color: k.secondary, fontSize: t.fs(12.5), marginBottom: 6 }}>{tr('Motion')}</Text>
+          <ChipRow wrap style={{ marginBottom: 6 }}>
+            <Chip label="Always" selected={data.settings?.motionMode !== 'follow'} onPress={() => setLook({ motionMode: 'always' })} />
+            <Chip label="Follow phone" selected={data.settings?.motionMode === 'follow'} onPress={() => setLook({ motionMode: 'follow' })} />
+          </ChipRow>
+          <Text style={{ color: k.secondary, fontSize: t.fs(12), marginTop: 6 }}>{tr('Always keeps the animations on. Follow phone turns them off when the phone asks for less motion.')}</Text>
+        </View>
+      </Sheet>
+
+      <Sheet visible={sheet === 'review'} onClose={() => setSheet(null)} title="Daily review time">
+        <View>
+          <ChipRow wrap>{REVIEW_TIMES.map((tm) => <Chip key={tm} label={tm} selected={review.time === tm} onPress={() => setReview({ time: tm })} />)}</ChipRow>
+          <Text style={{ color: k.secondary, fontSize: t.fs(12), marginTop: 10 }}>{tr('You get a short evening note to check the day\'s entries.')}</Text>
+        </View>
+      </Sheet>
+
+      <Sheet visible={sheet === 'transfer'} onClose={() => setSheet(null)} title="Import & export">
+        <View>
+          <IosGroup title="Older backup file">
+            <IosRow compact icon="♻️" tint="blue" title="Restore from a backup file" subtitle="A JSON file from your older app or an earlier backup" onPress={tools.restoreBackupFile} />
+          </IosGroup>
+          <IosGroup title="Spreadsheet (CSV)">
+            <IosRow compact icon="📤" tint="green" title="Export entries" subtitle="Open in Excel or Sheets" onPress={tools.exportCsv} />
+            <IosRow compact icon="📥" tint="green" title="Import entries" subtitle="Add entries from a CSV file" onPress={tools.importCsv} />
+          </IosGroup>
+          <IosGroup title="Examples" footer={tr(hasSample ? '25 months of example entries are on.' : 'Fills 25 months with example entries so you can look around.')}>
+            <IosRow compact icon="🧪" tint="orange" title={hasSample ? 'Remove sample data' : 'Add sample data'} destructive={hasSample} onPress={onSample} />
+          </IosGroup>
+        </View>
+      </Sheet>
+    </View>
+  );
+}
