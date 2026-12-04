@@ -534,10 +534,12 @@ function AddTransactionForm({ navigation, route }) {
       const ocr = await NativeTools.recognizeText(res.assets[0].uri);
       const shot = parsePaymentShot(ocrRows(ocr?.lines || []));
       if (!(shot.amount > 0)) return alertTr('No amount found', 'Pick the screenshot of the payment done screen, with the amount in view.');
-      setType('spend');
+      setType(shot.income ? 'income' : 'spend');
       setAmount(String(shot.amount));
-      if (shot.party) { setParty(shot.party); setRemembered(false); setTimeout(() => applyRemembered(shot.party), 0); }
-      alertTr(shot.failed ? 'This payment may have failed' : 'Screenshot read', shot.failed ? tr('The screenshot says failed or pending. Save it only if the money really went.') : trf('{amount}{to}. Check it and save.', { amount: inr(shot.amount), to: shot.party ? ` ${tr('to')} ${shot.party}` : '' }));
+      if (shot.at) setAt(shot.at);
+      if (shot.ref && !note.trim()) setNote([shot.app, `UTR ${shot.ref}`].filter(Boolean).join(' · '));
+      if (shot.party) { setParty(shot.party); setRemembered(false); if (!shot.income) setTimeout(() => applyRemembered(shot.party), 0); }
+      alertTr(shot.failed ? 'This payment may have failed' : 'Screenshot read', shot.failed ? tr('The screenshot says failed or pending. Save it only if the money really went.') : trf(shot.income ? '{amount}{to}. Check it and save.' : '{amount}{to}. Check it and save.', { amount: inr(shot.amount), to: shot.party ? ` ${tr(shot.income ? 'from' : 'to')} ${shot.party}` : '' }));
     } catch (e) {
       alertTr('Could not read the screenshot', e?.message || 'Try again.');
     } finally { setBusy(null); }
@@ -757,7 +759,7 @@ function AddTransactionForm({ navigation, route }) {
                 <>
                   <MiniTile icon="mic" label="Say it" onPress={listen} disabled={!!busy} busy={busy === 'listen'} />
                   <MiniTile icon="keyboard" label="Type it" onPress={() => setQuickOpen(true)} disabled={!!busy} />
-                  {type === 'spend' && <MiniTile icon="receipt" label="UPI shot" a11yLabel={tr('Payment screenshot')} onPress={readShot} disabled={!!busy} busy={busy === 'shot'} />}
+                  {(type === 'spend' || type === 'income') && <MiniTile icon="receipt" label="UPI shot" a11yLabel={tr('Payment screenshot')} onPress={readShot} disabled={!!busy} busy={busy === 'shot'} />}
                   {type === 'spend' && <MiniTile icon="camera" label="Scan bill" onPress={scanBill} disabled={!!busy} busy={busy === 'scan'} />}
                 </>
               )}
@@ -984,7 +986,7 @@ function AddTransactionForm({ navigation, route }) {
                 <Text style={{ fontSize: t.fs(15) }}>⌨️</Text>
                 <Text style={{ color: t.text, fontWeight: '700', fontSize: t.fs(13) }}>Type it</Text>
               </Pressable>
-              {type === 'spend' && (
+              {(type === 'spend' || type === 'income') && (
                 <Pressable accessibilityRole="button" accessibilityLabel={tr('Payment screenshot')} onPress={readShot} disabled={!!busy} style={{ ...pill(99), flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 40 }}>
                   {busy === 'shot' ? <ActivityIndicator size="small" color={t.accent} /> : <Text style={{ fontSize: t.fs(15) }}>🧾</Text>}
                   <Text style={{ color: t.text, fontWeight: '700', fontSize: t.fs(13) }} numberOfLines={1}>{tr('UPI shot')}</Text>
