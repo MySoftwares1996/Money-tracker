@@ -203,16 +203,22 @@ export async function unlockVault(promptMessage = 'Unlock your passwords') {
   try {
     const level = await LocalAuthentication.getEnrolledLevelAsync();
     if (!level) return { ok: true, unprotected: true };   // 0 = nothing enrolled
-    const res = await LocalAuthentication.authenticateAsync({
+    const ask = () => LocalAuthentication.authenticateAsync({
       promptMessage,
       disableDeviceFallback: false,   // the phone's screen PIN / pattern is allowed too
       requireConfirmation: false,
     });
+    let res = await ask();
+    // The prompt is turned away when the app is not in front yet (right after a file picker closes): ask once more a moment later.
+    if (!res.success && /not_in_foreground|system_cancel|app_cancel/i.test(String(res.error || ''))) {
+      await new Promise((ok) => setTimeout(ok, 700));
+      res = await ask();
+    }
     // Only a real wrong finger, face or PIN counts towards the wait after wrong unlocks. Closing the prompt, a prompt the phone could not show,
     // a time-out or any other system error is not a wrong try (it used to be, which locked the Cards out for minutes without one wrong try).
     const err = String(res.error || '');
     return { ok: !!res.success, cancelled: !res.success && !!err && !/authentication_failed/i.test(err), error: err || undefined };
   } catch (e) { quiet('vault')(e);
-    return { ok: false, cancelled: true };
+    return { ok: false, cancelled: true, error: `exception: ${String(e?.message || e || 'unknown')}`.slice(0, 160) };
   }
 }

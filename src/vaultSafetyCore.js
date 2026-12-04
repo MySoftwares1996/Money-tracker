@@ -40,6 +40,23 @@ export function cardsAccess(result) {
   return { allowed: true, message: '' };
 }
 
+/**
+ * A plain sentence for an unlock that did not open: why the phone's lock did not let the cards open (so the page never goes quiet).
+ * '' when it was opened. The phone's own word is kept in brackets so it can be told to support.
+ */
+export function unlockNote(r) {
+  if (!r || r.ok || r.waitMs) return '';
+  const e = String(r.error || '').toLowerCase();
+  const raw = r.error ? ` (${String(r.error).slice(0, 80)})` : '';
+  if (!e) return 'The phone did not open its lock screen. Tap Unlock to try again.';
+  if (/authentication_failed/.test(e)) return 'That did not match. Try again.';
+  if (/user_cancel|user_fallback|system_cancel|app_cancel|cancel/.test(e)) return 'The lock screen was closed. Tap Unlock to try again.';
+  if (/lockout/.test(e)) return `The phone's lock is waiting after too many tries. Wait a little, then tap Unlock.${raw}`;
+  if (/not_enrolled|not_available|passcode_not_set/.test(e)) return `This phone has no screen lock set up for the app to use. Set one in the phone's Settings.${raw}`;
+  if (/not_in_foreground|timeout|timed_out/.test(e)) return `The lock screen could not open just now. Tap Unlock again.${raw}`;
+  return `The phone's lock screen did not open.${raw} Tap Unlock to try again.`;
+}
+
 /* ---------- saved logins that could not be read ---------- */
 
 export const unreadableText = (n) => (n === 1 ? '1 saved login could not be read. Nothing was deleted.' : '{n} saved logins could not be read. Nothing was deleted.');

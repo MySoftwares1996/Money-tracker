@@ -3,7 +3,7 @@ import { View, Text, Pressable, AppState, Vibration, Animated } from 'react-nati
 import { quiet } from '../errorLog';
 import { alertTr } from '../alertTr';
 import { copyCleared, useSecureScreen } from '../vaultDevice';
-import { cardsAccess, CARDS_UNPROTECTED_MESSAGE } from '../vaultSafetyCore';
+import { cardsAccess, CARDS_UNPROTECTED_MESSAGE, unlockNote } from '../vaultSafetyCore';
 import { gatedUnlock, gateWait, clearGate } from '../unlockGate';
 import { useIdleLock, useAutoHide } from '../useVaultSession';
 import { idleSeconds, hideSeconds, clipSeconds, shotsBlocked, waitText, countsAsFail } from '../securityCore';
@@ -70,6 +70,7 @@ export default function Cards({ navigation, route }) {
   const [unlocked, setUnlocked] = useState(false);
   const [checking, setChecking] = useState(false);
   const [unprotected, setUnprotected] = useState(false);
+  const [note, setNote] = useState('');
   const [waitUntil, setWaitUntil] = useState(0);        // after wrong unlocks: the time the next try may be made
   const [, setTick] = useState(0);
   const [secOpen, setSecOpen] = useState(false);
@@ -117,6 +118,7 @@ export default function Cards({ navigation, route }) {
     if (checking) return;
     const wasWaiting = waitUntil > Date.now();
     setRelocked(false);
+    setNote('');
     setChecking(true);
     // A fresh wallet (no card saved yet) has nothing to protect: it opens straight away with no prompt and no wait. The lock starts
     // once the first card is saved.
@@ -129,11 +131,11 @@ export default function Cards({ navigation, route }) {
     const r = await gatedUnlock('cards', unlockCards);
     setChecking(false);
     if (r.waitMs) { setWaitUntil(Date.now() + r.waitMs); if (!wasWaiting) setShakeKey((n) => n + 1); return; }
-    if (!r.ok) { if (countsAsFail(r)) setShakeKey((n) => n + 1); return; }
+    if (!r.ok) { if (countsAsFail(r)) setShakeKey((n) => n + 1); setNote(unlockNote(r)); return; }
     // A phone with no screen lock cannot ask anything, so no card is read or shown (vaultSafetyCore.cardsAccess).
     setUnprotected(!!r.unprotected);
     if (!cardsAccess(r).allowed) return;
-    if (!(await reload())) return;                  // stays locked; the message says why
+    if (!(await reload())) { setNote('Your saved cards could not be read. Tap Unlock to try again.'); return; }
     setWaitUntil(0);
     // The lock turns away, a tick is drawn, then the list slides in (all at once when the phone asks for reduced motion).
     const seq = unlockSequenceMs(timesRef.current);
@@ -344,6 +346,8 @@ export default function Cards({ navigation, route }) {
               <Text style={{ color: K.red, fontSize: t.fs(14), textAlign: 'center', marginBottom: 22 }}>{tr(CARDS_UNPROTECTED_MESSAGE)}</Text>
             ) : waiting ? (
               <Text style={{ color: K.red, fontSize: t.fs(14), textAlign: 'center', marginBottom: 22 }}>{trf('Too many wrong tries. Try again in {t}.', { t: waitText(waitUntil - Date.now()) })}</Text>
+            ) : note ? (
+              <Text accessibilityLiveRegion="polite" style={{ color: K.red, fontSize: t.fs(14), textAlign: 'center', marginBottom: 22 }}>{tr(note)}</Text>
             ) : (
               <Text style={{ color: K.dim, fontSize: t.fs(14), textAlign: 'center', marginBottom: 22 }}>
                 {tr('Use your fingerprint, face or phone PIN to open them.')}
