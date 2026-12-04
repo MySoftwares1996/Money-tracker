@@ -3,25 +3,46 @@
  * The figures come from src/expensesHomeCore.js (merchantsRanking, monthSeries, barHeights); this file only draws them.
  */
 import React from 'react';
-import { View, Text, Pressable } from 'react-native';
+import { View, Text, Pressable, Animated } from 'react-native';
 import { useTheme } from './theme';
 import { tr, trf } from './i18n';
 import { inr, monthLabel } from './store';
 import { iconFor } from './categoryIcons';
 import { useExpensesLook, LookCard, DarkButton } from './expensesLook';
-import { Chip, ChipRow } from './kit/Chip';
 import { useCountUp } from './iosMotion';
 import { INSIGHT_TABS, barHeights } from './expensesHomeCore';
 import { StaggerItem } from './kit';
 import { blend } from './theme';
 import { GrowBar, GrowColumn } from './ExpensesMotion';
 
-/** Categories | Merchants | Trends | Budgets | Filters, as a row of small chips (the chosen one filled). */
+/**
+ * The Insights tabs as one grey rounded bar with a white pill that slides to the chosen tab; every tab fits on the screen at once
+ * (no sideways scrolling). Tap a tab to move the pill (about 0.25 s).
+ */
 export function InsightTabBar({ value, onChange }) {
+  const t = useTheme();
+  const L = useExpensesLook();
+  const [w, setW] = React.useState(0);
+  const idx = Math.max(0, INSIGHT_TABS.findIndex(([k]) => k === value));
+  const pos = React.useRef(new Animated.Value(idx)).current;
+  React.useEffect(() => { Animated.timing(pos, { toValue: idx, duration: 250, useNativeDriver: true }).start(); }, [idx, pos]);
+  const seg = w > 0 ? (w - 8) / INSIGHT_TABS.length : 0;
   return (
-    <ChipRow style={{ marginBottom: 6 }}>
-      {INSIGHT_TABS.map(([key, label]) => <Chip key={key} label={label} selected={value === key} onPress={() => onChange(key)} />)}
-    </ChipRow>
+    <View onLayout={(e) => setW(e.nativeEvent.layout.width)} accessibilityRole="tablist"
+      style={{ flexDirection: 'row', padding: 4, borderRadius: 99, marginBottom: 8, backgroundColor: blend(L.ink, 0.08, L.card) }}>
+      {seg > 0 && (
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 4, bottom: 4, left: 4, width: seg, borderRadius: 99, backgroundColor: L.card,
+          shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 2,
+          transform: [{ translateX: pos.interpolate({ inputRange: [0, INSIGHT_TABS.length - 1], outputRange: [0, seg * (INSIGHT_TABS.length - 1)] }) }] }} />
+      )}
+      {INSIGHT_TABS.map(([key, label]) => (
+        <Pressable key={key} onPress={() => onChange(key)} accessibilityRole="tab" accessibilityState={{ selected: value === key }} accessibilityLabel={tr(label)}
+          style={{ flex: 1, height: 36, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 }}>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}
+            style={{ color: value === key ? L.ink : L.secondary, fontSize: t.fs(12), fontWeight: value === key ? '700' : '600' }}>{tr(label)}</Text>
+        </Pressable>
+      ))}
+    </View>
   );
 }
 
