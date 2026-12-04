@@ -69,13 +69,16 @@ export function HomeRise({ index, play = true, style, children }) {
   }
   const { delay, plan: p } = made.current;
   const v = useRef(new Animated.Value(delay < 0 ? 1 : 0)).current;
+  // The rise starts when the section is first laid out, not when it is mounted: a section mounted out of sight has no layout yet, and an
+  // animation run there can be left at its first frame (invisible) when the screen is shown.
+  const [laid, setLaid] = useState(delay < 0);
   useEffect(() => {
-    if (delay < 0) return undefined;
+    if (delay < 0 || !laid) return undefined;
     const a = Animated.timing(v, { toValue: 1, duration: p.riseMs, delay, easing: Easing.out(Easing.cubic), useNativeDriver: true });
     return settle(a, v);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [laid]); // eslint-disable-line react-hooks/exhaustive-deps
   if (delay < 0) return <View style={style}>{children}</View>;
-  return <Animated.View style={[style, { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [p.riseDistance + 8, 0] }) }] }]}>{children}</Animated.View>;
+  return <Animated.View onLayout={laid ? undefined : (e) => { if (e.nativeEvent.layout.height > 0) setLaid(true); }} style={[style, { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [p.riseDistance + 8, 0] }) }] }]}>{children}</Animated.View>;
 }
 
 /** A Most used icon that pops: 0.6 -> 1.08 -> 1 with a fade (spring); in Smooth and soft mode a plain fade. */

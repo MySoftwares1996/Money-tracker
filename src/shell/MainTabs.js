@@ -72,8 +72,11 @@ const Pane = ({ on, children }) => <View style={{ flex: 1, display: on ? 'flex' 
 function MainTabsInner({ navigation, route }) {
   const L = useExpensesLook();
   const [section, setSection] = useState(() => startSection(route));
-  const [seen, setSeen] = useState(() => ({ [startSection(route)]: true, expenses: true }));
-  const go = (next) => { setSeen((s) => (s[next] ? s : { ...s, [next]: true })); setSection(next); };
+  // A section is mounted the first time it is shown, never while it is hidden: a screen mounted out of sight (display: none) can keep its
+  // opening animations at their first frame, which left an empty band over the top of Expenses Home. Expenses and Settings share one screen.
+  const paneOf = (s) => (s === 'settings' ? 'expenses' : s);
+  const [seen, setSeen] = useState(() => ({ [paneOf(startSection(route))]: true }));
+  const go = (next) => { setSeen((s) => (s[paneOf(next)] ? s : { ...s, [paneOf(next)]: true })); setSection(next); };
   const sectionRef = useRef(section);
   sectionRef.current = section;
   const goRef = useRef(go);
@@ -105,9 +108,11 @@ function MainTabsInner({ navigation, route }) {
     <View style={{ flex: 1, backgroundColor: L.bg }}>
       <View style={{ flex: 1 }}>
         <Pane on={section === 'dashboard'}><Dashboard onGo={go} /></Pane>
-        <Pane on={section === 'expenses' || section === 'settings'}>
-          <Expenses navigation={navigation} route={route} section={section === 'settings' ? 'settings' : 'expenses'} onSection={go} />
-        </Pane>
+        {seen.expenses ? (
+          <Pane on={section === 'expenses' || section === 'settings'}>
+            <Expenses navigation={navigation} route={route} section={section === 'settings' ? 'settings' : 'expenses'} onSection={go} />
+          </Pane>
+        ) : null}
         {seen.loans ? <Pane on={section === 'loans'}><LoansPage onHome={() => go('dashboard')} /></Pane> : null}
         {Investments ? <Pane on={section === 'investments'}><Investments active={section === 'investments'} onExit={() => go('dashboard')} /></Pane> : null}
       </View>
