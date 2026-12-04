@@ -105,7 +105,7 @@ const invTxns = (db) => db?.investments?.txns || [];
  * dueDay. Empty values remove them; on an account that is not a credit card they are all removed. Returns { error } for a bad value.
  */
 function applyCardFields(next, patch) {
-  const FIELDS = ['creditLimit', 'availableCredit', 'availableAsOf', 'statementDay', 'dueDay', 'paidDue', 'outstandingAsOf', 'owedMode'];
+  const FIELDS = ['creditLimit', 'availableCredit', 'availableAsOf', 'statementDay', 'dueDay', 'paidDue', 'outstandingAsOf', 'owedMode', 'statementFrom', 'statementDayBefore'];
   if (!/credit/i.test(String(next.kind || ''))) { for (const f of FIELDS) delete next[f]; return {}; }
   const money = (v) => Number(String(v).replace(/[, ₹]/g, ''));
   for (const f of ['creditLimit', 'availableCredit', 'outstandingAsOf']) {
@@ -119,6 +119,15 @@ function applyCardFields(next, patch) {
   if (patch.owedMode != null) { if (patch.owedMode === 'outstanding') next.owedMode = 'outstanding'; else delete next.owedMode; }
   if (patch.paidDue != null) { if (/^\d{4}-\d{2}-\d{2}$/.test(String(patch.paidDue))) next.paidDue = String(patch.paidDue); else delete next.paidDue; }
   if (patch.availableAsOf != null) { if (/^\d{4}-\d{2}-\d{2}$/.test(String(patch.availableAsOf))) next.availableAsOf = String(patch.availableAsOf); else delete next.availableAsOf; }
+  if (patch.statementFrom != null) { if (/^\d{4}-(0[1-9]|1[0-2])$/.test(String(patch.statementFrom))) next.statementFrom = String(patch.statementFrom); else delete next.statementFrom; }
+  if (patch.statementDayBefore != null) {
+    const raw = String(patch.statementDayBefore).trim();
+    const n = Number(raw);
+    if (!raw) delete next.statementDayBefore;
+    else if (!Number.isInteger(n) || n < 1 || n > 31) return { error: 'The earlier statement day is a day of the month, 1 to 31.' };
+    else next.statementDayBefore = n;
+  }
+  if (!next.statementFrom || !next.statementDayBefore) { delete next.statementFrom; delete next.statementDayBefore; }   // one without the other means nothing
   for (const f of ['statementDay', 'dueDay']) {
     if (patch[f] == null) continue;
     const raw = String(patch[f]).trim();

@@ -13,7 +13,7 @@
  *   cardAccountInfo(a, balance, now) what the screens show: { owed, limit, available, statement, due, daysToStatement, daysToDue }
  *   cardDueReminders(accounts, now)  9 am notifications 3 and 2 days before the due date and on it, and an ALARM the day before (the last day to pay in time), while something is to pay
  */
-import { cleanDay, nextStatementDate, nextDueDate, dueAfter, daysBetween } from './cardPlanCore';
+import { cleanDay, dueAfter, daysBetween } from './cardPlanCore';
 
 const r2 = (n) => Math.round(n * 100) / 100;
 const num = (v) => { const n = Number(String(v ?? '').replace(/[, ₹]/g, '')); return Number.isFinite(n) ? n : NaN; };
@@ -56,11 +56,59 @@ export const countsAfter = (setup, iso) => !setup || dayKeyOfIso(iso) > setup.as
 
 const keyOfDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
+/* ---------- the statement day, month by month ---------- */
+
+const midnightOf = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const dateOfMonth = (y, m, day) => new Date(y, m, Math.min(day, new Date(y, m + 1, 0).getDate()));
+const monthKey = (y, m) => { const d = new Date(y, m, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+export const isMonthKey = (s) => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(s || ''));
+
+/**
+ * The statement day that applies to the statement of month `m` (0-11) of `y`. A card can say "from this month on the statement is on day N"
+ * (statementFrom 'YYYY-MM', statementDay N) and keep the day it had before (statementDayBefore) for the months until then: past statements are
+ * not rewritten. Without both, one day for every month. A day a short month lacks (31 in April) is that month's last day.
+ */
+export function statementDayIn(a, y, m) {
+  const sd = cleanDay(a?.statementDay);
+  const before = cleanDay(a?.statementDayBefore);
+  if (!isMonthKey(a?.statementFrom) || !before) return sd;
+  return monthKey(y, m) >= a.statementFrom ? sd : before;
+}
+
+/** The statement date of month `m` of `y` for this card (m may run past 11 or below 0). */
+export function statementIn(a, y, m) {
+  const d = new Date(y, m, 1);
+  return dateOfMonth(d.getFullYear(), d.getMonth(), statementDayIn(a, d.getFullYear(), d.getMonth()));
+}
+
+/** The first statement date on or after `now`. */
+export function nextStatementFor(a, now = new Date()) {
+  const t = midnightOf(now);
+  const here = statementIn(a, t.getFullYear(), t.getMonth());
+  return here >= t ? here : statementIn(a, t.getFullYear(), t.getMonth() + 1);
+}
+
+/** The latest statement date on or before `now`. */
+export function lastStatementFor(a, now = new Date()) {
+  const t = midnightOf(now);
+  const here = statementIn(a, t.getFullYear(), t.getMonth());
+  return here <= t ? here : statementIn(a, t.getFullYear(), t.getMonth() - 1);
+}
+
+/** The next due date that is today or later: the bill of the last statement if it is still to be paid, else the one of the coming statement. */
+export function nextDueFor(a, dd, now = new Date()) {
+  const t = midnightOf(now);
+  const next = nextStatementFor(a, t);
+  const last = statementIn(a, next.getFullYear(), next.getMonth() - 1);
+  const lastDue = dueAfter(last, dd);
+  return lastDue >= t ? lastDue : dueAfter(next, dd);
+}
+
 /** The next due date still to be paid: the next one by the two days, skipping a due date marked as already paid (`paidDue`). */
 export function nextUnpaidDue(a, sd, dd, now = new Date()) {
-  let due = nextDueDate(sd, dd, now);
+  let due = nextDueFor(a, dd, now);
   const paid = isDayKey(a?.paidDue) ? a.paidDue : '';
-  for (let i = 0; paid && keyOfDate(due) <= paid && i < 4; i += 1) due = nextDueDate(sd, dd, new Date(due.getFullYear(), due.getMonth(), due.getDate() + 1));
+  for (let i = 0; paid && keyOfDate(due) <= paid && i < 4; i += 1) due = nextDueFor(a, dd, new Date(due.getFullYear(), due.getMonth(), due.getDate() + 1));
   return due;
 }
 
@@ -71,8 +119,8 @@ export function nextUnpaidDue(a, sd, dd, now = new Date()) {
 export function dueChoice(a, now = new Date()) {
   const sd = cleanDay(a?.statementDay); const dd = cleanDay(a?.dueDay);
   if (!sd || !dd) return null;
-  const candidate = nextDueDate(sd, dd, now);
-  const coming = dueAfter(nextStatementDate(sd, now), dd);
+  const candidate = nextDueFor(a, dd, now);
+  const coming = dueAfter(nextStatementFor(a, now), dd);
   if (keyOfDate(candidate) === keyOfDate(coming)) return null;       // the next due date is the coming statement's: nothing to ask
   return { due: candidate, next: coming, paid: isDayKey(a?.paidDue) && keyOfDate(candidate) <= a.paidDue };
 }
@@ -95,7 +143,7 @@ export function cardBill(a, txns, now = new Date()) {
   if (!isCreditCardAccount(a) || !Array.isArray(txns)) return null;
   const sd = cleanDay(a.statementDay); const dd = cleanDay(a.dueDay);
   if (!sd || !dd) return null;
-  const statement = lastStatementDate(sd, now);
+  const statement = lastStatementFor(a, now);
   const due = dueAfter(statement, dd);
   if (daysBetween(now, due) < 0) return null;                  // that due date is over: the bill is closed, the due is gone
   const sKey = keyOfDate(statement);
@@ -124,7 +172,7 @@ export function cardAccountInfo(a, balance, now = new Date(), txns = null) {
   const setup = creditSetup(a);
   const sd = cleanDay(a.statementDay); const dd = cleanDay(a.dueDay);
   const owed = Math.max(0, r2(-(Number(balance) || 0)));
-  const statement = sd ? nextStatementDate(sd, now) : null;
+  const statement = sd ? nextStatementFor(a, now) : null;
   const bill = cardBill(a, txns, now);
   const nextDue = sd && dd ? nextUnpaidDue(a, sd, dd, now) : null;
   // With the entries known, the due date shown is that of a statement bill still to pay; a paid or finished bill leaves no due.
