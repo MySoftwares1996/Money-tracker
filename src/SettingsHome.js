@@ -166,12 +166,9 @@ export default function SettingsHome({ data, mk, isAll, monthName, budget, revie
         <View>
           <Text style={{ color: k.secondary, fontSize: t.fs(12.5), marginBottom: 6 }}>{tr('Theme')}</Text>
           <ChipRow wrap style={{ marginBottom: 12 }}>{['system', 'light', 'dark'].map((key) => <Chip key={key} label={SHORT_APPEARANCES[key]} selected={normaliseAppearance(data.settings?.appearance) === key} onPress={() => setLook({ appearance: key })} />)}</ChipRow>
-          <Text style={{ color: k.secondary, fontSize: t.fs(12.5), marginBottom: 6 }}>{tr('Motion')}</Text>
-          <ChipRow wrap style={{ marginBottom: 6 }}>
-            <Chip label="Always" selected={data.settings?.motionMode !== 'follow'} onPress={() => setLook({ motionMode: 'always' })} />
-            <Chip label="Follow phone" selected={data.settings?.motionMode === 'follow'} onPress={() => setLook({ motionMode: 'follow' })} />
-          </ChipRow>
-          <Text style={{ color: k.secondary, fontSize: t.fs(12), marginTop: 6 }}>{tr('Always keeps the animations on. Follow phone turns them off when the phone asks for less motion.')}</Text>
+          <IosGroup footer={tr('On: the animations turn off when the phone asks for less motion. Off: they always play.')}>
+            <IosRow compact icon="🎞️" tint="purple" title="Follow the phone's reduced motion" switchValue={data.settings?.motionMode === 'follow'} onSwitch={(v) => setLook({ motionMode: v ? 'follow' : 'always' })} />
+          </IosGroup>
         </View>
       </Sheet>
 
