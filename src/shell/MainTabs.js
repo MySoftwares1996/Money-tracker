@@ -70,6 +70,7 @@ function LoansPage({ onHome }) {
 const Pane = ({ on, children }) => <View style={{ flex: 1, display: on ? 'flex' : 'none' }} pointerEvents={on ? 'auto' : 'none'}>{children}</View>;
 
 function MainTabsInner({ navigation, route }) {
+  const t = useTheme();
   const L = useExpensesLook();
   const [section, setSection] = useState(() => startSection(route));
   // A section is mounted the first time it is shown, never while it is hidden: a screen mounted out of sight (display: none) can keep its
@@ -114,7 +115,7 @@ function MainTabsInner({ navigation, route }) {
           </Pane>
         ) : null}
         {seen.loans ? <Pane on={section === 'loans'}><LoansPage onHome={() => go('dashboard')} /></Pane> : null}
-        {Investments ? <Pane on={section === 'investments'}><Investments active={section === 'investments'} onExit={() => go('dashboard')} /></Pane> : null}
+        {Investments ? <Pane on={section === 'investments'}><Investments active={section === 'investments'} onExit={() => go('dashboard')} dark={t.dark} /></Pane> : null}
       </View>
       {section === 'dashboard' ? <MainBar value={section} onChange={go} bg={L.bg} /> : null}
     </View>
