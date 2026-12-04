@@ -75,13 +75,12 @@ const SHAPES = {
       <Rect x={13} y={13} width={7} height={7} rx={2} stroke={c} strokeWidth={1.8} fill={on ? c : 'none'} fillOpacity={on ? 0.18 : 0} />
     </>
   ),
-  // gauge: the Money Hub Dashboard (used by no other tab)
+  // panels: the Money Hub Dashboard (one tall and two small boxes; used by no other tab)
   hub: (c, on) => (
     <>
-      <Path d="M6.2 18.8A8.2 8.2 0 1 1 17.8 18.8Z" stroke={c} strokeWidth={1.8} strokeLinejoin="round" fill={on ? c : 'none'} fillOpacity={on ? 0.18 : 0} />
-      <Path d="M12 13.2 15.6 8.8" stroke={c} strokeWidth={2} strokeLinecap="round" fill="none" />
-      <Circle cx={12} cy={13.2} r={1.5} fill={c} />
-      <Path d="M12 6.4v1.4M6.6 9.2l1 1M17.4 9.2l-1 1" stroke={c} strokeWidth={1.5} strokeLinecap="round" fill="none" />
+      <Rect x={3.6} y={3.6} width={8} height={16.8} rx={2} stroke={c} strokeWidth={1.8} strokeLinejoin="round" fill={on ? c : 'none'} fillOpacity={on ? 0.18 : 0} />
+      <Rect x={14} y={3.6} width={6.4} height={7.6} rx={2} stroke={c} strokeWidth={1.8} strokeLinejoin="round" fill={on ? c : 'none'} fillOpacity={on ? 0.18 : 0} />
+      <Rect x={14} y={13.6} width={6.4} height={6.8} rx={2} stroke={c} strokeWidth={1.8} strokeLinejoin="round" fill={on ? c : 'none'} fillOpacity={on ? 0.18 : 0} />
     </>
   ),
   overview: (c, on) => (
