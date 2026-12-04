@@ -117,7 +117,7 @@ function MainTabsInner({ navigation, route }) {
         {seen.loans ? <Pane on={section === 'loans'}><LoansPage onHome={() => go('dashboard')} /></Pane> : null}
         {Investments ? <Pane on={section === 'investments'}><Investments active={section === 'investments'} onExit={() => go('dashboard')} dark={t.dark} /></Pane> : null}
       </View>
-      {section === 'dashboard' ? <MainBar value={section} onChange={go} bg={L.bg} /> : null}
+      {section === 'dashboard' ? <MainBar value={section} onChange={(key) => (key === 'cards' ? navigation.navigate('Cards') : go(key))} bg={L.bg} /> : null}
     </View>
   );
 }

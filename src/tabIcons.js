@@ -83,6 +83,14 @@ const SHAPES = {
       <Rect x={14} y={13.6} width={6.4} height={6.8} rx={2} stroke={c} strokeWidth={1.8} strokeLinejoin="round" fill={on ? c : 'none'} fillOpacity={on ? 0.18 : 0} />
     </>
   ),
+  // a bank card: the Cards tab
+  walletCard: (c, on) => (
+    <>
+      <Rect x={3.4} y={5.8} width={17.2} height={12.4} rx={2.6} stroke={c} strokeWidth={1.8} strokeLinejoin="round" fill={on ? c : 'none'} fillOpacity={on ? 0.18 : 0} />
+      <Line x1={3.8} y1={10} x2={20.2} y2={10} stroke={c} strokeWidth={1.8} />
+      <Line x1={6.8} y1={14.6} x2={10.6} y2={14.6} stroke={c} strokeWidth={1.8} strokeLinecap="round" />
+    </>
+  ),
   overview: (c, on) => (
     <>
       <Circle cx={12} cy={12} r={8} stroke={c} strokeWidth={1.8} fill={on ? c : 'none'} fillOpacity={on ? 0.18 : 0} />

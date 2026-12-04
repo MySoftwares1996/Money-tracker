@@ -1,9 +1,10 @@
-/** The app's five tabs and where Back goes from each (the pure part of MainTabs.js). */
+/** The app's six tabs and where Back goes from each (the pure part of MainTabs.js). */
 export const MAIN_TABS = [
   { key: 'dashboard', label: 'Dashboard', icon: 'hub' },
   { key: 'expenses', label: 'Expenses', icon: 'register' },
   { key: 'loans', label: 'Loans', icon: 'person' },
   { key: 'investments', label: 'Investments', icon: 'trend' },
+  { key: 'cards', label: 'Cards', icon: 'walletCard' },
   { key: 'settings', label: 'Settings', icon: 'config' },
 ];
 

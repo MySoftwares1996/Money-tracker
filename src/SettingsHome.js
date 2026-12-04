@@ -111,7 +111,6 @@ export default function SettingsHome({ data, mk, isAll, monthName, budget, revie
     ] },
     { key: 'data', title: 'Data', tint: 'blue', rows: [
       { key: 'backup', icon: '☁️', title: 'Backup & restore', sub: words ? (plan && (placesOf(plan).phone || placesOf(plan).drive) ? `${[placesOf(plan).phone ? tr('This phone') : '', placesOf(plan).drive ? 'Google Drive' : ''].filter(Boolean).join(' + ')} · ${tr('Last backup')}: ${words.last}` : tr('Choose where to back up: this phone, Google Drive, or both')) : undefined, onPress: () => go('backup'), words: 'google drive phone folder save automatic' },
-      { key: 'cardsw', icon: '💳', title: 'Cards wallet', sub: 'Card numbers and details, kept locked', onPress: () => go('cards'), words: 'debit credit card number cvv vault lock' },
       { key: 'transfer', icon: '🔄', title: 'Import & export', sub: 'Older backup file, CSV and sample data', onPress: () => setSheet('transfer'), words: 'csv json file sample restore' },
     ] },
     { key: 'look', title: 'Look', tint: 'purple', rows: [
@@ -191,7 +190,6 @@ export default function SettingsHome({ data, mk, isAll, monthName, budget, revie
             <Quick title="Auto backup" sub={plan && plan.enabled ? (plan.everyDays === 1 ? tr('Daily') : `${plan.everyDays} ${tr('days')}`) : tr('Off')} on={plan && plan.enabled} onToggle={toggleAuto} />
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, marginBottom: 12 }}>
-            <Card wide icon="💳" tint="pink" title="Cards wallet" sub={tr('Card numbers and details, kept locked')} onPress={() => go('cards')} />
             <Card icon="☁️" tint="blue" title="Backup" value={backedUp ? words.last : tr('Never')} sub={places.phone || places.drive ? [places.phone ? tr('This phone') : '', places.drive ? 'Google Drive' : ''].filter(Boolean).join(' · ') : tr('No place chosen yet')} onPress={() => go('backup')} />
             <Card icon="🗂️" tint="indigo" title="My data" value={`${glance.entries} ${tr('entries')}`} sub={`${glance.accounts} ${tr('accounts')} · ${glance.loans} ${tr('loans')}`} onPress={() => setPage('data')} />
             <Card icon="💳" tint="orange" title="Credit cards" value={String(cardsInfo.count)} sub={cardsInfo.count ? trf('{n} with a limit set', { n: cardsInfo.withLimit }) : tr('None added yet')} onPress={() => go('accounts')} />

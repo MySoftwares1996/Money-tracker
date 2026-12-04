@@ -4,7 +4,7 @@ import { expenseFigures, loanFigures } from '../../src/shell/dashboardCore.js';
 
 export async function run({ ck, section }) {
   section('Main tabs: Dashboard, Expenses, Loans, Investments, Settings');
-  ck('five tabs in this order', MAIN_TABS.map((x) => x.key).join() === 'dashboard,expenses,loans,investments,settings');
+  ck('six tabs in this order: Cards sits before Settings', MAIN_TABS.map((x) => x.key).join() === 'dashboard,expenses,loans,investments,cards,settings');
   ck('every tab has a name and an icon', MAIN_TABS.every((x) => x.label && x.icon));
   ck('Back from Loans or Settings returns to the Dashboard', backSection('loans') === 'dashboard' && backSection('settings') === 'dashboard');
   ck('Expenses and Investments step back inside first, then go to the Dashboard', backSection('expenses') === null && backSection('investments') === null && lastBackTo('expenses') === 'dashboard' && lastBackTo('investments') === 'dashboard');
