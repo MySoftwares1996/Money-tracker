@@ -1,5 +1,5 @@
 import { dueBadge, limitUsed } from '../../src/cardAccountCore.js';
-import { dueSoonCards } from '../../src/shell/dashboardCore.js';
+import { dueSoonCards, monthInsights } from '../../src/shell/dashboardCore.js';
 
 export async function run({ ck, section }) {
   section('Due badges, limit bars and the Dashboard due list');
@@ -17,4 +17,13 @@ export async function run({ ck, section }) {
   ] } };
   const d = dueSoonCards(data, now);
   ck('the Dashboard lists card bills nearest first, and no bank accounts', d.length === 2 && d[0].id === 'y' && d[1].id === 'h' && d[0].days < d[1].days);
+  const at = (m, d) => new Date(2026, m, d, 12).toISOString();
+  const ins = monthInsights({ expenses: { txns: [
+    { id: '1', type: 'spend', amount: 600, at: at(11, 2), category: 'Food' }, { id: '2', type: 'spend', amount: 400, at: at(11, 3), category: 'Rent' },
+    { id: '3', type: 'spend', amount: 500, at: at(10, 5), category: 'Food' }, { id: '4', type: 'income', amount: 5000, at: at(11, 1) },
+  ] } }, now);
+  ck('insights: spent, change against last month, saved and the saving rate', ins.spent === 1000 && ins.prevSpent === 500 && ins.change === 100 && ins.earned === 5000 && ins.saved === 4000 && ins.rate === 80);
+  ck('insights: top categories biggest first with their share', ins.top[0].name === 'Food' && ins.top[0].pct === 60 && ins.top[1].name === 'Rent');
+  const none = monthInsights({}, now);
+  ck('insights: no entries means nothing to show, no rate', none.any === false && none.change === null && none.rate === null && none.top.length === 0);
 }

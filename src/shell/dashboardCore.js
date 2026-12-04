@@ -2,7 +2,7 @@
  * The Dashboard's figures for the money kept in the Expenses and Loans parts (pure, tested). The portfolio figures come from the
  * Investment Tracker's own sums (src/investments/calc.js) in Dashboard.js.
  */
-import { monthSpends } from '../monthDetail';
+import { monthSpends, monthIncome, prevMonth } from '../monthDetail';
 import { monthCard } from '../expensesHomeCore';
 import { loansView } from '../loansView';
 
@@ -34,4 +34,23 @@ export function dueSoonCards(data, now = new Date()) {
   const v = loansView(data || {}, now);
   return (v.cards || []).filter((c) => c.due && c.daysToDue != null).sort((a, b) => a.daysToDue - b.daysToDue || b.amount - a.amount).slice(0, 4)
     .map((c) => ({ id: c.id, name: c.last4 ? `${c.person}` : c.person, amount: c.amount, days: c.daysToDue }));
+}
+
+/** This month against last month: spent (and the change), earned, saved with the saving rate, and the three biggest categories. Pure, tested. */
+export function monthInsights(data, now = new Date()) {
+  const mk = monthOf(now);
+  const txns = (data && data.expenses && data.expenses.txns) || [];
+  const rows = monthSpends(txns, mk, now);
+  const sum = (xs) => r2(xs.reduce((s, x) => s + (Number(x.amount) || 0), 0));
+  const spent = sum(rows);
+  const prevSpent = sum(monthSpends(txns, prevMonth(mk), new Date(9999, 0, 1)));
+  const earned = sum(monthIncome(txns, mk, now));
+  const saved = r2(earned - spent);
+  const by = new Map();
+  for (const x of rows) { const k = x.category || 'Uncategorised'; by.set(k, r2((by.get(k) || 0) + (Number(x.amount) || 0))); }
+  const top = [...by.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name, amount]) => ({ name, amount, pct: spent > 0 ? Math.round((amount / spent) * 100) : 0 }));
+  return {
+    spent, prevSpent, change: prevSpent > 0 ? Math.round(((spent - prevSpent) / prevSpent) * 100) : null,
+    earned, saved, rate: earned > 0 ? Math.round((saved / earned) * 100) : null, top, any: rows.length > 0,
+  };
 }
