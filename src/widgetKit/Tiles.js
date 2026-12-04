@@ -14,8 +14,8 @@ export function PressScale({ onPress, style, children, ...rest }) {
   const s = React.useRef(new Animated.Value(1)).current;
   const to = (x) => Animated.spring(s, { toValue: x, speed: 40, bounciness: 4, useNativeDriver: true }).start();
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} onPressIn={() => to(0.96)} onPressOut={() => to(1)} {...rest}>
-      <Animated.View style={[style, { transform: [{ scale: s }] }]}>{children}</Animated.View>
+    <Pressable accessibilityRole="button" onPress={onPress} onPressIn={() => to(0.96)} onPressOut={() => to(1)} style={style} {...rest}>
+      <Animated.View style={{ transform: [{ scale: s }] }}>{children}</Animated.View>
     </Pressable>
   );
 }
@@ -24,7 +24,7 @@ export function PressScale({ onPress, style, children, ...rest }) {
 export function SettingTile({ grad = 'violet', title, value, sub, mark, onPress, fs = (n) => n, style }) {
   const g = TILE[grad] || TILE.violet;
   return (
-    <PressScale onPress={onPress} accessibilityRole="button" accessibilityLabel={[title, value, sub].filter(Boolean).join('. ')} style={[{ minHeight: 96 }, style]}>
+    <PressScale onPress={onPress} accessibilityRole="button" accessibilityLabel={[title, value, sub].filter(Boolean).join('. ')} style={style}>
       <LinearGradient colors={g.colors} start={START} end={END} style={{ borderRadius: GRID.radius, padding: GRID.pad, minHeight: 96, overflow: 'hidden' }}>
         <Text style={{ position: 'absolute', right: 8, bottom: -4, fontSize: fs(46), opacity: 0.16 }}>{mark}</Text>
         <Text numberOfLines={1} style={{ color: g.ink, fontSize: fs(16), fontWeight: '700' }}>{title}</Text>
