@@ -272,11 +272,14 @@ export async function sealLogins(entries, passphrase, deps, onProgress) {
   }, null, 1);
 }
 
+/** The app names a file may carry: this app's own, and the older Personal Tracker app's (its exported cards and password files open here too). */
+const KNOWN_APPS = ['Monthly_Expenses', 'My_Personal_Tracker'];
+
 /** What a file claims to be, without opening it: { iterations } or throws a plain-English error. `kind`/`noun` are the password file's by default. */
 function readHeaderOf(text, kind, noun) {
   let file;
   try { file = JSON.parse(text); } catch (e) { quiet('vaultCrypto')(e); throw new Error(`This is not a Monthly Expenses ${noun} file`); }
-  if (!file || file.app !== 'Monthly_Expenses' || file.kind !== kind || !file.kdf || typeof file.data !== 'string') {
+  if (!file || !KNOWN_APPS.includes(file.app) || file.kind !== kind || !file.kdf || typeof file.data !== 'string') {
     throw new Error(`This is not a Monthly Expenses ${noun} file`);
   }
   if (file.version !== EXPORT_VERSION) throw new Error('This file was made by a newer version of the app. Update the app and try again');
