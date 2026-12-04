@@ -16,7 +16,7 @@ import HoldingForm from './components/HoldingForm';
 import EntryForm from './components/EntryForm';
 import DetailScreen from './screens/DetailScreen';
 import MoreScreen from './screens/MoreScreen';
-import BottomTabBar from './components/BottomTabBar';
+import TabChips from './components/TabChips';
 import AddMenu from './components/AddMenu';
 
 // Bottom tabs and the asset type each one shows.
@@ -256,8 +256,8 @@ function Main({ active = true, onExit }) {
             <Text style={{ color: theme.accentInk, fontWeight: '700' }}>Restart ›</Text>
           </Pressable>
         ) : null}
+        {top && top.type === 'detail' ? null : <TabChips tab={tab} onChange={goTab} />}
         <View style={{ flex: 1 }}>{screen}</View>
-        {top && top.type === 'detail' ? null : <BottomTabBar tab={tab} onChange={goTab} />}
       </View>
       <HoldingForm target={form} onClose={closeForm} />
       <EntryForm target={entry} onClose={() => setEntry(null)} onSaved={(tx) => { if (!entry || !entry.holdingId) showCat(tx.assetClass); }} onImport={(kind) => importScreenshots(kind)} />

@@ -114,6 +114,16 @@ function LoanTabBar({ tab, onTab, onAdd }) {
   );
 }
 
+/** As a page of the app (Loans tab): the four parts and a new-loan button as small chips under the title. */
+function LoanChips({ tab, onTab, onAdd }) {
+  return (
+    <ChipRow>
+      {TABS.map(([key, label]) => <Chip key={key} label={label} selected={tab === key} onPress={() => onTab(key)} />)}
+      <Chip label="Add a loan" icon="＋" tone="blue" onPress={onAdd} />
+    </ChipRow>
+  );
+}
+
 export default function LoansSheet({ visible, onClose, data, update, inline = false }) {
   const t = useTheme();
   const L = useExpensesLook();
@@ -163,7 +173,7 @@ export default function LoansSheet({ visible, onClose, data, update, inline = fa
 
   return (
     <>
-      <Sheet visible={visible} onClose={onClose} title="Loans" full inline={inline} dismissable={!inline} footer={<LoanTabBar tab={tab} onTab={setTab} onAdd={() => setAddPick(true)} />}>
+      <Sheet visible={visible} onClose={onClose} title="Loans" full inline={inline} dismissable={!inline} footer={inline ? <LoanChips tab={tab} onTab={setTab} onAdd={() => setAddPick(true)} /> : <LoanTabBar tab={tab} onTab={setTab} onAdd={() => setAddPick(true)} />}>
         <UndoRow undo={undo} />
 
         {tab === 'overview' && (

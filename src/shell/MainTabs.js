@@ -21,6 +21,7 @@ import { tr } from '../i18n';
 import { MAIN_TABS, backSection, lastBackTo, startSection } from './shellCore';
 import { isLeaving } from '../stepBackCore';
 import Dashboard from './Dashboard';
+import { NoDockCtx } from '../ui';
 import { useStore as useInvestStore, StoreProvider as InvestStoreProvider } from '../investments/store';
 import { palettes as investPalettes } from '../investments/theme';
 
@@ -111,6 +112,7 @@ function MainTabsInner({ navigation, route }) {
   return (
     <View style={{ flex: 1, backgroundColor: barBg }}>
       <SafeAreaInsetsContext.Provider value={above}>
+        <NoDockCtx.Provider value>
         <View style={{ flex: 1 }}>
           <Pane on={section === 'dashboard'}><Dashboard onGo={go} /></Pane>
           <Pane on={section === 'expenses' || section === 'settings'}>
@@ -119,6 +121,7 @@ function MainTabsInner({ navigation, route }) {
           {seen.loans ? <Pane on={section === 'loans'}><LoansPage /></Pane> : null}
           {Investments ? <Pane on={section === 'investments'}><Investments active={section === 'investments'} onExit={() => go('dashboard')} /></Pane> : null}
         </View>
+        </NoDockCtx.Provider>
       </SafeAreaInsetsContext.Provider>
       <MainBar value={section} onChange={go} bg={barBg} />
     </View>
