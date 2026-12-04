@@ -28,3 +28,10 @@ export function loanFigures(data, now = new Date()) {
   const v = loansView(data || {}, now);
   return { get: v.totals.get, pay: v.totals.pay, net: v.totals.net, dueSoon: (v.dueSoon || []).length };
 }
+
+/** The credit card bills to pay soonest: [{ id, name, amount, days }], nearest due date first, at most four. */
+export function dueSoonCards(data, now = new Date()) {
+  const v = loansView(data || {}, now);
+  return (v.cards || []).filter((c) => c.due && c.daysToDue != null).sort((a, b) => a.daysToDue - b.daysToDue || b.amount - a.amount).slice(0, 4)
+    .map((c) => ({ id: c.id, name: c.last4 ? `${c.person}` : c.person, amount: c.amount, days: c.daysToDue }));
+}

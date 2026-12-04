@@ -1456,7 +1456,7 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
           />
         </SwipeTabs>
       ) : (
-      <KeyboardScroll contentContainerStyle={{ paddingBottom: 62 + barSpace }} keyboardShouldPersistTaps="handled">
+      <KeyboardScroll contentContainerStyle={{ paddingBottom: 62 + barSpace + 32 }} keyboardShouldPersistTaps="handled">
         <SwipeTabs tabs={(t.ios ? NEW_TABS : EXPENSE_TABS).map((x) => x[0])} value={t.ios ? barTabOf(activeTab) : activeTab} onChange={setActiveTab}>
 
         <IosTabFade on={t.ios} tabKey={activeTab} order={['home', 'all', 'manage', 'insights', 'dashboard']}>

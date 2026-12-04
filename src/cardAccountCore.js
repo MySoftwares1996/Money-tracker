@@ -212,3 +212,22 @@ export function cardDueReminders(accounts, balances, now = new Date(), txns = nu
   }
   return out;
 }
+
+/** The badge for a bill's due date: { text, tone } with tone 'red' (3 days or less, today, overdue), 'amber' (up to a week) or 'green'. */
+export function dueBadge(days) {
+  if (days === null || days === undefined || days === '') return null;
+  const n = Number(days);
+  if (!Number.isFinite(n)) return null;
+  if (n < 0) return { text: 'Overdue', tone: 'red' };
+  if (n === 0) return { text: 'Due today', tone: 'red' };
+  if (n === 1) return { text: 'Due tomorrow', tone: 'red' };
+  return { text: `Due in ${n} days`, tone: n <= 3 ? 'red' : n <= 9 ? 'amber' : 'green' };
+}
+
+/** How much of the limit is used: { used, limit, pct (0 to 1), high } or null without a limit. `high` from 80% on. */
+export function limitUsed(info) {
+  if (!info || !info.setup || !(info.limit > 0)) return null;
+  const used = Math.max(0, Math.min(info.limit, info.owed || 0));
+  const pct = used / info.limit;
+  return { used, limit: info.limit, pct, high: pct >= 0.8 };
+}

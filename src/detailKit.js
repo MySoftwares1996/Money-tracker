@@ -51,13 +51,14 @@ export function Columns({ list, colour, height = 80, every = 1 }) {
   );
 }
 /** The dark summary: a label, a big figure and up to three cells under it. */
-export function Hero({ label, value, colour, sub, cells }) {
+export function Hero({ label, value, colour, sub, cells, bar }) {
   const t = useTheme();
   const H = useExpensesLook().hero;
   return (
     <View style={{ backgroundColor: H.bg, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12, marginBottom: 10 }}>
       <Text style={{ color: H.dim, fontSize: t.fs(10.5), fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase' }}>{tr(label)}</Text>
       <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: colour || H.ink, fontSize: t.fs(30), fontWeight: '800', letterSpacing: -0.6, fontVariant: ['tabular-nums'] }}>{value}</Text>
+      {bar ? <View accessibilityElementsHidden importantForAccessibility="no" style={{ height: 8, borderRadius: 4, backgroundColor: H.hair, marginTop: 6, marginBottom: 2, overflow: 'hidden' }}><View style={{ width: `${Math.round(Math.max(0, Math.min(1, bar.pct)) * 100)}%`, height: 8, borderRadius: 4, backgroundColor: bar.colour || H.live }} /></View> : null}
       {!!sub && <Text style={{ color: H.dim, fontSize: t.fs(12.5), marginTop: 2 }}>{sub}</Text>}
       {!!cells && (
         <View style={{ flexDirection: 'row', marginTop: 10, paddingTop: 9, borderTopWidth: 1, borderTopColor: H.hair }}>
