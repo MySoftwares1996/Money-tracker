@@ -50,7 +50,7 @@ export function AccountCard({ name, kindLabel, spent, balance, updated, tint, is
             </Text>
           )}
           {!!card && !!card.due && !!card.bill && !!card.statement && (
-            <Text numberOfLines={2} style={{ color: L.secondary, fontSize: t.fs(11.5) }}>{`${tr('Statement')} ${shortDay(card.bill.statement)} · ${tr('next')} ${shortDay(card.statement)}${card.statementDay >= 31 ? ` · ${tr('last day of the month')}` : ''}`}</Text>
+            <Text numberOfLines={1} style={{ color: L.secondary, fontSize: t.fs(11.5) }}>{`${tr('Statement')} ${shortDay(card.bill.statement)} · ${tr('next')} ${shortDay(card.statement)}`}</Text>
           )}
           {!!card && !card.due && !!card.bill && !!card.statement && (
             <Text numberOfLines={1} style={{ color: L.secondary, fontSize: t.fs(11.5) }}>{`${tr('Bill paid')} · ${tr('Next statement')} ${shortDay(card.statement)}`}</Text>
