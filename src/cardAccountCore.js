@@ -131,7 +131,7 @@ export function cardAccountInfo(a, balance, now = new Date(), txns = null) {
   const due = Array.isArray(txns) ? (bill && !bill.paid ? bill.due : null) : nextDue;
   return {
     bill, nextDue, owed, limit: setup && setup.limitKnown !== false ? setup.limit : 0, available: setup && setup.limitKnown !== false ? r2(Math.max(0, setup.limit - owed)) : null,
-    statement, due, daysToStatement: statement ? daysBetween(now, statement) : null, daysToDue: due ? daysBetween(now, due) : null, setup: !!setup,
+    statementDay: sd || 0, statement, due, daysToStatement: statement ? daysBetween(now, statement) : null, daysToDue: due ? daysBetween(now, due) : null, setup: !!setup,
   };
 }
 
