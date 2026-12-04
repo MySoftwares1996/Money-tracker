@@ -72,7 +72,7 @@ import { useAfterInteractions } from '../HomeMotion';
 import { rowSwipeActions } from '../expensesHomeCore';
 import { MonthSlide, IosTabFade, IconPop } from '../ExpensesMotion';
 import { SOURCES, normaliseOptions } from '../optionSources';
-import { creditSetup, cardAccountInfo, dueChoice, isBillPayment, lastStatementDate } from '../cardAccountCore';
+import { creditSetup, cardAccountInfo, dueChoice, isBillPayment, lastStatementFor } from '../cardAccountCore';
 import { cleanDay } from '../cardPlanCore';
 import { Chip as KitChip, ChipRow as KitChipRow } from '../kit/Chip';
 import { filterTxns, isEmptyFilter, isExcluded, filterByCounting, countSplit, ALL_MONTHS, scopeToMonth, monthsWithTxns, accountSummaries, splitForDelete } from '../expenseFilter';
@@ -352,7 +352,7 @@ const acctDraft = (a) => ({
   id: a.id, name: a.name, kind: a.kind || 'bank', opening: String(a.opening ?? 0), last4: cleanLast4(a.last4),
   creditLimit: a.creditLimit != null ? String(a.creditLimit) : '', availableCredit: a.availableCredit != null ? String(a.availableCredit) : '',
   outstandingAsOf: a.outstandingAsOf != null ? String(a.outstandingAsOf) : '', owedMode: a.owedMode === 'outstanding' ? 'outstanding' : 'available',
-  availableAsOf: a.availableAsOf || localDayKey(), statementDay: a.statementDay ? String(a.statementDay) : '', dueDay: a.dueDay ? String(a.dueDay) : '', paidDue: a.paidDue || '',
+  availableAsOf: a.availableAsOf || localDayKey(), statementDay: a.statementDay ? String(a.statementDay) : '', statementFrom: a.statementFrom || '', statementDayBefore: a.statementDayBefore ? String(a.statementDayBefore) : '', dueDay: a.dueDay ? String(a.dueDay) : '', paidDue: a.paidDue || '',
 });
 const periodLabel = (mk) => (mk === ALL_MONTHS ? 'All months' : monthLabel(mk));
 
@@ -2220,7 +2220,7 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
                     <KitChip label="Available credit" selected={editAcct.owedMode !== 'outstanding'} onPress={() => setEditAcct({ ...editAcct, owedMode: 'available' })} />
                     <KitChip label="Outstanding on closing date" selected={editAcct.owedMode === 'outstanding'} onPress={() => {
                       const sd = cleanDay(editAcct.statementDay);
-                      setEditAcct({ ...editAcct, owedMode: 'outstanding', ...(sd ? { availableAsOf: localDayKey(lastStatementDate(sd, new Date())) } : null) });   // the closing date: the last statement day
+                      setEditAcct({ ...editAcct, owedMode: 'outstanding', ...(sd ? { availableAsOf: localDayKey(lastStatementFor(editAcct, new Date())) } : null) });   // the closing date: the last statement day
                     }} />
                   </KitChipRow>
                   {editAcct.owedMode === 'outstanding' ? (
@@ -2243,13 +2243,20 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
                   </View>
                   <Field label="Statement day (1-31)" keyboardType="number-pad" maxLength={2} value={editAcct.statementDay} onChangeText={(v) => setEditAcct({ ...editAcct, statementDay: v.replace(/[^0-9]/g, '') })} />
                   <KitChipRow style={{ marginBottom: 8 }}><KitChip label="Last day of month" selected={editAcct.statementDay === '31'} onPress={() => setEditAcct({ ...editAcct, statementDay: '31' })} /></KitChipRow>
+                  {/* From which month this statement day applies; the months before it keep the earlier day, so past bills are not rewritten. */}
+                  <Small style={{ marginBottom: 6 }}>{tr('This statement day applies from')}</Small>
+                  <KitChipRow wrap style={{ marginBottom: 8 }}>
+                    <KitChip label="Always" selected={!editAcct.statementFrom} onPress={() => setEditAcct({ ...editAcct, statementFrom: '', statementDayBefore: '' })} />
+                    {[0, 1, 2, 3, 4, 5].map((back) => { const d = new Date(new Date().getFullYear(), new Date().getMonth() - back, 1); const mk = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; return <KitChip key={mk} label={monthLabel(mk)} selected={editAcct.statementFrom === mk} onPress={() => setEditAcct({ ...editAcct, statementFrom: mk })} />; })}
+                  </KitChipRow>
+                  {editAcct.statementFrom ? <Field label={trf('Statement day before {month} (1-31)', { month: monthLabel(editAcct.statementFrom) })} keyboardType="number-pad" maxLength={2} value={editAcct.statementDayBefore} onChangeText={(v) => setEditAcct({ ...editAcct, statementDayBefore: v.replace(/[^0-9]/g, '') })} /> : null}
                   <Field label="Due day (1-31)" keyboardType="number-pad" maxLength={2} value={editAcct.dueDay} onChangeText={(v) => setEditAcct({ ...editAcct, dueDay: v.replace(/[^0-9]/g, '') })} />
                   <KitChipRow style={{ marginBottom: 8 }}><KitChip label="Last day of month" selected={editAcct.dueDay === '31'} onPress={() => setEditAcct({ ...editAcct, dueDay: '31' })} /></KitChipRow>
                   {(editAcct.statementDay === '31' || editAcct.dueDay === '31') ? <Small style={{ marginBottom: 8 }}>{tr('31 means the last day of every month: the 30th in April, the 28th or 29th in February.')}</Small> : null}
                   {(() => {
                     // The next due date at once, so a wrong day is seen while it is being entered; and the one question the app cannot answer itself:
                     // is the bill of the last statement already paid? (src/cardAccountCore.js dueChoice / nextUnpaidDue)
-                    const probe = { kind: 'credit card', statementDay: editAcct.statementDay, dueDay: editAcct.dueDay, paidDue: editAcct.paidDue };
+                    const probe = { kind: 'credit card', statementDay: editAcct.statementDay, statementFrom: editAcct.statementFrom, statementDayBefore: editAcct.statementDayBefore, dueDay: editAcct.dueDay, paidDue: editAcct.paidDue };
                     const info = cardAccountInfo(probe, 0, new Date());
                     const choice = dueChoice(probe, new Date());
                     if (!info || !info.due) return null;
