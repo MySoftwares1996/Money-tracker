@@ -38,3 +38,6 @@ export async function gatedUnlock(tool, unlock, now = () => Date.now()) {
   }
   return res;
 }
+
+/** Forgets the wait and the count of wrong unlocks for a tool (a wallet with nothing saved has nothing to protect, so no wait applies). */
+export async function clearGate(tool) { await writeGate(tool, recordSuccess()); }

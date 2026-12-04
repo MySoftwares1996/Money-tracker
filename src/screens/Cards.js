@@ -4,7 +4,7 @@ import { quiet } from '../errorLog';
 import { alertTr } from '../alertTr';
 import { copyCleared, useSecureScreen } from '../vaultDevice';
 import { cardsAccess, CARDS_UNPROTECTED_MESSAGE } from '../vaultSafetyCore';
-import { gatedUnlock, gateWait } from '../unlockGate';
+import { gatedUnlock, gateWait, clearGate } from '../unlockGate';
 import { useIdleLock, useAutoHide } from '../useVaultSession';
 import { idleSeconds, hideSeconds, clipSeconds, shotsBlocked, waitText, countsAsFail } from '../securityCore';
 import { LockCircle, FlipText, CopyBtn, CopyToast, useCardsTimes } from '../CardsMotion';
@@ -118,6 +118,14 @@ export default function Cards({ navigation, route }) {
     const wasWaiting = waitUntil > Date.now();
     setRelocked(false);
     setChecking(true);
+    // A fresh wallet (no card saved yet) has nothing to protect: it opens straight away with no prompt and no wait. The lock starts
+    // once the first card is saved.
+    const saved = await loadCards().catch(() => null);
+    if (saved && saved.length === 0) {
+      await clearGate('cards').catch(quiet('Cards'));
+      setChecking(false); setWaitUntil(0); setCards([]); setUnlocked(true);
+      return;
+    }
     const r = await gatedUnlock('cards', unlockCards);
     setChecking(false);
     if (r.waitMs) { setWaitUntil(Date.now() + r.waitMs); if (!wasWaiting) setShakeKey((n) => n + 1); return; }

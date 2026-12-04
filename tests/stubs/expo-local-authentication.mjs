@@ -8,7 +8,9 @@ export async function isEnrolledAsync() { return enrolled; }
 let delay = 0; let calls = 0;
 export const __setDelay = (ms) => { delay = ms; };
 export const __calls = () => calls;
-export async function authenticateAsync() { calls += 1; if (delay) await new Promise((r) => setTimeout(r, delay)); return { success: nextResult }; }
+let nextError;
+export const __setError = (e) => { nextError = e; };
+export async function authenticateAsync() { calls += 1; if (delay) await new Promise((r) => setTimeout(r, delay)); return nextResult ? { success: true } : { success: false, error: nextError }; }
 // 0 = no screen lock enrolled at all, 1 = PIN / pattern, 2+ = biometric.
 let level = 2;
 export const __setLevel = (n) => { level = n; };
