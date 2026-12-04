@@ -499,7 +499,15 @@ export default function Cards({ navigation, route }) {
             <IosRow title="Import encrypted file" onPress={() => { setSecOpen(false); startImport(); }} chevron />
           </>
         )} />
+      <View style={{ height: 84 }} />
     </IosPage>
+    {/* The round + that adds a card (the bottom bar a tool sheet draws is not on this page, so the button is on the page itself). */}
+    {!form && !detail && !exp && !imp && !secOpen && (
+      <Pressable accessibilityRole="button" accessibilityLabel={tr('Add card')} onPress={startAdd} hitSlop={6}
+        style={({ pressed }) => ({ position: 'absolute', right: 20, bottom: 28, width: 58, height: 58, borderRadius: 29, backgroundColor: t.iosTok.blue, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1, boxShadow: '0 6px 16px rgba(0,0,0,0.25)' })}>
+        <Text style={{ color: t.iosTok.onBlue || '#fff', fontSize: t.fs(32), lineHeight: t.fs(34), fontWeight: '400' }}>+</Text>
+      </Pressable>
+    )}
     </View>
   );
 }
