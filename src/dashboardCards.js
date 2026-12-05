@@ -9,6 +9,7 @@ export const DASH_CARDS = [
   { key: 'insights', label: 'This month vs last' },
   { key: 'due', label: 'Credit card bills due soon' },
   { key: 'loans', label: 'Loans' },
+  { key: 'milk', label: 'Milk & Water' },
   { key: 'invest', label: 'Investments' },
 ];
 const KEYS = DASH_CARDS.map((c) => c.key);

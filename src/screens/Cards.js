@@ -3,6 +3,7 @@ import { View, Text, Pressable, AppState, Vibration, Animated } from 'react-nati
 import { quiet } from '../errorLog';
 import { alertTr } from '../alertTr';
 import { copyCleared } from '../vaultDevice';
+import { dueSoonCards } from '../shell/dashboardCore';
 import { CARDS_UNPROTECTED_MESSAGE } from '../vaultSafetyCore';
 import { useIdleLock, useAutoHide } from '../useVaultSession';
 import { idleSeconds, hideSeconds, clipSeconds, waitText } from '../securityCore';
@@ -352,6 +353,26 @@ export default function Cards({ navigation, route }) {
     <View style={{ flex: 1 }} {...idle.touchProps}>
     <IosPage onScrollY={(y) => scrollY.setValue(y)} onScrollBegin={() => setScrolling(true)} onScrollEnd={() => setScrolling(false)}>
       {cards.length === 0 && <Small style={{ marginBottom: 12 }}>{tr('Add a card to keep its number, expiry and CVV locked on this phone. Nothing here is shared with any other tool.')}</Small>}
+      {(() => {
+        const next = dueSoonCards(data)[0];
+        if (!next || next.days > 30 || cards.length === 0) return null;
+        const when = next.days < 0 ? 'Overdue' : next.days === 0 ? 'Due today' : next.days === 1 ? 'Due tomorrow' : `Due in ${next.days} days`;
+        const warm = next.days <= 3;
+        return (
+          <View style={{ borderRadius: 16, padding: 14, marginBottom: 12, backgroundColor: blend(warm ? t.iosTok.orange || t.iosTok.blue : t.iosTok.blue, 0.12, t.bg), flexDirection: 'row', alignItems: 'center' }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={{ color: K.dim, fontSize: t.fs(11), fontWeight: '700' }}>{tr('NEXT BILL')}</Text>
+              <Text numberOfLines={1} style={{ color: K.text, fontSize: t.fs(15), fontWeight: '700' }}>{next.name}</Text>
+              <Text style={{ color: K.dim, fontSize: t.fs(12) }}>{`${tr(when)} · ₹${Math.round(next.amount).toLocaleString('en-IN')}`}</Text>
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel={`${tr('Pay')} ${next.name}`} hitSlop={6}
+              onPress={() => navigation.navigate('AddTransaction', { prefill: { type: 'transfer', toAccount: next.id, amount: next.amount, billPay: true, party: `${next.name} bill` } })}
+              style={{ height: 34, borderRadius: 17, paddingHorizontal: 18, backgroundColor: t.iosTok.blue, justifyContent: 'center' }}>
+              <Text style={{ color: t.iosTok.onBlue || K.white || '#fff', fontSize: t.fs(14), fontWeight: '700' }}>{tr('Pay now')}</Text>
+            </Pressable>
+          </View>
+        );
+      })()}
       {stackList.length > 0 && (
         <WalletStack cards={stackList} expandedId={expandedId} onTap={onWalletTap} onOpen={onWalletOpen} onCollapse={onWalletCollapse}
           revealNum={!!(expandedId && (shown[expandedId] || {}).num)} onToggleNum={onWalletNum} onCopyNum={onWalletCopy} onPickDay={onWalletDay} pills={pills}

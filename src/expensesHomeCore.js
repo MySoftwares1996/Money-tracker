@@ -348,3 +348,30 @@ export function weekSpend(txns = [], now = new Date()) {
   }
   return days.map((d) => ({ ...d, total: Math.max(0, Math.round(d.total * 100) / 100) }));
 }
+
+
+/**
+ * How a category's spending runs against its monthly budget on day `now` of the month: { tone: 'good' | 'warn' | 'over', text }.
+ * Over the budget already: "Over by ₹X". Spending faster than the budget allows: "Over pace · runs out on day N". Otherwise "On track · ₹X/day left".
+ * null with no budget. Pure, tested.
+ */
+export function paceTag(spent, cap, now = new Date()) {
+  const s = Number(spent) || 0; const c = Number(cap) || 0;
+  if (!(c > 0)) return null;
+  const day = Math.max(1, now.getDate());
+  const days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const fmt = (n) => `₹${Math.round(n).toLocaleString('en-IN')}`;
+  if (s > c) return { tone: 'over', text: `Over by ${fmt(s - c)}` };
+  const perDay = s / day;
+  if (perDay * days > c && day < days) return { tone: 'warn', text: `Over pace · runs out on day ${Math.max(day, Math.floor(c / perDay))}` };
+  return { tone: 'good', text: `On track · ${fmt((c - s) / Math.max(1, days - day))}/day left` };
+}
+
+/** Where the month ends at today's rate: the whole-rupee total, or null on day 1 / nothing spent. */
+export function monthEndGuess(spent, now = new Date()) {
+  const s = Number(spent) || 0;
+  if (!(s > 0)) return null;
+  const day = Math.max(1, now.getDate());
+  const days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  return Math.round((s / day) * days);
+}

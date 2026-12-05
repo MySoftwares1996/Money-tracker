@@ -18,6 +18,7 @@ import { placesOf } from '../backupSchedule';
 import { smsInBuild } from '../storeFlavor';
 import { Sheet } from '../ui';
 import { Chip, ChipRow } from '../kit/Chip';
+import { monthSummary, dayKey, money } from '../deliveryCore';
 import { IosSwitch } from '../iosKit';
 import { dueBadge } from '../cardAccountCore';
 import { blend } from '../theme';
@@ -160,6 +161,30 @@ export default function Dashboard({ onGo }) {
           <Hero label="Loans: net position" value={`${ln.net < 0 ? '−' : ''}${inr(Math.abs(ln.net))}`} colour={ln.net < 0 ? H.over : H.live} sub={loanSub}
             cells={[{ label: tr('I will get'), value: inr(ln.get), colour: H.live }, { label: tr('I have to pay'), value: inr(ln.pay), colour: H.over }]} />
         </Card>
+    ),
+    milk: (
+      (() => {
+        const items = (data.deliveries && data.deliveries.items) || [];
+        if (!items.length) return null;
+        const now = new Date();
+        const sum = monthSummary(data.deliveries, `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`, dayKey(now));
+        const first = sum.items[0];
+        const tint = (st) => (st === 'skipped' ? blend(k.red, 0.35, L.card) : st === 'extra' ? blend(k.blue, 0.35, L.card) : st === 'delivered' || st === 'auto' ? blend(k.green, 0.35, L.card) : st === 'unmarked' ? blend(k.icons.orange, 0.35, L.card) : blend(L.secondary, 0.12, L.card));
+        return (
+          <Card label="Open Milk & Water" onPress={() => nav.navigate('Expenses', { openTool: 'Deliveries', at: Date.now() })}>
+            <View style={{ backgroundColor: L.card, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12, marginBottom: 10 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
+                <Text style={{ color: L.secondary, fontSize: t.fs(10.5), fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase' }}>{tr('Milk & Water this month')}</Text>
+                <Text style={{ color: L.ink, fontSize: t.fs(15), fontWeight: '800' }}>{money(sum.totalAmount)}</Text>
+              </View>
+              <Text style={{ color: L.secondary, fontSize: t.fs(11.5), marginTop: 2, marginBottom: 8 }}>{`${first.item.name} · ${tr('by month end')} ${money(sum.totalProjected)}`}</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+                {first.days.map((d) => <View key={d.key} style={{ width: 14, height: 14, borderRadius: 4, backgroundColor: tint(d.state) }} />)}
+              </View>
+            </View>
+          </Card>
+        );
+      })()
     ),
     invest: (
         <Card label="Open Investments" onPress={() => onGo('investments')}>

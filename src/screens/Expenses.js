@@ -1304,7 +1304,7 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
                     {TXN_TABS.map(([key, lbl]) => <KitChip key={key} label={lbl} selected={txnTab === key} onPress={() => setTxnTab(key)} />)}
                   </KitChipRow>
                   {txnTab === 'cats' && (breakdownData.length
-                    ? <CategoryCards rows={breakdownData} total={spent} budgets={catBudget} onPick={openCategory} onBudget={openBudget} onCategorise={openCategory} />
+                    ? <CategoryCards rows={breakdownData} now={!isAll && mk === monthKey() ? new Date() : null} total={spent} budgets={catBudget} onPick={openCategory} onBudget={openBudget} onCategorise={openCategory} />
                     : <P dim style={{ textAlign: 'center', marginVertical: 24 }}>No spending in {periodLabel(mk)} yet.</P>)}
                   {txnTab === 'merchants' && <MerchantsList rows={merchantsRanking(txns, isAll ? undefined : mk, 50)} onPick={(name) => setMerchantOpen(name)} />}
                 </>
@@ -1314,7 +1314,7 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
                     filters={filterN + (query.trim() ? 1 : 0) + activeCountOf(multiF.spend) + activeCountOf(multiF.income)} onFilter={() => setMultiOpen(true)} onExport={exportCsv} />
                   <LookTabStrip value={txnTab} onChange={setTxnTab} />
                   {txnTab === 'cats' && (breakdownData.length
-                    ? <CategoryCards rows={breakdownData} total={spent} budgets={catBudget} onPick={openCategory} onBudget={openBudget} onCategorise={openCategory} />
+                    ? <CategoryCards rows={breakdownData} now={!isAll && mk === monthKey() ? new Date() : null} total={spent} budgets={catBudget} onPick={openCategory} onBudget={openBudget} onCategorise={openCategory} />
                     : <P dim style={{ textAlign: 'center', marginVertical: 24 }}>No spending in {periodLabel(mk)} yet.</P>)}
                   {txnTab === 'merchants' && <MerchantsList rows={merchantsRanking(txns, isAll ? undefined : mk, 50)} onPick={(name) => setMerchantOpen(name)} />}
                 </>
@@ -1815,7 +1815,7 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
               {t.ios && insightTab === 'categories' && (
                 <>
                   <ExpensesRing rows={catPick.rows} total={catPick.total} label={catPick.count ? trf('{n} selected', { n: catPick.count }) : periodLabel(mk)} />
-                  <CategoryCards rows={breakdownData} total={spent} budgets={catBudget} onPick={openCategory} onBudget={openBudget} onCategorise={openCategory} selected={catSel} onToggle={(l) => setCatSel((c) => toggleLabel(c, l))} />
+                  <CategoryCards rows={breakdownData} now={!isAll && mk === monthKey() ? new Date() : null} total={spent} budgets={catBudget} onPick={openCategory} onBudget={openBudget} onCategorise={openCategory} selected={catSel} onToggle={(l) => setCatSel((c) => toggleLabel(c, l))} />
                   <IosGroup><IosRow title="Month overview" subtitle="The summary, planning and recent entries of the month" onPress={() => setActiveTab('dashboard')} /></IosGroup>
                 </>
               )}

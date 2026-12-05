@@ -10,7 +10,7 @@ import { inr, monthLabel } from './store';
 import { iconFor } from './categoryIcons';
 import { useExpensesLook, LookCard, DarkButton } from './expensesLook';
 import { useCountUp } from './iosMotion';
-import { INSIGHT_TABS, barHeights } from './expensesHomeCore';
+import { INSIGHT_TABS, barHeights, paceTag, monthEndGuess } from './expensesHomeCore';
 import { StaggerItem } from './kit';
 import { blend } from './theme';
 import { GrowBar, GrowColumn } from './ExpensesMotion';
@@ -52,7 +52,7 @@ function Mark({ children, L, t }) {
 }
 
 /** The categories as one list card: icon, name, share, a thin bar, the amount; "Categorise ›" (no category yet) or "Set budget ›" (no budget yet) under it. */
-export function CategoryCards({ rows = [], total = 0, budgets = {}, onPick, onBudget, onCategorise, selected = [], onToggle }) {
+export function CategoryCards({ rows = [], total = 0, budgets = {}, onPick, onBudget, onCategorise, selected = [], onToggle, now = null }) {
   const t = useTheme();
   const L = useExpensesLook();
   if (!rows.length) return null;
@@ -88,6 +88,10 @@ export function CategoryCards({ rows = [], total = 0, budgets = {}, onPick, onBu
                       </View>
                       {!!cap && <Text numberOfLines={1} style={{ color: L.secondary, fontSize: t.fs(10.5), marginLeft: 6 }}>{trf('budget {amt}', { amt: inr(cap) })}</Text>}
                     </View>
+                    {(() => {
+                      const pc = now && cap ? paceTag(r.value, cap, now) : null;
+                      return pc ? <Text numberOfLines={1} style={{ color: pc.tone === 'good' ? L.moneyIn || L.blue : L.danger || L.blue, fontSize: t.fs(10.5), fontWeight: '700', marginTop: 3 }}>{pc.text}</Text> : null;
+                    })()}
                   </View>
                   <View style={{ alignItems: 'flex-end', marginLeft: 8, flexShrink: 0 }}>
                     <Text numberOfLines={1} style={{ color: L.ink, fontSize: t.fs(14), fontWeight: '800', fontVariant: ['tabular-nums'] }}>{inr(r.value)}</Text>
@@ -103,6 +107,10 @@ export function CategoryCards({ rows = [], total = 0, budgets = {}, onPick, onBu
           </StaggerItem>
         );
       })}
+      {(() => {
+        const g = now ? monthEndGuess(total, now) : null;
+        return g ? <Text style={{ color: L.secondary, fontSize: t.fs(12), paddingTop: 8, paddingBottom: 6, borderTopWidth: 1, borderTopColor: L.hair }}>{trf('At this rate the month ends at {amt}.', { amt: inr(g) })}</Text> : null;
+      })()}
     </LookCard>
   );
 }

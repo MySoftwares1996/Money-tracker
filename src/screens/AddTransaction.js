@@ -166,7 +166,7 @@ function AddTransactionForm({ navigation, route }) {
   const savedFavourites = ex.favourites || [];
   // One-tap chips: the ones you saved, then the spends you repeat most (src/usualEntries.js).
   const favourites = savedFavourites;
-  const usual = React.useMemo(() => usualEntries(ex.txns, { count: 4, skip: savedFavourites.map((f) => f.label) }), [ex.txns, ex.favourites]); // eslint-disable-line react-hooks/exhaustive-deps
+  const usual = React.useMemo(() => { const skip = savedFavourites.map((f) => f.label); const u = usualEntries(ex.txns, { count: 4, skip }); return u.length ? u : usualEntries(ex.txns, { count: 4, min: 1, skip }); }, [ex.txns, ex.favourites]); // eslint-disable-line react-hooks/exhaustive-deps
   const [quickOpen, setQuickOpen] = useState(false);
   // The compact Add screen keeps tags, expense, monthly, split with and favourite behind one More row (open at once when editing an entry that uses them).
   const [quickText, setQuickText] = useState('');
