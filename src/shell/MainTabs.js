@@ -9,8 +9,8 @@
  * The Expenses screen stays mounted for Expenses and Settings (the sheets Settings opens live in it); Loans and Investments
  * are mounted the first time they are opened and then kept, so they come back as they were left.
  */
-import React, { useEffect, useRef, useState } from 'react';
-import { BackHandler, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { BackHandler, Platform, Pressable, Text, ToastAndroid, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Expenses from '../screens/Expenses';
 import LoansSheet from '../LoansSheet';
@@ -19,7 +19,7 @@ import { useStore } from '../store';
 import { useTheme, blend } from '../theme';
 import { useExpensesLook } from '../expensesLook';
 import { tr } from '../i18n';
-import { MAIN_TABS, backSection, lastBackTo, startSection } from './shellCore';
+import { MAIN_TABS, backSection, lastBackTo, startSection, finalBack } from './shellCore';
 import { isLeaving } from '../stepBackCore';
 import Dashboard from './Dashboard';
 import { StoreProvider as InvestStoreProvider } from '../investments/store';
@@ -98,13 +98,29 @@ function MainTabsInner({ navigation, route }) {
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!navigation.isFocused()) return false;          // a screen on top (Add transaction, Cards ...) takes its own Back
       const to = backSection(sectionRef.current);
       if (!to) return false;
       goRef.current(to);
       return true;
     });
     return () => sub.remove();
-  }, []);
+  }, [navigation]);
+  // The last word on Back, registered before the sections' own handlers (a layout effect runs before every child's effect) so it is asked
+  // after them: when a section has nothing more to step back through (Expenses at its first page, Investments at its first page, any other
+  // section) Back goes to the Dashboard instead of closing the app. On the Dashboard the first Back says so and the second leaves.
+  const lastBack = useRef(0);
+  useLayoutEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      const r = finalBack(sectionRef.current, navigation.isFocused(), lastBack.current, Date.now());
+      if (r.pass || r.exit) return false;                  // not ours, or the second press: leave the app
+      if (r.to) { goRef.current(r.to); return true; }
+      lastBack.current = Date.now();
+      if (Platform.OS === 'android') ToastAndroid.show(tr('Press Back again to exit'), ToastAndroid.SHORT);
+      return true;
+    });
+    return () => sub.remove();
+  }, [navigation]);
   // Expenses at its first page (it has already stepped back through its own tabs) goes back to the Dashboard, not out of the app.
   useEffect(() => navigation.addListener('beforeRemove', (e) => {
     const to = lastBackTo(sectionRef.current);

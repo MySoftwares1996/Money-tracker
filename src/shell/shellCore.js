@@ -28,3 +28,14 @@ export const DASHBOARD_TAB = { key: '__dashboard', label: 'Dashboard', icon: 'hu
 
 /** A section's bar items with the way back to the Dashboard in front. */
 export const withDashboardTab = (tabs) => [DASHBOARD_TAB, ...tabs];
+
+/**
+ * What the last Back handler does when no section or sheet took the press: { to: 'dashboard' } from any other section, a "press again" note on
+ * the Dashboard the first time, and { exit: true } on a second press within 2 seconds. A screen on top (not focused) is left alone.
+ */
+export function finalBack(section, focused, lastAt, now) {
+  if (!focused) return { pass: true };
+  if (section !== 'dashboard') return { to: 'dashboard' };
+  if (now - lastAt < 2000) return { exit: true };
+  return { note: true };
+}
