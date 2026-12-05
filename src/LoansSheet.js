@@ -5,6 +5,7 @@
  * A loan has a person, an amount, an optional rate (simple or compound) and due date, and part-payments; its money moves through an account, so the bank
  * balance matches. The numbers are src/loansView.js and src/loanCore.js; what a change does to the data is src/loanActions.js.
  */
+import { openJump } from './shell/jump';
 import React, { useMemo, useState } from 'react';
 import { View, Text, Pressable, Share } from 'react-native';
 import { Sheet, Field, DateTimeField } from './ui';
@@ -111,7 +112,7 @@ function LoanTabBar({ tab, onTab, onAdd, onHome }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', marginHorizontal: -8 }}>
       {onHome ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={tr('Dashboard')} onPress={onHome} style={{ flex: 0.8, minHeight: 46, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr('Dashboard')} accessibilityHint={tr('Hold to jump to another section')} onPress={onHome} onLongPress={openJump} style={{ flex: 0.8, minHeight: 46, alignItems: 'center', justifyContent: 'center' }}>
           <TabIcon name="hub" size={22} color={k.secondary} />
           <Text numberOfLines={1} style={{ color: k.secondary, fontSize: t.fs(10.5), fontWeight: '500', marginTop: 2 }}>{tr('Dashboard')}</Text>
         </Pressable>

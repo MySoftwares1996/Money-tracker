@@ -59,6 +59,7 @@ import { ownAmount, ownRow, owedToMe } from '../ownShare';
 import { H2, P, Small, Row, Field, Sheet, Pill, OptionPicker, SwipeTabs, DateTimeField, Group, Item, BottomTabs, useAboveBottomBar, useBottomBarSpace, BOTTOM_BAR_SPACE, PageHeader, UndoBar, Backdrop, glassBox, glassField, glassPill, chipGlass, CHIP_ROW } from '../ui';
 import { BlurTarget } from '../blurSafe';
 import { withDashboardTab } from '../shell/shellCore';
+import { EXPENSE_PAGE } from '../shell/jump';
 import { IosSegmented, IosSearchBar, IosBadge, IosGroup, IosRow } from '../iosKit';
 import { Btn, OptionChips, usePal } from '../iosMoney';
 import { AdaptCard as Card, Caption, BigFigure, Status, Tile, MBtn, InCardCtx } from '../iosDaily';
@@ -564,7 +565,7 @@ function MoreRow({ title, sub, badge, badgeDanger, open, onToggle, onPress, firs
   );
 }
 
-export default function Expenses({ navigation, route, section = 'expenses', onSection }) {
+export default function Expenses({ navigation, route, section = 'expenses', onSection, onPage }) {
   const t = useTheme();
   const { ready: drawn } = useAfterInteractions(true);      // the page opens at once; its heavy lists draw on the next idle moment, soft grey shapes meanwhile
   const K = usePal();
@@ -590,6 +591,7 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
   const [tabState, setTabState] = useTabHistory(t.ios ? tabFor(route?.params?.tab) : (route?.params?.tab || 'dashboard'));
   const inSettings = section === 'settings';
   const activeTab = inSettings ? 'settings' : (tabState === 'settings' ? (t.ios ? 'home' : 'dashboard') : tabState);
+  useEffect(() => { onPage?.(EXPENSE_PAGE[activeTab] || ''); }, [activeTab]); // eslint-disable-line react-hooks/exhaustive-deps
   const setActiveTab = (next) => {
     if (next === 'settings') { onSection?.('settings'); return; }
     if (inSettings) onSection?.('expenses');

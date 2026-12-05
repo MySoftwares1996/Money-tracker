@@ -23,6 +23,10 @@ import { MAIN_TABS, backSection, lastBackTo, startSection } from './shellCore';
 import { isLeaving } from '../stepBackCore';
 import Dashboard from './Dashboard';
 import { StoreProvider as InvestStoreProvider } from '../investments/store';
+import { Sheet } from '../ui';
+import { setJumpHandler, JUMP_ITEMS, sectionPath } from './jump';
+
+const STRIP_H = 28;
 
 function MainBar({ value, onChange, bg }) {
   const t = useTheme();
@@ -82,6 +86,12 @@ function MainTabsInner({ navigation, route }) {
   sectionRef.current = section;
   const goRef = useRef(go);
   goRef.current = go;
+  const [jumpOpen, setJumpOpen] = useState(false);
+  const [page, setPage] = useState('');
+  const insets = useSafeAreaInsets();
+  useEffect(() => setJumpHandler(() => setJumpOpen(true)), []);
+  const strip = section !== 'dashboard';
+  const jumpTo = (key) => { setJumpOpen(false); if (key === 'cards') navigation.navigate('Cards'); else go(key); };
 
   // A notification or link that asks for an Expenses tab opens Expenses (or Settings).
   useEffect(() => { if (route?.params?.tab) goRef.current(startSection(route)); }, [route?.params?.tab]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -107,16 +117,42 @@ function MainTabsInner({ navigation, route }) {
   const Investments = seen.investments ? require('../investments/InvestmentsApp').Embedded : null;
   return (
     <View style={{ flex: 1, backgroundColor: L.bg }}>
-      <View style={{ flex: 1 }}>
+      <View style={{ flex: 1, paddingTop: strip ? insets.top + STRIP_H : 0 }}>
+        {strip ? (
+          <View style={{ position: 'absolute', left: 0, right: 0, top: insets.top, height: STRIP_H, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14 }}>
+            <Pressable onPress={() => go('dashboard')} onLongPress={() => setJumpOpen(true)} accessibilityRole="button" accessibilityLabel={tr('Back to Dashboard')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 14 }}>
+              <Text style={{ color: t.iosTok.blue, fontSize: t.fs(14) }}>{`‹ ${tr('Dashboard')}`}</Text>
+            </Pressable>
+            <Pressable onPress={() => setJumpOpen(true)} accessibilityRole="button" accessibilityLabel={`${tr('You are in')} ${sectionPath(section, page)}. ${tr('Jump to another section')}`} hitSlop={8}>
+              <Text numberOfLines={1} style={{ color: t.iosTok.secondary, fontSize: t.fs(12) }}>{`${sectionPath(section, page)} ▾`}</Text>
+            </Pressable>
+          </View>
+        ) : null}
         <Pane on={section === 'dashboard'}><Dashboard onGo={go} /></Pane>
         {seen.expenses ? (
           <Pane on={section === 'expenses' || section === 'settings'}>
-            <Expenses navigation={navigation} route={route} section={section === 'settings' ? 'settings' : 'expenses'} onSection={go} />
+            <Expenses navigation={navigation} route={route} section={section === 'settings' ? 'settings' : 'expenses'} onSection={go} onPage={setPage} />
           </Pane>
         ) : null}
         {seen.loans ? <Pane on={section === 'loans'}><LoansPage onHome={() => go('dashboard')} /></Pane> : null}
         {Investments ? <Pane on={section === 'investments'}><Investments active={section === 'investments'} onExit={() => go('dashboard')} dark={t.dark} /></Pane> : null}
       </View>
+      <Sheet visible={jumpOpen} onClose={() => setJumpOpen(false)} title="Jump to">
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingBottom: 12 }}>
+          {JUMP_ITEMS.map((x) => {
+            const here = x.key === section;
+            return (
+              <Pressable key={x.key} onPress={() => jumpTo(x.key)} accessibilityRole="button" accessibilityState={{ selected: here }} accessibilityLabel={`${tr(x.label)}${here ? `, ${tr('you are here')}` : ''}`}
+                style={{ width: '31%', borderRadius: 16, paddingVertical: 14, alignItems: 'center', backgroundColor: blend(here ? t.iosTok.blue : t.iosTok.secondary, here ? 0.16 : 0.1, L.card) }}>
+                <Text style={{ fontSize: t.fs(26) }}>{x.icon}</Text>
+                <Text numberOfLines={1} style={{ color: here ? t.iosTok.blue : L.ink, fontSize: t.fs(13), fontWeight: '600', marginTop: 4 }}>{tr(x.label)}</Text>
+                {here ? <Text style={{ color: L.secondary, fontSize: t.fs(10.5) }}>{tr('you are here')}</Text> : null}
+              </Pressable>
+            );
+          })}
+        </View>
+        <Text style={{ color: L.secondary, fontSize: t.fs(12), textAlign: 'center', paddingBottom: 8 }}>{tr('Tip: hold the small Dashboard icon in any bottom bar to open this.')}</Text>
+      </Sheet>
       {section === 'dashboard' ? <MainBar value={section} onChange={(key) => (key === 'cards' ? navigation.navigate('Cards') : go(key))} bg={L.bg} /> : null}
     </View>
   );

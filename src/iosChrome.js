@@ -14,6 +14,7 @@
 import React from 'react';
 import { View, Text, Pressable, Animated, Image, LayoutAnimation, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { openJump } from './shell/jump';
 import { useTheme, BRAND } from './theme';
 import { tr, trChildren } from './i18n';
 import { isSmooth } from './smoothMode';
@@ -69,8 +70,8 @@ export function IosTabBar({ tabs, value, onChange, badges = {}, look = null }) {
         const colour = on ? (look?.active || (t.chat ? k.pillInk : k.blue)) : k.secondary;
         // The chosen tab opens into a wide pill with its icon and name side by side; the others are the icon alone.
         return (
-          <Pressable key={x.key} onPress={() => onChange(x.key)} accessibilityRole="tab" accessibilityState={{ selected: on }}
-            accessibilityLabel={`${tr(x.label)}${badge ? `, ${badge}` : ''}`}
+          <Pressable key={x.key} onPress={() => onChange(x.key)} onLongPress={x.key === '__dashboard' ? openJump : undefined} accessibilityRole="tab" accessibilityState={{ selected: on }}
+            accessibilityLabel={`${tr(x.label)}${badge ? `, ${badge}` : ''}`} accessibilityHint={x.key === '__dashboard' ? tr('Hold to jump to another section') : undefined}
             style={{ width: on ? selW : otherW, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, paddingHorizontal: 3 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch', flex: 1, borderRadius: 26, gap: 6, paddingHorizontal: on ? 8 : 0, overflow: 'hidden', backgroundColor: on ? blend(colour, k.dark ? 0.22 : 0.13, k.bar) : 'transparent' }}>
               <LiveTabIcon name={x.icon || x.key} color={colour} size={k.tabIcon} on={on} />

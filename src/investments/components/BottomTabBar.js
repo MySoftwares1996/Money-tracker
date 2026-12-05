@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { openJump } from '../../shell/jump';
 import { Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
@@ -33,7 +34,7 @@ export default function BottomTabBar({ tab, onChange, onHome }) {
     <View style={{ paddingHorizontal: 12, paddingTop: 6, paddingBottom: Math.max(insets.bottom, 10) }}>
       <View accessibilityRole="tablist" style={[styles.bar, { backgroundColor: t.surface, shadowColor: '#0f172a' }]}>
         {onHome ? (
-          <Pressable onPress={onHome} accessibilityRole="button" accessibilityLabel="Dashboard" style={({ pressed }) => [styles.item, { opacity: pressed ? 0.6 : 1 }]}>
+          <Pressable onPress={onHome} onLongPress={openJump} accessibilityRole="button" accessibilityLabel="Dashboard" accessibilityHint="Hold to jump to another section" style={({ pressed }) => [styles.item, { opacity: pressed ? 0.6 : 1 }]}>
             <TabIcon name="appHome" color={t.muted} size={23} />
           </Pressable>
         ) : null}

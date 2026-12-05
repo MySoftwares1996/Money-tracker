@@ -75,3 +75,23 @@ export function attentionItems(data, now = new Date()) {
   }
   return items;
 }
+
+
+/**
+ * The chips of the "Shortcuts" strip on the Dashboard: what you most likely want next, from the data.
+ * Add expense is always first; then the next card bill to pay, Milk & Water (once set up), entries to review, overdue loans, and Insights.
+ * Each is { key, label, do } where `do` is { kind: 'add' | 'pay' | 'milk' | 'go', ... } for the Dashboard to carry out. At most 5. Pure, tested.
+ */
+export function shortcutItems(data, now = new Date()) {
+  const out = [{ key: 'add', label: '＋ Add expense', do: { kind: 'add' } }];
+  const due = dueSoonCards(data, now)[0];
+  if (due && due.days <= 7) out.push({ key: 'pay', label: `💳 Pay ${due.name}`, do: { kind: 'pay', id: due.id, amount: due.amount, name: due.name } });
+  if (data && data.deliveries && (data.deliveries.items || []).length) out.push({ key: 'milk', label: '🥛 Milk & Water', do: { kind: 'milk' } });
+  const att = attentionItems(data, now);
+  const review = att.find((x) => x.key === 'review');
+  if (review) out.push({ key: 'review', label: `🔎 ${review.title}`, do: { kind: 'go', to: 'expenses' } });
+  const overdue = att.filter((x) => String(x.key).startsWith('loan:')).length;
+  if (overdue) out.push({ key: 'loans', label: `🤝 Loans: ${overdue} overdue`, do: { kind: 'go', to: 'loans' } });
+  out.push({ key: 'insights', label: '📊 Insights', do: { kind: 'go', to: 'expenses' } });
+  return out.slice(0, 5);
+}

@@ -10,7 +10,7 @@ import { useTheme } from '../theme';
 import { useExpensesLook } from '../expensesLook';
 import { tr, trf } from '../i18n';
 import { Hero } from '../detailKit';
-import { expenseFigures, loanFigures, dueSoonCards, monthInsights, attentionItems } from './dashboardCore';
+import { expenseFigures, loanFigures, dueSoonCards, monthInsights, attentionItems, shortcutItems } from './dashboardCore';
 import { useNavigation } from '@react-navigation/native';
 import { arrangeCards, moveCard, toggleCard, setupSteps } from '../dashboardCards';
 import { loadPlan } from '../autoBackup';
@@ -64,6 +64,23 @@ export default function Dashboard({ onGo }) {
   const layout = (data.settings && data.settings.dashCards) || {};
   const cards = arrangeCards(layout);
   const blocks = {
+    shortcuts: (
+      (() => {
+        const items = shortcutItems(data, new Date());
+        const run = (a) => {
+          if (a.kind === 'add') nav.navigate('AddTransaction', {});
+          else if (a.kind === 'pay') nav.navigate('AddTransaction', { prefill: { type: 'transfer', toAccount: a.id, amount: a.amount, billPay: true, party: `${a.name} bill` } });
+          else if (a.kind === 'milk') nav.navigate('Expenses', { openTool: 'Deliveries', at: Date.now() });
+          else onGo(a.to);
+        };
+        return (
+          <View style={{ marginBottom: 10 }}>
+            <Text style={{ color: L.secondary, fontSize: t.fs(10.5), fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase', marginBottom: 6 }}>{tr('Shortcuts')}</Text>
+            <ChipRow wrap>{items.map((x) => <Chip key={x.key} label={tr(x.label)} onPress={() => run(x.do)} />)}</ChipRow>
+          </View>
+        );
+      })()
+    ),
     attention: (
         att.length ? (
         <View style={{ backgroundColor: L.card, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, marginBottom: 10 }}>

@@ -3,6 +3,7 @@
  * settings.dashCards = { hidden: [key], order: [key] }; a card added later in the app appears at its default place.
  */
 export const DASH_CARDS = [
+  { key: 'shortcuts', label: 'Shortcuts' },
   { key: 'attention', label: 'Needs attention' },
   { key: 'search', label: 'Search' },
   { key: 'spend', label: 'Spent this month' },
