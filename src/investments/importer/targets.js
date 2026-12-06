@@ -6,6 +6,7 @@
 const Calc = require('../calc');
 const { toStockHolding } = require('./holdingScreenshot');
 const { toFundHolding } = require('./fundScreenshot');
+const { toMetalHolding } = require('./goldScreenshot');
 
 const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -74,9 +75,31 @@ function buildFundTarget(state, analysis, position) {
   };
 }
 
+/** Same for a gold or silver holding. A holding with the same description is updated. */
+function buildMetalTarget(state, analysis, position) {
+  const prefill = toMetalHolding(analysis);
+  const existing = findExisting((state.holdings.metals || []).map((x) => ({ ...x, name: x.description })), prefill.description);
+  if (existing) prefill.description = existing.description;
+  return {
+    catId: 'metals',
+    id: existing ? existing.id : undefined,
+    prefill,
+    import: {
+      confidence: analysis.confidence,
+      checks: analysis.checks,
+      warnings: analysis.warnings.slice(),
+      rows: analysis.rows || [],
+      updating: !!existing,
+      index: position ? position.index : 1,
+      total: position ? position.total : 1,
+    },
+  };
+}
+
 /** Form target for whichever kind of page was read. */
 function buildTarget(state, kind, analysis, position) {
+  if (kind === 'metals') return buildMetalTarget(state, analysis, position);
   return kind === 'mf' ? buildFundTarget(state, analysis, position) : buildStockTarget(state, analysis, position);
 }
 
-module.exports = { buildStockTarget, buildFundTarget, buildTarget, findExisting };
+module.exports = { buildStockTarget, buildFundTarget, buildMetalTarget, buildTarget, findExisting };

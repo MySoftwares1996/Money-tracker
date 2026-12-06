@@ -6,11 +6,14 @@
  */
 const { analyzeHoldingScreenshot } = require('./holdingScreenshot');
 const { analyzeFundScreenshot } = require('./fundScreenshot');
+const { analyzeMetalScreenshot, looksLikeMetal } = require('./goldScreenshot');
 
 const rank = (a) => (a.ok ? 1000 : 0) + a.checks.filter((c) => c.ok).length * 10 - a.checks.filter((c) => !c.ok).length * 5;
 
-/** Returns { kind: 'stocks' | 'mf', analysis }. */
+/** Returns { kind: 'stocks' | 'mf' | 'metals', analysis }. */
 function analyzeScreenshot(lines, kind) {
+  if (kind === 'metals') return { kind, analysis: analyzeMetalScreenshot(lines) };
+  if (!kind && looksLikeMetal(lines)) return { kind: 'metals', analysis: analyzeMetalScreenshot(lines) };
   if (kind === 'stocks') return { kind, analysis: analyzeHoldingScreenshot(lines) };
   if (kind === 'mf') return { kind, analysis: analyzeFundScreenshot(lines) };
   const stock = analyzeHoldingScreenshot(lines);

@@ -261,14 +261,14 @@ export default function CategoryScreen({ cat, back, onBack, onOpen, onAdd, onImp
             <SectionLabel>Get started</SectionLabel>
             <Group inset={56}>
               <ListRow icon="plus" color={t[cat.colorKey]} title={`Add ${cat.singular}`} subtitle={`No ${cat.label.toLowerCase()} yet`} chevron onPress={onAdd} />
-              {(cat.id === 'stocks' || cat.id === 'mf') && onImport ? <ListRow icon="camera" color={t.accent} title="Import from a broker screenshot" subtitle={cat.id === 'mf' ? 'Read a fund\'s Holding details page on this phone' : 'Read a Holding details page on this phone'} chevron onPress={onImport} /> : null}
+              {(cat.id === 'stocks' || cat.id === 'mf' || cat.id === 'metals') && onImport ? <ListRow icon="camera" color={t.accent} title={cat.id === 'metals' ? 'Import from a screenshot' : 'Import from a broker screenshot'} subtitle={cat.id === 'metals' ? 'Read a gold or silver holding\'s page on this phone' : cat.id === 'mf' ? 'Read a fund\'s Holding details page on this phone' : 'Read a Holding details page on this phone'} chevron onPress={onImport} /> : null}
             </Group>
           </>
         )}
 
-        {(cat.id === 'stocks' || cat.id === 'mf') && onImport && all.length ? (
+        {(cat.id === 'stocks' || cat.id === 'mf' || cat.id === 'metals') && onImport && all.length ? (
           <Pressable onPress={onImport} accessibilityRole="button" style={{ paddingVertical: 18 }}>
-            <Text style={{ color: t.accent, fontWeight: '600', textAlign: 'center', fontSize: 16 }}>Import from a broker screenshot</Text>
+            <Text style={{ color: t.accent, fontWeight: '600', textAlign: 'center', fontSize: 16 }}>{cat.id === 'metals' ? 'Import from a screenshot' : 'Import from a broker screenshot'}</Text>
           </Pressable>
         ) : null}
       </ScrollView>
