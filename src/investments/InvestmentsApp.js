@@ -91,7 +91,7 @@ function Main({ active = true, onExit, dark }) {
 
   // kind: 'stocks' | 'mf' to read that kind of page, or nothing to detect it.
   const importScreenshots = async (kindArg) => {
-    const kind = kindArg === 'stocks' || kindArg === 'mf' ? kindArg : undefined;
+    const kind = kindArg === 'stocks' || kindArg === 'mf' || kindArg === 'metals' ? kindArg : undefined;
     try {
       const picked = await pickScreenshots();
       if (!picked.length) return;
@@ -112,12 +112,12 @@ function Main({ active = true, onExit, dark }) {
           const missing = first && first.analysis ? first.analysis.missing.join(', ') : '';
           Alert.alert(
             "Couldn't read the screenshot",
-            `${missing ? `Could not find: ${missing}.\n\n` : ''}Use a screenshot of a stock or mutual fund's "Holding details" page with the name, current value, invested amount and quantity or units visible.`,
+            `${missing ? `Could not find: ${missing}.\n\n` : ''}${kind === 'metals' ? 'Use a screenshot of a gold or silver holding with its name and weight visible.' : 'Use a screenshot of a stock or mutual fund\'s "Holding details" page with the name, current value, invested amount and quantity or units visible.'}`,
           );
         }
         return;
       }
-      goTab(good[0].kind === 'mf' ? 'funds' : 'stocks');
+      goTab(good[0].kind === 'mf' ? 'funds' : good[0].kind === 'metals' ? 'gold' : 'stocks');
       showNext(good.map((r, i) => buildTarget(state, r.kind, r.analysis, { index: i + 1, total: good.length })));
       if (failed.length) {
         Alert.alert(`${failed.length} screenshot${failed.length > 1 ? 's' : ''} skipped`, 'They did not look like a stock or fund holding-details page, or the text could not be read.');
