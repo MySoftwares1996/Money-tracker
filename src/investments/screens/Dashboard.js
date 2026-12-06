@@ -5,6 +5,7 @@ import { CATEGORIES } from '../categories';
 import { useTheme } from '../theme';
 import { countHoldings, rowsFor, useStore } from '../store';
 import { refreshWithAlert } from '../components/refreshAlert';
+import { gainsTotal } from '../gainsTotal';
 import { fmtDate, fmtTime, money, moneyShort, pct, signed, today } from '../format';
 import { FloatingAdd, Group, LargeTitle, ListRow, Muted, SectionLabel } from '../components/ui';
 
@@ -37,6 +38,8 @@ export default function Home({ onOpenCat, onAdd, onLoadSample, onRestore, onImpo
     return { perCat, all, soon, best, worst };
   }, [state]);
 
+  const gainRows = data.perCat.filter((x) => ['stocks', 'mf', 'metals'].includes(x.cat.id) && (x.s.profit > 0 || x.s.loss > 0));
+  const gainSum = gainsTotal(gainRows.map((x) => x.s));
   const empty = total === 0;
   const { perCat, all, soon, best, worst } = data;
   return (
@@ -93,11 +96,11 @@ export default function Home({ onOpenCat, onAdd, onLoadSample, onRestore, onImpo
           </>
         ) : null}
 
-        {!empty && perCat.some((x) => ['stocks', 'mf', 'metals'].includes(x.cat.id) && (x.s.profit > 0 || x.s.loss > 0)) ? (
+        {!empty && gainRows.length > 0 ? (
           <>
             <SectionLabel>Gains and losses</SectionLabel>
             <Group>
-              {perCat.filter((x) => ['stocks', 'mf', 'metals'].includes(x.cat.id) && (x.s.profit > 0 || x.s.loss > 0)).map((x, i) => (
+              {gainRows.map((x, i) => (
                 <View key={x.cat.id} style={{ padding: 14, borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderTopColor: t.line }}>
                   <Text style={{ color: t.text, fontSize: 15, fontWeight: '700' }}>{x.cat.label}</Text>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
@@ -107,6 +110,17 @@ export default function Home({ onOpenCat, onAdd, onLoadSample, onRestore, onImpo
                   </View>
                 </View>
               ))}
+              {gainRows.length > 1 ? (
+                <View accessible accessibilityLabel={`Total. Gains ${moneyShort(gainSum.profit)}, losses ${moneyShort(gainSum.loss)}, net ${gainSum.gain >= 0 ? 'plus' : 'minus'} ${moneyShort(Math.abs(gainSum.gain))}`}
+                  style={{ padding: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.line, backgroundColor: t.accentSoft || t.line }}>
+                  <Text style={{ color: t.text, fontSize: 15, fontWeight: '800' }}>Total</Text>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
+                    <Text style={{ color: t.pos, fontSize: 14, fontWeight: '700' }}>Gains +{moneyShort(gainSum.profit)}</Text>
+                    <Text style={{ color: t.neg, fontSize: 14, fontWeight: '700' }}>Losses −{moneyShort(gainSum.loss)}</Text>
+                    <Text style={{ color: gainSum.gain >= 0 ? t.pos : t.neg, fontSize: 14, fontWeight: '800' }}>Net {gainSum.gain >= 0 ? '+' : '−'}{moneyShort(Math.abs(gainSum.gain))}</Text>
+                  </View>
+                </View>
+              ) : null}
             </Group>
           </>
         ) : null}
