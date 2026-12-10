@@ -106,6 +106,7 @@ export default function SettingsHome({ data, mk, isAll, monthName, budget, revie
       { key: 'lists', icon: '🏷️', title: 'Categories & tags', sub: 'Categories, main categories, sub-categories, payment modes', onPress: () => go('lists'), words: 'category subcategory tag mode' },
       { key: 'rules', icon: '🔎', title: 'Merchant rules', sub: 'A shop name sets the category', onPress: () => go('rules'), words: 'payee automatic' },
       { key: 'dups', icon: '🧬', title: 'Duplicate entries', sub: dupCount ? trf('{n} possible duplicates', { n: dupCount }) : 'None found', onPress: () => go('dups'), words: 'twice same' },
+      { key: 'reconcile', icon: '🧾', title: 'Reconcile a statement', sub: 'Check a PhonePe statement PDF against your entries', onPress: () => go('reconcile'), words: 'phonepe upi statement pdf match missing compare' },
     ] },
     { key: 'sms', title: 'Bank messages', tint: 'green', rows: [
       ...(canReadSms ? [{ key: 'smson', icon: '✉️', title: 'Add expenses from bank SMS', sub: 'Reads bank messages and lists them to check', switchValue: smsCfg.capture, onSwitch: toggleSms, words: 'sms read capture' }] : []),

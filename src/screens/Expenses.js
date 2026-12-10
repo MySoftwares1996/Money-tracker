@@ -17,6 +17,7 @@ import AppUpdate from '../AppUpdate';
 import DeliveriesSheet from '../DeliveriesSheet';
 import LoansSheet from '../LoansSheet';
 import DuplicatesSheet from '../DuplicatesSheet';
+import StatementReconcileSheet from '../StatementReconcileSheet';
 import { findDuplicateGroups } from '../dupEntries';
 import { loanSuggestions } from '../loanSms';
 import { accountEmoji } from '../bankMarks';
@@ -604,6 +605,7 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
   const [subsOpen, setSubsOpen] = useState(false);              // Settings > Money > Subscriptions
   const [backupOpen, setBackupOpen] = useState(false);          // Settings > Data > Backup & restore
   const [dupOpen, setDupOpen] = useState(false);                // Settings > Data > Duplicate entries
+  const [reconcileOpen, setReconcileOpen] = useState(false);    // Settings > Organise > Reconcile a statement (PhonePe PDF)
   const [loansOpen, setLoansOpen] = useState(false);              // Loans: money given and taken, what is owed on cards and shared bills
   const [milkOpen, setMilkOpen] = useState(false);               // Milk & Water: the daily deliveries kept as a bill to pay
   const [txnMoreOpen, setTxnMoreOpen] = useState(false);       // Transactions: the ⋯ menu (bank messages, paste, export)
@@ -1233,6 +1235,7 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
           case 'rules': close(); setMoreSheet('rules'); break;
           case 'accounts': onSection ? onSection('expenses') : null; setActiveTab('manage'); break;
           case 'dups': setDupOpen(true); break;
+          case 'reconcile': setReconcileOpen(true); break;
           case 'smsFrom': setSmsFromOpen(true); break;
           case 'smsNow': readMessagesNow(); break;
           case 'paste': close(); setSmsOpen(true); break;
@@ -2413,6 +2416,8 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
       <SubscriptionsSheet visible={subsOpen} onClose={() => setSubsOpen(false)} data={data} update={update} />
       <BackupSheet visible={backupOpen} onClose={() => setBackupOpen(false)} data={data} onRestore={() => { setBackupOpen(false); setTimeout(() => restoreBackupFile(), 300); }} />
       <DuplicatesSheet visible={dupOpen} onClose={() => setDupOpen(false)} data={data} update={update} />
+      <StatementReconcileSheet visible={reconcileOpen} onClose={() => setReconcileOpen(false)} data={data} update={update}
+        onOpenEntry={(x) => { setReconcileOpen(false); setTimeout(() => navigation.navigate('AddTransaction', { edit: x }), 0); }} />
       <LoansSheet visible={loansOpen} onClose={() => setLoansOpen(false)} data={data} update={update} />
       <DeliveriesSheet visible={milkOpen} onClose={() => setMilkOpen(false)} data={data} update={update} />
 
@@ -2421,6 +2426,7 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
         <IosGroup>
           {unreviewed.length > 0 && <IosRow icon="mail" tint="orange" title="Bank messages to review" value={String(unreviewed.length)} onPress={() => { setTxnMoreOpen(false); setSmsReviewOpen(true); }} />}
           <IosRow icon="mail" tint="indigo" title="Paste a message" onPress={() => { setTxnMoreOpen(false); setSmsOpen(true); }} />
+          <IosRow icon="🧾" tint="green" title="Reconcile a statement" subtitle="PhonePe statement PDF" onPress={() => { setTxnMoreOpen(false); setReconcileOpen(true); }} />
           <IosRow icon="download" tint="green" title="Export CSV" onPress={() => { setTxnMoreOpen(false); exportCsv(); }} />
         </IosGroup>
       </Sheet>
