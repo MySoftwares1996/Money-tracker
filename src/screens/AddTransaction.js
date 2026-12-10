@@ -2,6 +2,7 @@ import { isBillPayment } from '../cardAccountCore';
 import { editPicked, usePhotoEditEnabled } from '../photoEdit';
 import { partyPrefill } from '../senderNameCore';
 import { learnAccount } from '../smsAccount';
+import { rememberSourceAccount } from '../statementReconcile';
 import { quiet } from '../errorLog';
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, Pressable, TextInput, KeyboardAvoidingView, ScrollView, ActivityIndicator, AppState, Linking } from 'react-native';
@@ -175,6 +176,7 @@ function AddTransactionForm({ navigation, route }) {
   const [quickText, setQuickText] = useState('');
   const [busy, setBusy] = useState(null);       // 'scan' | 'listen' while working
   const fromSeedSms = seed.source === 'sms' && !seedUsed;
+  const fromSeedStmt = seed.source === 'statement' && !seedUsed;     // a line added from a statement (src/statementReconcile.js)
 
   // Leaving with unsaved changes asks first (as in NoteEdit): the form as opened - or as reset by "Save + another" - is
   // kept to compare with, and saving or deleting leaves without asking.
@@ -327,6 +329,9 @@ function AddTransactionForm({ navigation, route }) {
       raw: seed.raw, accountLast4: seed.accountLast4, sender: seed.sender,
       smsKey: seed.smsKey || (edit ? smsKey(edit) : undefined),
       ...(seed.smsKeys && seed.smsKeys.length ? { smsKeys: seed.smsKeys } : {}),
+    } : fromSeedStmt ? {
+      // A statement line keeps its UTR and PhonePe id (the next reconcile is then a sure match) and the card / account it was paid by.
+      raw: seed.raw, accountLast4: seed.accountLast4, sender: seed.sender, utr: seed.utr, stmtTxnId: seed.stmtTxnId, via: seed.via,
     } : {};
     if (sharing) {
       const shareErr = shareProblem(amt, people, payer, splitSpec);
@@ -440,6 +445,10 @@ function AddTransactionForm({ navigation, route }) {
       if (fromSeedSms && effectiveAccount && row.type !== 'transfer') {
         const map = learnAccount(db.settings?.smsAccountMap, { sender: seed.sender, raw: seed.raw, accountLast4: seed.accountLast4 }, effectiveAccount);
         return withLoan({ ...db, expenses, settings: { ...db.settings, smsAccountMap: map } });
+      }
+      // A statement line's account, once chosen here, is remembered for that card / bank account on the next statement.
+      if (fromSeedStmt && seed.via && effectiveAccount && row.type !== 'transfer') {
+        return withLoan({ ...db, expenses, settings: { ...db.settings, stmtAccountMap: rememberSourceAccount(db.settings?.stmtAccountMap, seed.via, effectiveAccount) } });
       }
       return withLoan({ ...db, expenses });
     });
@@ -724,7 +733,7 @@ function AddTransactionForm({ navigation, route }) {
               {isAmountSum(amount) && Number.isFinite(parseAmountExpr(amount)) && <Text accessibilityLiveRegion="polite" style={{ color: k.secondary, fontWeight: '600', fontSize: t.fs(14) }}>= {inr(parseAmountExpr(amount))}</Text>}
             </View>
 
-            {fromSeedSms && <Small numberOfLines={1} style={{ marginBottom: 6, fontStyle: 'italic' }}>📩 {seed.raw}</Small>}
+            {(fromSeedSms || fromSeedStmt) && <Small numberOfLines={2} style={{ marginBottom: 6, fontStyle: 'italic' }}>{fromSeedStmt ? '🧾' : '📩'} {seed.raw}</Small>}
             {isRefundRow && <Small style={{ marginBottom: 6 }}>↩️ A refund: this amount is taken off {category || 'the payment\'s category'}, not counted as income.</Small>}
 
             {/* 4. DETAILS: payee, date, category, main category; then the Notes box */}
@@ -999,7 +1008,7 @@ function AddTransactionForm({ navigation, route }) {
             </Row>
           </View>
 
-          {fromSeedSms && <Small numberOfLines={1} style={{ marginBottom: 6, fontStyle: 'italic' }}>📩 {seed.raw}</Small>}
+          {(fromSeedSms || fromSeedStmt) && <Small numberOfLines={2} style={{ marginBottom: 6, fontStyle: 'italic' }}>{fromSeedStmt ? '🧾' : '📩'} {seed.raw}</Small>}
           {isRefundRow && <Small style={{ marginBottom: 6, color: t.okText }}>↩️ A refund: this amount is taken off {category || 'the payment\'s category'}, not counted as income.</Small>}
 
           {/* Faster entry: say or type it, scan the bill, or one tap on a favourite. */}

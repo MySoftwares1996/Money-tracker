@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import { deflateSync } from 'node:zlib';
-import { pdfText, parseCMap, PdfLockedError } from '../../src/pdfText.js';
+import { pdfText, pdfTextAsync, parseCMap, PdfLockedError } from '../../src/pdfText.js';
 import { parsePhonePeStatement, looksLikePhonePe, maskedTail, splitDetails } from '../../src/phonepeStatement.js';
-import { reconcileStatement, applyReconcile, entryFromRow, sameWay, reconcileTotals, rowParty, namesAgree, viaIsCard, viaLabel, statementSources, guessSourceAccount, sourceAccounts, chooseSourceAccount, strayEntries, cleanStmtAccountMap } from '../../src/statementReconcile.js';
+import { reconcileStatement, applyReconcile, entryFromRow, sameWay, reconcileTotals, rowParty, namesAgree, viaIsCard, viaLabel, statementSources, guessSourceAccount, sourceAccounts, chooseSourceAccount, strayEntries, cleanStmtAccountMap, undoMoves, toCheck, rememberSourceAccount } from '../../src/statementReconcile.js';
 
 /**
  * PhonePe statement reconcile: the PDF reader (src/pdfText.js), the statement reader (src/phonepeStatement.js) and the matching
@@ -66,6 +66,9 @@ export async function run({ ck: rawCk, section }) {
   ck(text.pages[0].some((l) => l === 'UTR No. 100000000001'), 'words keep their spaces');
   const packed = await (async () => { const d = await PDFDocument.load(pdf); return d.save({ useObjectStreams: true }); })();
   ck(JSON.stringify(pdfText(packed).pages) === JSON.stringify(text.pages), 'the same PDF saved with object streams reads the same');
+  const seen = [];
+  const slow = await pdfTextAsync(pdf, { onPage: (d, n) => seen.push(`${d}/${n}`) });
+  ck(JSON.stringify(slow.pages) === JSON.stringify(text.pages) && seen.length === text.pages.length && seen[seen.length - 1] === `${text.pages.length}/${text.pages.length}`, 'reading page by page (the screen stays free) gives the same text and counts the pages: ' + seen.join(' '));
   const plain = pdfText(await makeStatement({ standard: true }));
   ck(plain.pages[0].some((l) => /^Dec 10, 2026\tPaid to TEA CORNER\tDEBIT\tRs 80$/.test(l)), 'a plain font without a ToUnicode map reads too');
 
@@ -162,6 +165,9 @@ export async function run({ ck: rawCk, section }) {
   ck(namesAgree('Tea', 'TEA CORNER') && namesAgree('Corner Bakery', 'CORNER BAKERY') && namesAgree('Redbus', 'Redbus India Private Limited') && !namesAgree('Kings Bakers', 'SRI RAGHAVENDRA SWAMY RESTAURANT') && !namesAgree('Sri Vinayaka', 'Sri Rama Stores') && !namesAgree('Laxmi Kirana general Store', 'Sri Vinayaka kirana General store') && namesAgree('Kings', 'KINGS BAKERS') && namesAgree('ATM', 'TOWN ATM CASH WITHDRAWAL'), 'names agree on a word of their own, not on Sri / Store / Limited or a kind of shop like Kirana');
   const loose = reconcileStatement({ rows: [rows[0]] }, [{ id: 'other', type: 'spend', amount: 80, party: 'Kings Bakers', at: at(rows[0], 13) }]);
   ck(loose.matched.length === 1 && loose.matched[0].loose, 'another name the same day still matches, marked to check');
+  ck(toCheck(loose).length === 1 && toCheck({ matched: [{ loose: false, days: 0 }] }).length === 0 && toCheck({ matched: [{ loose: false, days: 1 }] }).length === 1, 'to check: another name, or saved on another day');
+  const looseDb = { expenses: { txns: [{ id: 'other', type: 'spend', amount: 80, party: 'Kings Bakers', at: at(rows[0], 13) }], accounts: [] }, settings: {} };
+  ck(!applyReconcile(looseDb, loose).db.expenses.txns[0].utr, 'a match under another name is not given the UTR: it waits to be checked');
   ck(reconcileStatement({ rows: [rows[0]] }, [{ id: 'other', type: 'spend', amount: 80, party: 'Kings Bakers', at: at(rows[0], 60) }]).missing.length === 1, 'another name over 2 days away does not match');
   ck(reconcileStatement({ rows: [rows[0]] }, [{ id: 'same', type: 'spend', amount: 80, party: 'Tea Corner', at: at(rows[0], 60) }]).matched.length === 1, 'the same name may be up to 3 days away');
   ck(!res.matched.find((m) => m.txn.id === 'tea').loose && !res.matched.find((m) => m.txn.id === 'cash').loose, 'a name sharing a word ("Tea", "ATM") is not marked to check');
@@ -226,5 +232,11 @@ export async function run({ ck: rawCk, section }) {
   ck(ch.changed === 1 && b1.account === 'hdfccard' && b1.mode === 'Credit Card' && ch.db.expenses.txns.find((x) => x.id === 'b2').account === 'hdfc', 'choosing the card moves the waiting entry onto it');
   ck(ch.db.settings.stmtAccountMap['111111XXXXXXXX80'] === 'hdfccard', 'and the choice is remembered for the next statement');
   ck(chooseSourceAccount(ch.db, '111111XXXXXXXX80', 'hdfccard').changed === 0, 'choosing it again moves nothing');
+  ck(ch.moves.length === 1 && ch.moves[0].id === 'b1', 'choosing lists the entries it moved');
+  const edited = { ...ch.db, expenses: { ...ch.db.expenses, txns: [...ch.db.expenses.txns, { id: 'new', type: 'spend', amount: 5, at: rows[0].at }] } };
+  const back = undoMoves(edited, ch.moves);
+  ck(!back.expenses.txns.find((x) => x.id === 'b1').account && back.expenses.txns.find((x) => x.id === 'b1').mode === before.mode && back.expenses.txns.some((x) => x.id === 'new'), 'undo puts back only the moved entries, keeping anything added since');
+  ck(undoMoves(db4, []) === db4, 'undo with nothing moved changes nothing');
+  ck(rememberSourceAccount({}, '653003XXXXXXXX80', 'sbicard')['653003XXXXXXXX80'] === 'sbicard' && !('653003XXXXXXXX80' in rememberSourceAccount({ '653003XXXXXXXX80': 'x' }, '653003XXXXXXXX80', null)), 'an account saved in the form is remembered for its statement source; none clears it');
   ck(Object.keys(cleanStmtAccountMap({ '653003XXXXXXXX80': 'a', 'bad key!': 'b', XXXX0985: 5 })).join() === '653003XXXXXXXX80', 'the remembered choices are cleaned when read from a backup');
 }

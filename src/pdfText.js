@@ -469,3 +469,22 @@ export function pdfText(bytes) {
   if (doc.encrypted()) throw new PdfLockedError();
   return { pages: doc.pages().map((p) => { try { return glyphsToLines(pageGlyphs(doc, p)); } catch { return []; } }) };
 }
+
+/**
+ * The same as pdfText, page by page with a pause between pages, so the screen keeps drawing (a spinner keeps turning) while a long
+ * statement is read. `onPage(done, total)` is told after each page.
+ */
+export async function pdfTextAsync(bytes, { onPage } = {}) {
+  const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  if (latin1(b, 0, Math.min(b.length, 1024)).indexOf('%PDF') < 0) throw new Error('This file is not a PDF');
+  const doc = new Doc(b);
+  if (doc.encrypted()) throw new PdfLockedError();
+  const list = doc.pages();
+  const pages = [];
+  for (let i = 0; i < list.length; i += 1) {
+    await new Promise((r) => setTimeout(r, 0));
+    try { pages.push(glyphsToLines(pageGlyphs(doc, list[i]))); } catch { pages.push([]); }
+    if (onPage) onPage(i + 1, list.length);
+  }
+  return { pages };
+}

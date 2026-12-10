@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect, useCallback } from 'react';
+import React, { useMemo, useState, useEffect, useCallback, useRef } from 'react';
 import { rowPill, accountLabel, rowTitle, rowSpeech } from '../txnRowCore';
 import { flagPill, setExpenseFlag, setEntryAccount, withMerchantFlag, flagWord } from '../txnFlagCore';
 import TxnFlagSheet from '../TxnFlagSheet';
@@ -846,6 +846,9 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
 
   // An entry deleted on the edit screen: Undo here, on the list it came back to.
   useFocusEffect(useCallback(() => { const u = takePendingUndo('Expenses'); if (u) setUndo(u); }, []));
+  // A statement line opened in the entry form: coming back reopens the reconcile sheet where it was, to go on down the list.
+  const backToReconcile = useRef(false);
+  useFocusEffect(useCallback(() => { if (backToReconcile.current) { backToReconcile.current = false; setReconcileOpen(true); } }, []));
   // Opened for one entry (search, a notification): { openId, at } opens it for editing.
   // "Open Loans" / "Open Milk & Water" on an entry those tools keep (AddTransaction's LinkedEntry): back here with the tool's sheet open.
   const openTool = route?.params?.openTool;
@@ -2417,7 +2420,9 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
       <BackupSheet visible={backupOpen} onClose={() => setBackupOpen(false)} data={data} onRestore={() => { setBackupOpen(false); setTimeout(() => restoreBackupFile(), 300); }} />
       <DuplicatesSheet visible={dupOpen} onClose={() => setDupOpen(false)} data={data} update={update} />
       <StatementReconcileSheet visible={reconcileOpen} onClose={() => setReconcileOpen(false)} data={data} update={update}
-        onOpenEntry={(x) => { setReconcileOpen(false); setTimeout(() => navigation.navigate('AddTransaction', { edit: x }), 0); }} />
+        onOpenEntry={(x) => { setReconcileOpen(false); setTimeout(() => navigation.navigate('AddTransaction', { edit: x }), 0); }}
+        onAddOne={(e) => { backToReconcile.current = true; setReconcileOpen(false); setTimeout(() => navigation.navigate('AddTransaction', { prefill: applyRules([e], data.expenses.categoryRules || [])[0] }), 0); }}
+        onReview={() => { setReconcileOpen(false); setTimeout(() => setSmsReviewOpen(true), 300); }} />
       <LoansSheet visible={loansOpen} onClose={() => setLoansOpen(false)} data={data} update={update} />
       <DeliveriesSheet visible={milkOpen} onClose={() => setMilkOpen(false)} data={data} update={update} />
 

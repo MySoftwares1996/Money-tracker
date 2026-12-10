@@ -178,6 +178,15 @@ export function cleanStmtAccountMap(map) {
   return keys.length > 50 ? Object.fromEntries(keys.slice(-50).map((k) => [k, out[k]])) : out;
 }
 
+/** The map with this source's account remembered (newest last). */
+export function rememberSourceAccount(map, via, accountId) {
+  const cur = { ...cleanStmtAccountMap(map) };
+  if (!via) return cur;
+  delete cur[via];
+  if (accountId) cur[via] = accountId;
+  return cleanStmtAccountMap(cur);
+}
+
 /**
  * The account a statement source is: what you chose before for it, else the one account whose saved digits end with its digits (a card
  * only among card accounts, since PhonePe shows just a card's last two digits; a bank account among the others). Null when unsure.
@@ -215,18 +224,27 @@ export function strayEntries(txns = [], via, accountId) {
 export function chooseSourceAccount(db, via, accountId) {
   const ex = db.expenses || {};
   const acc = (ex.accounts || []).find((a) => a.id === accountId);
-  const map = { ...cleanStmtAccountMap(db.settings?.stmtAccountMap) };
-  delete map[via];
-  if (accountId) map[via] = accountId;
-  let changed = 0;
+  const map = rememberSourceAccount(db.settings?.stmtAccountMap, via, accountId);
+  const moves = [];
   const stray = new Set(strayEntries(ex.txns, via, accountId).map((x) => x.id));
   const txns = (ex.txns || []).map((x) => {
     if (!stray.has(x.id)) return x;
-    changed += 1;
+    moves.push({ id: x.id, account: x.account, accountHint: x.accountHint, mode: x.mode, via: x.via });
     return { ...x, account: accountId, accountHint: undefined, mode: viaIsCard(via) || isCardAcc(acc) ? 'Credit Card' : x.mode, via };
   });
-  return { db: { ...db, expenses: { ...ex, txns }, settings: { ...db.settings, stmtAccountMap: cleanStmtAccountMap(map) } }, changed };
+  return { db: { ...db, expenses: { ...ex, txns }, settings: { ...db.settings, stmtAccountMap: map } }, changed: moves.length, moves };
 }
+
+/** db with the moves of chooseSourceAccount put back: only those entries, only those fields (anything else changed since stays). */
+export function undoMoves(db, moves = []) {
+  if (!moves.length) return db;
+  const by = new Map(moves.map((m) => [m.id, m]));
+  const ex = db.expenses || {};
+  return { ...db, expenses: { ...ex, txns: (ex.txns || []).map((x) => (by.has(x.id) ? { ...x, account: by.get(x.id).account, accountHint: by.get(x.id).accountHint, mode: by.get(x.id).mode, via: by.get(x.id).via } : x)) } };
+}
+
+/** Matches worth a second look: under another name, or saved on another day. */
+export const toCheck = (result) => (result?.matched || []).filter((m) => m.loose || m.days > 0);
 
 /** The name an entry gets from a statement line: "Transfer to ••6484", "Requested by 4510", else the shop / person. */
 export function rowParty(row) {
@@ -268,7 +286,8 @@ export function entryFromRow(row, { txns = [], accounts = [], accountMap = {}, a
 export function applyReconcile(db, result, { add = [], source = 'PhonePe', accountFor = {} } = {}) {
   const ex = db.expenses || {};
   let txns = ex.txns || [];
-  const stamp = new Map(result.matched.filter((m) => !m.sure && (m.row.utr || m.row.txnId)).map((m) => [m.txn.id, m.row]));
+  // Only a match by a name that agrees is stamped: one marked `loose` (another name) waits for you to check it.
+  const stamp = new Map(result.matched.filter((m) => !m.sure && !m.loose && (m.row.utr || m.row.txnId)).map((m) => [m.txn.id, m.row]));
   if (stamp.size) {
     txns = txns.map((x) => {
       const r = stamp.get(x.id);
