@@ -139,6 +139,95 @@ export function reconcileStatement(stmt, txns = [], { accounts = [] } = {}) {
   return { matched, missing, onlyApp, period };
 }
 
+/* ---------- the accounts the statement paid from ---------- */
+
+const isCashAcc = (a) => a?.kind === 'cash' || /^cash$/i.test(a?.name || '');
+const isCardAcc = (a) => /credit/i.test(a?.kind || '') || (/\bcard\b|\bcc\b/i.test(a?.name || '') && !/debit/i.test(a?.name || ''));
+const digitsOf = (a) => String(a?.last4 || a?.number || '').replace(/\D/g, '');
+
+/** A card used through UPI ("653003XXXXXXXX80": its first six digits, then the last two), or a bank account ("XXXXXXXXXX0985")? */
+export const viaIsCard = (via) => /^\d{4,6}\s*[xX*•]+\s*\d{1,4}$/.test(String(via || '').trim());
+
+/** "Card 653003 ••80" or "Bank account ••0985". */
+export function viaLabel(via) {
+  const v = String(via || '').trim();
+  const tail = (/(\d+)\s*$/.exec(v) || [])[1] || '';
+  if (viaIsCard(v)) return `Card ${v.slice(0, 6).replace(/\D/g, '')} ••${tail}`;
+  return tail ? `Bank account ••${tail}` : v;
+}
+
+/** The accounts and cards a statement paid from or into: [{ via, label, card, tail, count, out, in }], the most used first. */
+export function statementSources(stmt) {
+  const by = new Map();
+  for (const r of stmt?.rows || []) {
+    if (!r.via) continue;
+    const cur = by.get(r.via) || { via: r.via, label: viaLabel(r.via), card: viaIsCard(r.via), tail: r.viaTail || '', count: 0, out: 0, in: 0 };
+    cur.count += 1;
+    if (r.dir === 'credit') cur.in += abs(r.amount); else cur.out += abs(r.amount);
+    by.set(r.via, cur);
+  }
+  return [...by.values()].sort((a, b) => b.count - a.count);
+}
+
+/** settings.stmtAccountMap, safe to read from a backup: { "653003XXXXXXXX80": accountId }, at most 50. */
+export function cleanStmtAccountMap(map) {
+  if (!map || typeof map !== 'object' || Array.isArray(map)) return {};
+  const out = {};
+  for (const [k, v] of Object.entries(map)) if (/^[0-9xX*•]{4,24}$/.test(k) && typeof v === 'string' && v && v.length <= 80) out[k] = v;
+  const keys = Object.keys(out);
+  return keys.length > 50 ? Object.fromEntries(keys.slice(-50).map((k) => [k, out[k]])) : out;
+}
+
+/**
+ * The account a statement source is: what you chose before for it, else the one account whose saved digits end with its digits (a card
+ * only among card accounts, since PhonePe shows just a card's last two digits; a bank account among the others). Null when unsure.
+ */
+export function guessSourceAccount(src, accounts = [], map = {}) {
+  const live = (accounts || []).filter((a) => a && a.id && !isCashAcc(a));
+  const chosen = cleanStmtAccountMap(map)[src?.via];
+  if (chosen && live.some((a) => a.id === chosen)) return chosen;
+  const tail = String(src?.tail || '');
+  if (!tail) return null;
+  const pool = live.filter((a) => (src.card ? isCardAcc(a) : !isCardAcc(a)));
+  const hits = pool.filter((a) => (digitsOf(a) && digitsOf(a).endsWith(tail)) || (tail.length >= 3 && String(a.name || '').includes(tail)));
+  return hits.length === 1 ? hits[0].id : null;
+}
+
+/** { via: accountId | null } for every source of the statement. */
+export function sourceAccounts(stmt, accounts = [], map = {}) {
+  return Object.fromEntries(statementSources(stmt).map((src) => [src.via, guessSourceAccount(src, accounts, map)]));
+}
+
+/** Does this entry come from a statement line paid from (or into) this source? */
+const fromVia = (x, via) => x?.source === 'statement' && (x.via === via || (!x.via && String(x.raw || '').includes(` ${via}`)));
+
+/** The added statement entries from this source that are not on its account yet (waiting for review, or with no account). */
+export function strayEntries(txns = [], via, accountId) {
+  if (!accountId) return [];
+  return (txns || []).filter((x) => fromVia(x, via) && x.type !== 'transfer' && (x.needsReview || !x.account) && x.account !== accountId);
+}
+
+/**
+ * db with this source's account chosen: remembered for the next statement (settings.stmtAccountMap), and set on the entries added from
+ * statements that still wait for review or have no account (an entry you already checked and saved keeps what you chose there).
+ * Returns { db, changed } (changed = entries moved).
+ */
+export function chooseSourceAccount(db, via, accountId) {
+  const ex = db.expenses || {};
+  const acc = (ex.accounts || []).find((a) => a.id === accountId);
+  const map = { ...cleanStmtAccountMap(db.settings?.stmtAccountMap) };
+  delete map[via];
+  if (accountId) map[via] = accountId;
+  let changed = 0;
+  const stray = new Set(strayEntries(ex.txns, via, accountId).map((x) => x.id));
+  const txns = (ex.txns || []).map((x) => {
+    if (!stray.has(x.id)) return x;
+    changed += 1;
+    return { ...x, account: accountId, accountHint: undefined, mode: viaIsCard(via) || isCardAcc(acc) ? 'Credit Card' : x.mode, via };
+  });
+  return { db: { ...db, expenses: { ...ex, txns }, settings: { ...db.settings, stmtAccountMap: cleanStmtAccountMap(map) } }, changed };
+}
+
 /** The name an entry gets from a statement line: "Transfer to ••6484", "Requested by 4510", else the shop / person. */
 export function rowParty(row) {
   if (row.kind === 'transfer') return `Transfer to ••${String(row.party).replace(/\D/g, '').slice(-4) || row.party}`;
@@ -147,11 +236,12 @@ export function rowParty(row) {
 }
 
 /**
- * A missing statement line as a new entry, filled in like a bank message (a payee you named before gets its category, an ATM withdrawal
+ * A missing statement line as a new entry, on the account its source is (`accountFor` { via: accountId }), filled in like a bank
+ * message (a payee you named before gets its category, an ATM withdrawal
  * becomes money moved to Cash, a CRED / card bill payment is not spending) and waiting for review. It keeps the UTR and the PhonePe id,
  * so the next reconcile matches it for sure and the same statement cannot add it twice.
  */
-export function entryFromRow(row, { txns = [], accounts = [], accountMap = {}, source = 'PhonePe' } = {}) {
+export function entryFromRow(row, { txns = [], accounts = [], accountMap = {}, accountFor = {}, source = 'PhonePe' } = {}) {
   const type = row.dir === 'credit' ? 'income' : 'spend';
   const verb = row.dir === 'credit' ? 'Received from' : row.kind === 'transfer' ? 'Transfer to' : row.kind === 'request' ? 'Requested by' : 'Paid to';
   const base = {
@@ -159,8 +249,13 @@ export function entryFromRow(row, { txns = [], accounts = [], accountMap = {}, s
     accountLast4: row.viaTail && row.viaTail.length >= 4 ? row.viaTail : null,
     category: null, sub: null, isExpense: type === 'spend', source: 'statement', sender: source,
     raw: `${source} statement: ${verb} ${row.party} ₹${abs(row.amount)}${row.via ? ` · ${row.dir === 'credit' ? 'credited to' : 'paid by'} ${row.via}` : ''}${row.utr ? ` · UTR ${row.utr}` : ''}`.slice(0, 300),
-    at: row.at, needsReview: true, utr: row.utr || undefined, stmtTxnId: row.txnId || undefined,
+    at: row.at, needsReview: true, utr: row.utr || undefined, stmtTxnId: row.txnId || undefined, via: row.via || undefined,
   };
+  // The account the statement names (chosen on the reconcile screen, or found by its digits); a card used through UPI is a credit card.
+  const card = viaIsCard(row.via);
+  if (card) base.mode = 'Credit Card';
+  const acc = row.via ? accountFor[row.via] : null;
+  if (acc && (accounts || []).some((a) => a.id === acc)) base.account = acc;
   let out = prepareSmsRow(base, { txns, accounts, accountMap, refundWaiting: false });
   if (looksLikeCardPayer(out)) out = asLoneCardPayer(out);
   return { ...out, needsReview: true, utr: base.utr, stmtTxnId: base.stmtTxnId };
@@ -170,7 +265,7 @@ export function entryFromRow(row, { txns = [], accounts = [], accountMap = {}, s
  * db with the chosen missing lines added (waiting for review) and the matched entries given the line's UTR / id, so they are
  * sure matches next time. Lines already in the app under their UTR are never added twice. Returns { db, added }.
  */
-export function applyReconcile(db, result, { add = [], source = 'PhonePe' } = {}) {
+export function applyReconcile(db, result, { add = [], source = 'PhonePe', accountFor = {} } = {}) {
   const ex = db.expenses || {};
   let txns = ex.txns || [];
   const stamp = new Map(result.matched.filter((m) => !m.sure && (m.row.utr || m.row.txnId)).map((m) => [m.txn.id, m.row]));
@@ -184,7 +279,7 @@ export function applyReconcile(db, result, { add = [], source = 'PhonePe' } = {}
   const fresh = [];
   for (const row of add) {
     if (row.utr && known.has(row.utr)) continue;
-    const e = entryFromRow(row, { txns: [...txns, ...fresh], accounts: ex.accounts || [], accountMap: db.settings?.smsAccountMap || {}, source });
+    const e = entryFromRow(row, { txns: [...txns, ...fresh], accounts: ex.accounts || [], accountMap: db.settings?.smsAccountMap || {}, accountFor, source });
     fresh.push(e);
     if (row.utr) known.add(row.utr);
   }

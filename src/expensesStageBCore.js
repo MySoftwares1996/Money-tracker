@@ -235,7 +235,7 @@ export const resetWordOk = (typed) => String(typed || '').trim() === RESET_WORD;
 /**
  * db with Daily Expenses back to what a fresh install has: `defaults` is DEFAULT_DB.expenses (default categories, accounts and budget
  * percentages). Bank-message memory (read ids, deleted messages, learned account choices) is cleared so the messages can be read again.
- * Only db.expenses, settings.smsAccountMap and settings.expenseReview change: loans, the vault and every other tool,
+ * Only db.expenses, settings.smsAccountMap, settings.stmtAccountMap and settings.expenseReview change: loans, the vault and every other tool,
  * the app settings, the bank-message switch and smsFrom stay. Resetting twice gives the same db.
  */
 export function resetExpenses(db, defaults) {
@@ -243,6 +243,7 @@ export function resetExpenses(db, defaults) {
   const old = (db && db.expenses) || {};
   const settings = { ...(db && db.settings) };
   if ('smsAccountMap' in settings) settings.smsAccountMap = {};
+  if ('stmtAccountMap' in settings) settings.stmtAccountMap = {};      // the accounts chosen for statement sources (src/statementReconcile.js)
   const expenses = { ...fresh, deletedSms: [] };
   // Lent / borrowed money belongs to the Loans tool and stays.
   if (Array.isArray(old.loans)) expenses.loans = old.loans;

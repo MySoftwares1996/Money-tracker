@@ -19,7 +19,7 @@ import { pickDocument } from './pickDocument';
 import { fromBase64 } from './vaultCrypto';
 import { pdfText, PdfLockedError } from './pdfText';
 import { parsePhonePeStatement, looksLikePhonePe } from './phonepeStatement';
-import { reconcileStatement, applyReconcile, reconcileTotals, rowParty } from './statementReconcile';
+import { reconcileStatement, applyReconcile, reconcileTotals, rowParty, statementSources, sourceAccounts, chooseSourceAccount, strayEntries } from './statementReconcile';
 import { quiet } from './errorLog';
 
 const when = (iso) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
@@ -49,8 +49,25 @@ export default function StatementReconcileSheet({ visible, onClose, data, update
   const stmt = state.stmt;
   const result = useMemo(() => (stmt ? reconcileStatement(stmt, txns || [], { accounts: accounts || [] }) : null), [stmt, txns, accounts]);
   const totals = useMemo(() => (result ? reconcileTotals(result, stmt.rows) : null), [result, stmt]);
+  // Where the statement's money came from (a bank account, a card used through UPI) and the account each one is in the app.
+  const sources = useMemo(() => (stmt ? statementSources(stmt) : []), [stmt]);
+  const stmtMap = data.settings?.stmtAccountMap;
+  const accountFor = useMemo(() => (stmt ? sourceAccounts(stmt, accounts || [], stmtMap || {}) : {}), [stmt, accounts, stmtMap]);
+  const [openSrc, setOpenSrc] = useState(null);
+  const pickable = (accounts || []).filter((a) => a && a.id && a.kind !== 'cash' && !/^cash$/i.test(a.name || '') && !a.archived);
+  const accName = (id) => (accounts || []).find((a) => a.id === id)?.name || '';
+  const unset = sources.filter((src) => !accountFor[src.via]);
+  // Choosing is remembered, and moves the added entries still waiting for review; Undo puts those entries back where they were.
+  const choose = (via, id) => {
+    let moved = 0; let prev = null;
+    update((db) => { const out = chooseSourceAccount(db, via, id); moved = out.changed; prev = db.expenses?.txns; return out.db; });
+    setOpenSrc(null);
+    setTimeout(() => {
+      if (moved && prev) undo.show(trf('{n} added entries moved to {acc}', { n: moved, acc: accName(id) }), { undo: () => update((db) => ({ ...db, expenses: { ...db.expenses, txns: prev } })) });
+    }, 0);
+  };
 
-  const choose = async () => {
+  const pickPdf = async () => {
     try {
       const res = await pickDocument({ type: ['application/pdf'], copyToCacheDirectory: true, multiple: false });
       const asset = res && !res.canceled && res.assets && res.assets[0];
@@ -74,7 +91,7 @@ export default function StatementReconcileSheet({ visible, onClose, data, update
     let ids = [];
     update((db) => {
       const before = new Set((db.expenses?.txns || []).map((x) => x.id));
-      const out = applyReconcile(db, result, { add: rows });
+      const out = applyReconcile(db, result, { add: rows, accountFor });
       ids = (out.db.expenses?.txns || []).filter((x) => !before.has(x.id)).map((x) => x.id);
       return out.db;
     });
@@ -105,7 +122,7 @@ export default function StatementReconcileSheet({ visible, onClose, data, update
                 <Text style={{ color: k.label, fontSize: t.fs(14) }}>{`${tr('Reading')} ${state.name || ''}`}</Text>
               </View>
             ) : (
-              <Btn title="Choose the statement PDF" icon="download" onPress={choose} />
+              <Btn title="Choose the statement PDF" icon="download" onPress={pickPdf} />
             )}
             {state.step === 'error' && <Text accessibilityLiveRegion="polite" style={{ color: k.red, fontSize: t.fs(13.5), marginTop: 12 }}>{tr(state.error)}</Text>}
           </>
@@ -128,6 +145,40 @@ export default function StatementReconcileSheet({ visible, onClose, data, update
               )}
               {stmt.problems > 0 && <Text style={{ color: k.icons?.orange || k.red, fontSize: t.fs(12), marginTop: 4 }}>{trf('{n} lines could not be read and are left out.', { n: stmt.problems })}</Text>}
             </View>
+
+            {sources.length > 0 && (
+              <View style={{ backgroundColor: k.group, borderRadius: k.radius, borderWidth: k.dark ? 0 : 1, borderColor: k.sep, paddingHorizontal: 14, paddingVertical: 6, marginBottom: 10 }}>
+                <Text style={{ color: k.secondary, fontSize: t.fs(12), paddingTop: 6 }}>{tr('Paid from')}</Text>
+                {unset.length > 0 && <Text style={{ color: k.icons?.orange || k.red, fontSize: t.fs(12), marginTop: 2 }}>{tr('Choose the account for each, so the entries you add go on it.')}</Text>}
+                {sources.map((src, i) => {
+                  const id = accountFor[src.via];
+                  const open = openSrc === src.via || (!id && openSrc == null);
+                  const stray = id ? strayEntries(txns, src.via, id).length : 0;
+                  return (
+                    <View key={src.via} style={{ borderTopWidth: i ? 0.5 : 0, borderTopColor: k.sep, paddingVertical: 8 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <Text numberOfLines={1} style={{ color: k.label, fontSize: t.fs(14.5), fontWeight: '600' }}>{src.label}</Text>
+                          <Text numberOfLines={1} style={{ color: k.secondary, fontSize: t.fs(12) }}>{`${trf('{n} payments', { n: src.count })}${src.out ? ` · ${inr(src.out)}` : ''}${src.in ? ` · +${inr(src.in)}` : ''}`}</Text>
+                        </View>
+                        {id ? <Chip small selected={false} label={`${accName(id)} ▾`} accessibilityLabel={`${src.label}: ${accName(id)}. ${tr('Change')}`} onPress={() => setOpenSrc(openSrc === src.via ? '' : src.via)} />
+                          : <Text style={{ color: k.icons?.orange || k.red, fontSize: t.fs(12.5) }}>{tr('Not chosen')}</Text>}
+                      </View>
+                      {stray > 0 && (
+                        <ChipRow wrap style={{ marginTop: 6 }}>
+                          <Chip small tone="blue" label={trf('Move {n} added entries here', { n: stray })} accessibilityLabel={trf('Move {n} added entries to {acc}', { n: stray, acc: accName(id) })} onPress={() => choose(src.via, id)} />
+                        </ChipRow>
+                      )}
+                      {open && (
+                        <ChipRow wrap style={{ marginTop: 8 }}>
+                          {pickable.map((a) => <Chip key={a.id} small label={a.name} selected={a.id === id} accessibilityLabel={`${src.label}: ${a.name}`} onPress={() => choose(src.via, a.id)} />)}
+                        </ChipRow>
+                      )}
+                    </View>
+                  );
+                })}
+              </View>
+            )}
 
             <ChipRow wrap style={{ marginBottom: 8 }}>
               <Chip label={`${tr('Missing')} ${missing.length}`} selected={tab === 'missing'} onPress={() => setTab('missing')} />

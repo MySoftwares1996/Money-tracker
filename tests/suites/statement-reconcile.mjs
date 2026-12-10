@@ -4,7 +4,7 @@ import fontkit from '@pdf-lib/fontkit';
 import { deflateSync } from 'node:zlib';
 import { pdfText, parseCMap, PdfLockedError } from '../../src/pdfText.js';
 import { parsePhonePeStatement, looksLikePhonePe, maskedTail, splitDetails } from '../../src/phonepeStatement.js';
-import { reconcileStatement, applyReconcile, entryFromRow, sameWay, reconcileTotals, rowParty, namesAgree } from '../../src/statementReconcile.js';
+import { reconcileStatement, applyReconcile, entryFromRow, sameWay, reconcileTotals, rowParty, namesAgree, viaIsCard, viaLabel, statementSources, guessSourceAccount, sourceAccounts, chooseSourceAccount, strayEntries, cleanStmtAccountMap } from '../../src/statementReconcile.js';
 
 /**
  * PhonePe statement reconcile: the PDF reader (src/pdfText.js), the statement reader (src/phonepeStatement.js) and the matching
@@ -189,4 +189,42 @@ export async function run({ ck: rawCk, section }) {
   ck(learned.category === 'Food' && learned.suggested, 'a payee you named before gets its category: ' + learned.category);
   ck(entryFromRow(rows[1], { accounts }).type === 'income', 'money received is income');
   ck(applyReconcile(db, { matched: [], missing: [], onlyApp: [] }).db === db, 'nothing to do leaves the data as it was');
+
+  section('Statement reconcile: the account each line was paid from');
+  ck(viaIsCard('653003XXXXXXXX80') && !viaIsCard('XXXXXXXXXX0985') && !viaIsCard(''), 'a card used through UPI is told from a bank account');
+  ck(viaLabel('653003XXXXXXXX80') === 'Card 653003 ••80' && viaLabel('XXXXXXXXXX0985') === 'Bank account ••0985', 'the names shown for them: ' + viaLabel('653003XXXXXXXX80'));
+  const srcs = statementSources(stmt);
+  ck(srcs.length === 2 && srcs[0].via === 'XXXXXXXXXX1234' && srcs[0].count === 8 && srcs[1].card && srcs[1].tail === '80' && srcs[1].out === 80, 'the statement paid from one bank account (8 lines) and one card (1 line)');
+  const accs2 = [
+    { id: 'hdfc', name: 'HDFC Bank AC', kind: 'bank' },
+    { id: 'sbi', name: 'SBI', last4: '1234', kind: 'bank' },
+    { id: 'sbicard', name: 'SBI Card', kind: 'credit', last4: '5580' },
+    { id: 'hdfccard', name: 'HDFC Credit Card', kind: 'credit', last4: '7791' },
+    { id: 'cashw', name: 'Cash', kind: 'cash' },
+  ];
+  ck(guessSourceAccount(srcs[0], accs2) === 'sbi', 'a bank account is found by its last four digits');
+  ck(guessSourceAccount(srcs[1], accs2) === 'sbicard', 'a card is found by its last two digits, among cards only');
+  ck(guessSourceAccount(srcs[1], [...accs2, { id: 'other', name: 'Axis Card', kind: 'credit', last4: '1180' }]) === null, 'two cards ending the same: no guess');
+  ck(guessSourceAccount(srcs[1], accs2, { '111111XXXXXXXX80': 'hdfccard' }) === 'hdfccard', 'what you chose before wins');
+  ck(guessSourceAccount(srcs[1], accs2, { '111111XXXXXXXX80': 'gone' }) === 'sbicard', 'a chosen account that was deleted is ignored');
+  const af = sourceAccounts(stmt, accs2);
+  const onCard = entryFromRow(rows[0], { accounts: accs2, accountFor: af });
+  ck(onCard.account === 'sbicard' && onCard.mode === 'Credit Card' && onCard.via === '111111XXXXXXXX80', 'a line paid by card is added on the card, as a credit card payment: ' + onCard.account + ' ' + onCard.mode);
+  const onBank = entryFromRow(rows[3], { accounts: accs2, accountFor: af });
+  ck(onBank.account === 'sbi' && onBank.mode === 'UPI', 'a line paid from the bank account is added on it');
+  ck(entryFromRow(rows[0], { accounts: accs2 }).mode === 'Credit Card', 'a card line is a credit card payment even before its account is chosen');
+  const db3 = { expenses: { txns: [], accounts: accs2 }, settings: {} };
+  const added3 = applyReconcile(db3, reconcileStatement(stmt, []), { add: [rows[0], rows[3]], accountFor: af }).db;
+  ck(added3.expenses.txns.every((x) => x.account === (x.via === '111111XXXXXXXX80' ? 'sbicard' : 'sbi')), 'Add all puts each line on its own account');
+  // Entries added before this existed: no account and no via, only the text "paid by 111111XXXXXXXX80".
+  const before = { id: 'b1', type: 'spend', amount: 80, party: 'TEA CORNER', source: 'statement', needsReview: true, at: rows[0].at, raw: 'PhonePe statement: Paid to TEA CORNER ₹80 · paid by 111111XXXXXXXX80 · UTR 100000000001' };
+  const saved = { ...before, id: 'b2', needsReview: false, account: 'hdfc' };
+  const db4 = { expenses: { txns: [before, saved], accounts: accs2 }, settings: {} };
+  ck(strayEntries(db4.expenses.txns, '111111XXXXXXXX80', 'hdfccard').map((x) => x.id).join() === 'b1', 'entries added earlier and still waiting are found by the text they keep; one you saved is left alone');
+  const ch = chooseSourceAccount(db4, '111111XXXXXXXX80', 'hdfccard');
+  const b1 = ch.db.expenses.txns.find((x) => x.id === 'b1');
+  ck(ch.changed === 1 && b1.account === 'hdfccard' && b1.mode === 'Credit Card' && ch.db.expenses.txns.find((x) => x.id === 'b2').account === 'hdfc', 'choosing the card moves the waiting entry onto it');
+  ck(ch.db.settings.stmtAccountMap['111111XXXXXXXX80'] === 'hdfccard', 'and the choice is remembered for the next statement');
+  ck(chooseSourceAccount(ch.db, '111111XXXXXXXX80', 'hdfccard').changed === 0, 'choosing it again moves nothing');
+  ck(Object.keys(cleanStmtAccountMap({ '653003XXXXXXXX80': 'a', 'bad key!': 'b', XXXX0985: 5 })).join() === '653003XXXXXXXX80', 'the remembered choices are cleaned when read from a backup');
 }
