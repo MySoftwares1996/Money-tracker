@@ -9,7 +9,7 @@ import { useTheme } from '../theme';
 import { useStore } from '../store';
 import { money, moneyShort } from '../format';
 import { allocationVsTarget, stepTarget } from '../allocation';
-import { Button, Group, SectionLabel, TextButton } from './ui';
+import { Button, Group, SectionLabel } from './ui';
 import { Chip, ChipRow } from '../../kit/Chip';
 
 export default function TargetCard({ perCat }) {
@@ -66,7 +66,9 @@ export default function TargetCard({ perCat }) {
             ))}
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.line }}>
               <Text style={{ color: t.muted, fontSize: 12, flex: 1, marginRight: 10 }}>A guide for adding new money, not advice to sell.</Text>
-              <TextButton onPress={open} bold>Edit targets</TextButton>
+              <Pressable accessibilityRole="button" onPress={open} hitSlop={10} style={{ flexShrink: 0 }}>
+                <Text numberOfLines={1} style={{ color: t.accent, fontSize: 15, fontWeight: '700' }}>Edit targets</Text>
+              </Pressable>
             </View>
           </>
         )}
