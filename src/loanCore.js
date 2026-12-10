@@ -28,6 +28,7 @@ export const makeLoan = (f, id) => ({
   due: /^\d{4}-\d{2}-\d{2}$/.test(f.due || '') ? f.due : '',
   note: String(f.note || '').trim(),
   closed: !!f.closed,
+  ...(f.remindedAt ? { remindedAt: String(f.remindedAt) } : {}),
   payments: Array.isArray(f.payments) ? f.payments : [],
   // Links to the rest of the app (src/links.js): the Daily Expenses account the money left or arrived in, and the monthly EMI.
   ...(typeof f.account === 'string' && f.account ? { account: f.account } : {}),
@@ -143,13 +144,23 @@ export function loanLine(state, now = new Date()) {
   return parts.join(' · ') || 'All settled';
 }
 
-/** A message to send to the other person (SMS / WhatsApp), polite and complete. */
-export function reminderMessage(loan, now = new Date()) {
+export const REMIND_TONES = [['polite', 'Polite'], ['short', 'Short'], ['firm', 'Firm']];
+
+/** A message to send to the other person (SMS / WhatsApp). `tone`: polite (the whole story), short (one line) or firm (says it is late). */
+export function reminderMessage(loan, now = new Date(), tone = 'polite') {
   const l = makeLoan(loan, loan.id); const g = ledger(l, dayKeyOf(now));
   if (l.dir === 'borrowed') {
     return `Hello ${l.person}, a note of what I owe you as on ${dmy(dayKeyOf(now))}: amount ${rupees(g.outstanding)} + interest ${rupees(g.interestDue)} = ${rupees(g.totalDue)}.`;
   }
+  if (tone === 'short') return `Hi ${l.person}, ${rupees(g.totalDue)} is pending${l.due ? ` (due ${dmy(l.due)})` : ''}. Please send it when you can. Thanks!`;
+  if (tone === 'firm') return `Hello ${l.person}, the ${rupees(g.totalDue)} you owe me${l.due ? ` was due on ${dmy(l.due)} and` : ''} is still unpaid. Please pay it today and let me know.`;
   return `Hello ${l.person}, a gentle reminder about the money I gave you on ${dmy(l.start)}. As on ${dmy(dayKeyOf(now))}: amount ${rupees(g.outstanding)} + interest ${rupees(g.interestDue)} = ${rupees(g.totalDue)}${l.due ? ` (due ${dmy(l.due)})` : ''}. Please let me know when you can pay. Thank you.`;
+}
+
+/** Whole days since a reminder was sent (0 = today), or null when none was. */
+export function remindedAgo(loan, now = new Date()) {
+  const t = loan && loan.remindedAt ? Date.parse(loan.remindedAt) : NaN;
+  return Number.isFinite(t) ? Math.max(0, Math.floor((now.getTime() - t) / 86400000)) : null;
 }
 
 /** Reminders to book: 9 am three days before, the day before and on the due date, for open loans with a due date. */

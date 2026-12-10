@@ -46,3 +46,6 @@ export function dropPayment(db, id, paymentId) {
 
 /** db with the loan marked settled (or open again). */
 export const setClosed = (db, id, closed) => ({ ...db, loans: { ...(db.loans || {}), items: (db.loans?.items || []).map((x) => (x.id === id ? { ...x, closed: !!closed } : x)) } });
+
+/** Notes that a reminder was sent to the person of loan `id` now. */
+export const markReminded = (db, id, at = new Date().toISOString()) => ({ ...db, loans: { ...(db.loans || {}), items: (db.loans?.items || []).map((x) => (x.id === id ? { ...x, remindedAt: at } : x)) } });

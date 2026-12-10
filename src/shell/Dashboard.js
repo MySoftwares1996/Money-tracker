@@ -3,7 +3,7 @@
  * that opens its tab. Everything is read from the data the other tabs already keep; nothing is entered here.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { PermissionsAndroid, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, PermissionsAndroid, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStore, inr } from '../store';
 import { useTheme } from '../theme';
@@ -13,7 +13,9 @@ import { Hero } from '../detailKit';
 import { expenseFigures, loanFigures, dueSoonCards, monthInsights, attentionItems, shortcutItems } from './dashboardCore';
 import { useNavigation } from '@react-navigation/native';
 import { arrangeCards, moveCard, toggleCard, setupSteps } from '../dashboardCards';
-import { loadPlan } from '../autoBackup';
+import { loadPlan, backUpNow } from '../autoBackup';
+import { backupNudge } from '../backupNudge';
+import { weekAhead, whenText } from './weekAhead';
 import { placesOf } from '../backupSchedule';
 import { smsInBuild } from '../storeFlavor';
 import { Sheet } from '../ui';
@@ -64,6 +66,70 @@ export default function Dashboard({ onGo }) {
   const layout = (data.settings && data.settings.dashCards) || {};
   const cards = arrangeCards(layout);
   const blocks = {
+    backup: (
+      (() => {
+        const nudge = plan ? backupNudge(plan, new Date(), (data.expenses?.txns?.length || 0) > 0) : null;
+        if (!nudge) return null;
+        const old = nudge.kind === 'old';
+        const tone = old ? k.icons.orange : k.green;
+        const run = async () => {
+          setBacking(true);
+          const r = await backUpNow(data, { interactive: false });
+          setBacking(false);
+          try { setPlan(await loadPlan()); } catch (e) { /* the strip just stays */ }
+          if (!r.ok) Alert.alert(tr('Backup did not finish'), r.error || tr('Choose where to back up in Settings first.'));
+        };
+        return (
+          <View style={{ backgroundColor: blend(tone, 0.14, L.card), borderRadius: 16, padding: 14, marginBottom: 10 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ color: L.ink, fontSize: t.fs(15), fontWeight: '700' }}>{tr(old ? 'Back up now' : '✓ Backed up today')}</Text>
+                <Text style={{ color: L.secondary, fontSize: t.fs(12) }}>{tr(nudge.text)}</Text>
+              </View>
+              {old ? (
+                <Pressable accessibilityRole="button" accessibilityLabel={tr('Back up now')} disabled={backing} onPress={run} hitSlop={6}
+                  style={{ height: 34, borderRadius: 17, paddingHorizontal: 18, backgroundColor: k.blue, justifyContent: 'center', opacity: backing ? 0.6 : 1 }}>
+                  <Text style={{ color: k.onBlue || '#fff', fontSize: t.fs(14), fontWeight: '700' }}>{tr(backing ? 'Backing up…' : 'Back up')}</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          </View>
+        );
+      })()
+    ),
+    week: (
+      (() => {
+        const items = weekAhead(data, new Date());
+        if (!items.length) return null;
+        const colour = (tn) => (tn === 'red' ? k.red : tn === 'orange' ? k.icons.orange : tn === 'purple' ? k.icons.purple : tn === 'green' ? k.green : k.blue);
+        const total = items.reduce((s, x) => s + (x.amount || 0), 0);
+        return (
+          <View style={{ backgroundColor: L.card, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, marginBottom: 10 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', marginBottom: 4 }}>
+              <Text style={{ flex: 1, color: L.secondary, fontSize: t.fs(10.5), fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase' }}>{tr('Next 7 days')}</Text>
+              <Text style={{ color: L.secondary, fontSize: t.fs(11.5) }}>{`${items.length} · ${inr(total)}`}</Text>
+            </View>
+            {items.map((x, i) => (
+              <View key={x.key} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 48, borderTopWidth: i ? 1 : 0, borderTopColor: L.hair }}>
+                <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: colour(x.tone), marginRight: 10 }} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text numberOfLines={1} style={{ color: L.ink, fontSize: t.fs(14), fontWeight: '700' }}>{x.title}</Text>
+                  <Text numberOfLines={1} style={{ color: x.days < 0 ? k.red : L.secondary, fontSize: t.fs(11.5) }}>{tr(whenText(x.days, new Date()))}</Text>
+                </View>
+                <Text style={{ color: L.ink, fontSize: t.fs(14), fontWeight: '800', fontVariant: ['tabular-nums'] }}>{inr(x.amount)}</Text>
+                {x.pay ? (
+                  <Pressable accessibilityRole="button" accessibilityLabel={`${tr('Pay')} ${x.pay.name}`} hitSlop={6}
+                    onPress={() => nav.navigate('AddTransaction', { prefill: { type: 'transfer', toAccount: x.pay.id, amount: x.pay.amount, billPay: true, party: `${x.pay.name} bill` } })}
+                    style={{ marginLeft: 8, height: 28, borderRadius: 14, paddingHorizontal: 14, backgroundColor: k.blue, justifyContent: 'center' }}>
+                    <Text style={{ color: k.onBlue || '#fff', fontSize: t.fs(13), fontWeight: '700' }}>{tr('Pay')}</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            ))}
+          </View>
+        );
+      })()
+    ),
     shortcuts: (
       (() => {
         const items = shortcutItems(data, new Date());
@@ -213,11 +279,13 @@ export default function Dashboard({ onGo }) {
   };
   const [arrange, setArrange] = useState(false);
   const [facts, setFacts] = useState({ backupPlace: false, smsOn: false, smsPossible: false });
+  const [plan, setPlan] = useState(null);
+  const [backing, setBacking] = useState(false);
   useEffect(() => {
     let live = true;
     (async () => {
       let backupPlace = false; let smsOn = false;
-      try { const p = await loadPlan(); const pl = placesOf(p); backupPlace = pl.phone || pl.drive; } catch (e) { /* the step just stays open */ }
+      try { const p = await loadPlan(); if (live) setPlan(p); const pl = placesOf(p); backupPlace = pl.phone || pl.drive; } catch (e) { /* the step just stays open */ }
       const smsPossible = smsInBuild();
       try { if (smsPossible && Platform.OS === 'android') smsOn = await PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.READ_SMS); } catch (e) { /* the step just stays open */ }
       if (live) setFacts({ backupPlace, smsOn, smsPossible });

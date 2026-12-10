@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Calc from '../calc';
+import { metalHeld } from '../metalHeld';
 import { toneColor, useTheme } from '../theme';
 import { rowsFor, useStore } from '../store';
 import { fmtDate, fmtTime, money, moneyShort, number, pct, signed, today } from '../format';
@@ -48,6 +49,27 @@ function RateInput({ k, label, ph }) {
         style={[styles.rateInput, { color: t.text, backgroundColor: t.bg }]}
       />
     </View>
+  );
+}
+
+/** Grams held of each metal, and by whom (from each holding's "Whose" note). */
+function HeldPanel({ items }) {
+  const t = useTheme();
+  const h = useMemo(() => metalHeld(items), [items]);
+  if (!h.byMetal.length) return null;
+  const g = (x) => `${x} g`;
+  return (
+    <>
+      <SectionLabel>Held</SectionLabel>
+      <Group>
+        <View style={{ padding: 14 }}>
+          <Text style={{ color: t.text, fontSize: 15, fontWeight: '700' }}>{h.byMetal.map((x) => `${x.metal} ${g(x.grams)}`).join('  ·  ')}</Text>
+          {h.byOwner.length > 1 || (h.byOwner[0] && h.byOwner[0].owner !== 'Not set') ? (
+            <Text style={{ color: t.muted, fontSize: 13, marginTop: 4 }}>{`By owner: ${h.byOwner.map((x) => `${x.owner} ${g(x.grams)}`).join(' · ')}`}</Text>
+          ) : null}
+        </View>
+      </Group>
+    </>
   );
 }
 
@@ -224,6 +246,7 @@ export default function CategoryScreen({ cat, back, onBack, onOpen, onAdd, onImp
         {live && all.length ? <UpdatedLine cat={cat} busy={refreshing} onRefresh={pull} /> : null}
 
         {cat.id === 'metals' ? <><SectionLabel>Rates</SectionLabel><RatesPanel /></> : null}
+        {cat.id === 'metals' && all.length ? <HeldPanel items={all.map((r) => r.item)} /> : null}
 
         {all.length >= 8 ? (
           <TextInput value={query} onChangeText={setQuery} placeholder="Search" placeholderTextColor={t.muted}

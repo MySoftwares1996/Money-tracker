@@ -20,8 +20,8 @@ export async function run({ ck, section }) {
   const a = arrangeCards({});
   ck('cards: the default order shows all of them', a.length === DASH_CARDS.length && a.every((c) => c.shown) && a[0].key === 'shortcuts');
   const mv = moveCard({}, 'due', -1);
-  ck('cards: moving one up swaps it with the one above and keeps the rest', mv.order.indexOf('due') === 4 && mv.order.indexOf('insights') === 5 && mv.order.length === DASH_CARDS.length);
-  ck('cards: the first cannot go up and the last cannot go down', moveCard({}, 'attention', -1).order[0] === 'attention' && moveCard({}, 'invest', 1).order.at(-1) === 'invest');
+  ck('cards: moving one up swaps it with the one above and keeps the rest', mv.order.indexOf('due') === 6 && mv.order.indexOf('insights') === 7 && mv.order.length === DASH_CARDS.length);
+  ck('cards: the first cannot go up and the last cannot go down', moveCard({}, 'shortcuts', -1).order[0] === 'shortcuts' && moveCard({}, 'invest', 1).order.at(-1) === 'invest');
   const off = toggleCard({}, 'loans');
   ck('cards: switching off hides it, switching on shows it again', arrangeCards(off).find((c) => c.key === 'loans').shown === false && arrangeCards(toggleCard(off, 'loans')).find((c) => c.key === 'loans').shown === true);
   ck('cards: unknown or repeated keys in a saved layout are dropped, and a new card appears after the saved ones', arrangeCards({ order: ['loans', 'zzz', 'loans', 'due'] }).map((c) => c.key).slice(0, 2).join() === 'loans,due' && arrangeCards({ order: ['loans'] }).length === DASH_CARDS.length);

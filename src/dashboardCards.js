@@ -4,7 +4,9 @@
  */
 export const DASH_CARDS = [
   { key: 'shortcuts', label: 'Shortcuts' },
+  { key: 'backup', label: 'Backup status' },
   { key: 'attention', label: 'Needs attention' },
+  { key: 'week', label: 'Next 7 days' },
   { key: 'search', label: 'Search' },
   { key: 'spend', label: 'Spent this month' },
   { key: 'insights', label: 'This month vs last' },

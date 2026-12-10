@@ -23,8 +23,8 @@ import { useUndo, UndoRow } from './kit/Undo';
 import { tr, trf } from './i18n';
 import { inr } from './store';
 import { loansView, rowWords } from './loansView';
-import { ledger, makeLoan, rateText, reminderMessage, paymentsWithIds, dmy } from './loanCore';
-import { saveLoan, deleteLoan, addPayment, dropPayment, setClosed } from './loanActions';
+import { ledger, makeLoan, rateText, reminderMessage, paymentsWithIds, dmy, REMIND_TONES, remindedAgo } from './loanCore';
+import { saveLoan, deleteLoan, addPayment, dropPayment, setClosed, markReminded } from './loanActions';
 import { dayKeyOf, parseKey } from './screenTimeCore';
 
 const TABS = [['overview', 'Overview'], ['receivables', 'Receivables'], ['payables', 'Payables'], ['transactions', 'Transactions']];
@@ -58,6 +58,7 @@ const Row = ({ r, first, onOpen, onPay, index = 0 }) => {
       </View>
       <Text numberOfLines={1} style={{ color: k.label, fontSize: t.fs(14), fontWeight: '800', marginLeft: 8, fontVariant: ['tabular-nums'] }}>{inr(r.amount)}</Text>
       {!!press && !!onPay && r.kind === 'loan' && <View style={{ marginLeft: 6 }}><Chip tone="blue" small label={r.dir === 'borrowed' ? 'I paid' : 'Got paid'} accessibilityLabel={`${tr(r.dir === 'borrowed' ? 'I paid' : 'Got paid')} ${r.person}`} onPress={() => onPay(r)} /></View>}
+      {!!press && r.kind === 'loan' && lent && r.state === 'overdue' && <View style={{ marginLeft: 6 }}><Chip tone="good" small label="Remind" accessibilityLabel={`${tr('Remind')} ${r.person}`} onPress={() => onOpen(r.id)} /></View>}
       {!!press && <Text style={{ color: k.chevron, fontSize: t.fs(20), marginLeft: 4 }}>›</Text>}
     </Pressable>
   );
@@ -140,6 +141,7 @@ export default function LoansSheet({ visible, onClose, data, update, inline = fa
   const [filter, setFilter] = useState('all');
   const [form, setForm] = useState(null);       // add / edit a loan (text fields), or null
   const [openId, setOpenId] = useState(null);   // the loan whose details are open
+  const [tone, setTone] = useState('polite');     // the wording of the reminder (polite / short / firm)
   const [payFor, setPayFor] = useState(null);   // { id, amount, date, account }
   const v = useMemo(() => loansView(data, now), [data]);   // eslint-disable-line react-hooks/exhaustive-deps
   const accounts = (data.expenses?.accounts || []).filter((a) => a.kind !== 'payable' && a.kind !== 'credit card');
@@ -273,8 +275,18 @@ export default function LoansSheet({ visible, onClose, data, update, inline = fa
               <Chip selected label="＋ Add a payment" onPress={() => startPay(loan)} />
               <Chip tone="blue" label="Edit" onPress={() => { openEdit(loan); setOpenId(null); }} />
               <Chip tone={loan.closed ? 'blue' : 'good'} label={loan.closed ? 'Open again' : 'Mark settled'} onPress={() => save((db) => setClosed(db, loan.id, !loan.closed))} />
-              <Chip tone="blue" label="Send a reminder" onPress={() => Share.share({ message: reminderMessage(loan, now) }).catch(() => {})} />
             </ChipRow>
+            {loan.dir !== 'borrowed' && !loan.closed && (
+              <View style={{ backgroundColor: k.fill, borderRadius: 14, padding: 12, marginBottom: 10 }}>
+                <Text style={{ color: k.secondary, fontSize: t.fs(11), fontWeight: '700', letterSpacing: 0.6 }}>{tr('REMINDER MESSAGE')}</Text>
+                <Text selectable style={{ color: k.label, fontSize: t.fs(14), lineHeight: t.fs(20), marginVertical: 8 }}>{reminderMessage(loan, now, tone)}</Text>
+                <ChipRow wrap>
+                  {REMIND_TONES.map(([key, label]) => <Chip key={key} label={label} selected={tone === key} onPress={() => setTone(key)} />)}
+                  <Chip tone="good" label="Send reminder" onPress={() => { Share.share({ message: reminderMessage(loan, now, tone) }).then((r) => { if (!r || r.action !== 'dismissedAction') save((db) => markReminded(db, loan.id)); }).catch(() => {}); }} />
+                </ChipRow>
+                {remindedAgo(loan, now) != null ? <Text style={{ color: k.secondary, fontSize: t.fs(12), marginTop: 6 }}>{remindedAgo(loan, now) === 0 ? tr('Reminded today') : trf('Reminded {n} days ago', { n: remindedAgo(loan, now) })}</Text> : null}
+              </View>
+            )}
             <Head title="Payments" />
             <Card>
               {!paymentsWithIds(loan).length && <Text style={{ color: k.secondary, paddingVertical: 12 }}>{tr('No payments yet.')}</Text>}
