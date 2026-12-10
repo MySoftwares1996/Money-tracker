@@ -2,7 +2,7 @@
  * The Settings tab, laid out for finding things quickly:
  *   - a summary on top (the app and its version, when the last backup was, how much data it holds);
  *   - three quick switches (Daily review, Bank SMS, Auto backup) and six cards (Money, Organise, Bank messages, Backup & data, Look, About) that open a page each;
- *   - a search box that finds a setting by name;
+ *   - a search box that finds any setting by name and shows where it lives, with the last few opened as chips under it;
  *   - short groups (Money, Organise, Bank messages, Data, Look) where every row is the same: a symbol, a name, a line under it and an arrow or a switch.
  * Choices (theme, motion, the daily review time) and the import / export tools live one tap inside their row, so no row wraps or carries loose chips.
  * Delete and Reset are alone at the bottom, in red. The figures and actions come from the Expenses screen as props.
@@ -26,6 +26,10 @@ import { planWords, placesOf } from './backupSchedule';
 import { duesBreakdown } from './duesBreakdown';
 import { loanLine } from './loanCore';
 import { normaliseAppearance, SHORT_APPEARANCES } from './nightModeCore';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { searchSettings, pushRecent, recentEntries } from './settingsSearchCore';
+
+const RECENT_KEY = 'settings.recent.v1';
 
 const REVIEW_TIMES = ['19:00', '20:00', '21:00', '22:00', '23:00'];
 
@@ -126,8 +130,30 @@ export default function SettingsHome({ data, mk, isAll, monthName, budget, revie
     { key: 'top-look', icon: '🎨', title: 'Appearance', value: `${tr(appearance)}`, onPress: () => setSheet('look') },
   ];
   const query = q.trim().toLowerCase();
-  const match = (r) => `${tr(r.title)} ${r.title} ${r.sub || ''} ${r.words || ''}`.toLowerCase().includes(query);
-  const shown = query ? groups.map((g) => ({ ...g, rows: g.rows.filter(match) })).filter((g) => g.rows.length) : groups;
+  // One index of every setting, each with where it lives; tapping a result also remembers it for the "Recent" chips.
+  const extra = [
+    { key: 'x-budget', icon: '💰', title: 'Budget', where: 'Money', words: 'monthly limit spend', onPress: () => go('budget') },
+    { key: 'x-loans', icon: '🤝', title: 'Loans', where: 'Money', words: 'lent borrowed emi', onPress: () => go('loans') },
+    { key: 'x-cards', icon: '💳', title: 'Credit cards', where: 'Settings', words: 'card limit bill accounts', onPress: () => go('accounts') },
+    { key: 'x-accounts', icon: '🏦', title: 'Accounts', where: 'Settings › Credit cards', words: 'bank wallet cash', onPress: () => go('accounts') },
+    { key: 'x-autobackup', icon: '🗓️', title: 'Auto backup', where: 'Settings › Quick switches', words: 'schedule daily drive', onPress: () => go('backup') },
+    { key: 'x-theme', icon: '🌗', title: 'Theme: light, dark or auto', where: 'Look › Appearance', words: 'dark mode night colour', onPress: () => setSheet('look') },
+    { key: 'x-motion', icon: '🎞️', title: "Follow the phone's reduced motion", where: 'Look › Appearance', words: 'animation motion', onPress: () => setSheet('look') },
+    { key: 'x-restore', icon: '♻️', title: 'Restore from a backup file', where: 'Data › Import & export', words: 'json older', onPress: () => setSheet('transfer') },
+    { key: 'x-csvout', icon: '📤', title: 'Export entries (CSV)', where: 'Data › Import & export', words: 'excel sheets spreadsheet', onPress: () => setSheet('transfer') },
+    { key: 'x-csvin', icon: '📥', title: 'Import entries (CSV)', where: 'Data › Import & export', words: 'excel sheets spreadsheet', onPress: () => setSheet('transfer') },
+    { key: 'x-sample', icon: '🧪', title: hasSample ? 'Remove sample data' : 'Add sample data', where: 'Data › Import & export', words: 'example demo', onPress: () => setSheet('transfer') },
+    { key: 'x-delete', icon: '🗑️', title: 'Delete entries…', where: 'Data › Careful', words: 'remove clear', destructive: true, onPress: () => go('delete') },
+    { key: 'x-reset', icon: '⚠️', title: 'Reset the app…', where: 'Data › Careful', words: 'factory start over', destructive: true, onPress: () => go('reset') },
+    { key: 'x-update', icon: 'ℹ️', title: 'App version and updates', where: 'About', words: 'ota update version', onPress: () => setPage('about') },
+  ];
+  const index = [...groups.flatMap((g) => g.rows.map((r) => ({ ...r, where: g.title, tint: g.tint }))), ...extra];
+  const [recent, setRecent] = useState([]);
+  useEffect(() => { AsyncStorage.getItem(RECENT_KEY).then((v) => { try { const a = JSON.parse(v || '[]'); if (Array.isArray(a)) setRecent(a.filter((x) => typeof x === 'string')); } catch (e) { /* none */ } }).catch(() => {}); }, []);
+  const remember = (key) => setRecent((cur) => { const next = pushRecent(cur, key); AsyncStorage.setItem(RECENT_KEY, JSON.stringify(next)).catch(() => {}); return next; });
+  const openEntry = (e) => { remember(e.key); setQ(''); if (e.onPress) e.onPress(); };
+  const found = query ? searchSettings(index.map((e) => ({ ...e, title: tr(e.title) })), query) : [];
+  const recentShown = recentEntries(index, recent);
 
   const rowsOf = (key) => groups.find((g) => g.key === key)?.rows || [];
   const places = plan ? placesOf(plan) : { phone: false, drive: false };
@@ -199,8 +225,24 @@ export default function SettingsHome({ data, mk, isAll, monthName, budget, revie
         </>
       )}
 
-      {!!query && shown.map((g) => <Group key={g.key} title={g.title} tint={g.tint} rows={g.rows} />)}
-      {!!query && !shown.length && <Text style={{ color: k.secondary, textAlign: 'center', marginVertical: 24 }}>{tr('No setting matches.')}</Text>}
+      {!open && !query && recentShown.length > 0 && (
+        <View style={{ marginBottom: 10 }}>
+          <Text style={{ color: k.secondary, fontSize: t.fs(12), marginBottom: 4 }}>{tr('Recent')}</Text>
+          <ChipRow wrap>{recentShown.map((e) => <Chip key={e.key} label={tr(e.title)} onPress={() => openEntry(e)} />)}</ChipRow>
+        </View>
+      )}
+
+      {!!query && found.length > 0 && (
+        <IosGroup title={trf('{n} found', { n: found.length })}>
+          {found.map((r) => (
+            <IosRow key={r.key} compact icon={r.icon} tint={r.tint || 'blue'} title={r.title} subtitle={`${tr('In')} ${r.where.split(' › ').map(tr).join(' › ')}`}
+              value={r.value} valueColor={r.valueColor} destructive={r.destructive}
+              switchValue={r.switchValue} onSwitch={r.onSwitch ? (v) => { remember(r.key); r.onSwitch(v); } : undefined}
+              onPress={r.onPress ? () => openEntry(r) : undefined} />
+          ))}
+        </IosGroup>
+      )}
+      {!!query && !found.length && <Text style={{ color: k.secondary, textAlign: 'center', marginVertical: 24 }}>{tr('No setting matches.')}</Text>}
 
       <Sheet visible={sheet === 'look'} onClose={() => setSheet(null)} title="Appearance">
         <View>

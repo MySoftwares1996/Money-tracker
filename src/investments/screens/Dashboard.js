@@ -8,6 +8,7 @@ import { refreshWithAlert } from '../components/refreshAlert';
 import { gainsTotal } from '../gainsTotal';
 import { fmtDate, fmtTime, money, moneyShort, pct, signed, today } from '../format';
 import { FloatingAdd, Group, LargeTitle, ListRow, Muted, SectionLabel } from '../components/ui';
+import TargetCard from '../components/TargetCard';
 
 /** Home: net worth and one list of everything you own. */
 export default function Home({ onOpenCat, onAdd, onLoadSample, onRestore, onImport }) {
@@ -95,6 +96,8 @@ export default function Home({ onOpenCat, onAdd, onLoadSample, onRestore, onImpo
             </Group>
           </>
         ) : null}
+
+        {!empty ? <TargetCard perCat={perCat} /> : null}
 
         {!empty && gainRows.length > 0 ? (
           <>

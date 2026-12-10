@@ -320,7 +320,22 @@ export function rowSwipeActions(x) {
     notExpenseWord: off ? 'Count as expense' : 'Not expense',
     notExpenseNext: spend ? off : null,                      // the isExpense value the action sets
     canDelete: !!x && !x.link,
+    canSplit: spend && !x.splitId && !x.refundOf && !x.link && (Number(x.amount) || 0) > 0,   // "Split into categories" from the list
   };
+}
+
+/** A copy of an entry for Add to open (the list's "Duplicate" swipe): dated now, a new entry (no id, link, split, SMS or recurring ties). Pure. */
+export function duplicateDraft(x, now = new Date()) {
+  if (!x) return null;
+  const { id, link, splitId, recurringId, recurringOn, smsKey, raw, needsReview, paidAt, ...rest } = x;
+  return { ...rest, at: now.toISOString(), attachments: [], source: 'manual' };
+}
+
+/** A day's heading for the sticky header: the label, the counted spend and how many entries. Pure. */
+export function dayHeaderText(day) {
+  if (!day) return '';
+  const n = (day.data || []).length;
+  return `${n} ${n === 1 ? 'entry' : 'entries'}`;
 }
 
 /**
@@ -374,4 +389,34 @@ export function monthEndGuess(spent, now = new Date()) {
   const day = Math.max(1, now.getDate());
   const days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
   return Math.round((s / day) * days);
+}
+
+/**
+ * Categories this month against last month (Insights → Categories): `rows` and `lastRows` are [{ label, value }] (groupSum).
+ * Returns { by: { label: { last, diff } }, now, last, diff, pct, jump } where `jump` is the category that rose the most
+ * ({ label, diff }, or null when nothing rose). Pure.
+ */
+export function categoryDeltas(rows = [], lastRows = []) {
+  const r2 = (n) => Math.round(n * 100) / 100;
+  const lastBy = {};
+  for (const r of lastRows || []) lastBy[r.label] = (lastBy[r.label] || 0) + (Number(r.value) || 0);
+  const by = {};
+  let now = 0; let jump = null;
+  for (const r of rows || []) {
+    const v = Number(r.value) || 0; now += v;
+    const last = lastBy[r.label] || 0;
+    const diff = r2(v - last);
+    by[r.label] = { last: r2(last), diff };
+    if (diff > 0 && (!jump || diff > jump.diff)) jump = { label: r.label, diff };
+  }
+  const last = Object.values(lastBy).reduce((s, n) => s + n, 0);
+  const diff = r2(now - last);
+  return { by, now: r2(now), last: r2(last), diff, pct: last > 0 ? Math.round((diff / last) * 100) : null, jump };
+}
+
+/** The small ▲ / ▼ tag for one category: { text, tone } ('bad' when it rose, 'good' when it fell), or null when unchanged. `inr` formats. Pure. */
+export function deltaTag(d, inr = (n) => String(n)) {
+  if (!d || !d.diff) return null;
+  if (!d.last) return { text: 'new', tone: 'bad' };
+  return d.diff > 0 ? { text: `▲ ${inr(d.diff)}`, tone: 'bad' } : { text: `▼ ${inr(-d.diff)}`, tone: 'good' };
 }

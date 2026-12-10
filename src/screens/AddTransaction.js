@@ -138,8 +138,11 @@ function AddTransactionForm({ navigation, route }) {
   // One payment shared between categories: a part per category, each with its own amount.
   const emptyPart = () => ({ key: uid(), main: null, category: null, sub: null, tags: [], amount: '' });
   const [loanTarget, setLoanTarget] = useState(null);      // a new entry that settles a loan, or starts one (src/LoanPick.js)
-  const [splitOn, setSplitOn] = useState(!!edit?.splitId);
-  const [parts, setParts] = useState(() => (edit?.splitId ? partsFromGroup(group) : [emptyPart(), emptyPart()]));
+  const splitAsked = !!route.params?.split && seed.type === 'spend' && !edit?.splitId && !seed.refundOf;   // the list's "Split" swipe: open with the split started
+  const [splitOn, setSplitOn] = useState(!!edit?.splitId || splitAsked);
+  const [parts, setParts] = useState(() => (edit?.splitId ? partsFromGroup(group)
+    : splitAsked ? [{ ...emptyPart(), main: seed.main || null, category: seed.category || null, sub: seed.sub || null, superSub: seed.superSub || null, tags: seed.tags || [] }, emptyPart()]
+    : [emptyPart(), emptyPart()]));
   const setPart = (i, patch) => setParts((ps) => ps.map((p, j) => (j === i ? { ...p, ...patch } : p)));
   const splitting = type === 'spend' && splitOn;
   // Sharing the bill with people (billSplit.js): names typed with commas, and who paid. Editing shows the whole bill.

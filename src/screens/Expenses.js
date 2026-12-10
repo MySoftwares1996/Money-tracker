@@ -71,7 +71,7 @@ import SavingsGoalsSheet from '../SavingsGoalsSheet';
 import { weekLine } from '../weekLine';
 import { SwipeRow as KitSwipeRow, StaggerItem, EmptyState, Skeleton, SkeletonList } from '../kit';
 import { useAfterInteractions } from '../HomeMotion';
-import { rowSwipeActions } from '../expensesHomeCore';
+import { rowSwipeActions, duplicateDraft, dayHeaderText, categoryDeltas } from '../expensesHomeCore';
 import { MonthSlide, IosTabFade, IconPop } from '../ExpensesMotion';
 import { SOURCES, normaliseOptions } from '../optionSources';
 import { creditSetup, cardAccountInfo, dueChoice, isBillPayment, lastStatementFor } from '../cardAccountCore';
@@ -791,6 +791,15 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
   // An entry with no category chosen groups as "Uncategorised", not "null".
   const breakdownData = useMemo(() => groupSum(spends, (r) => r.category || 'Uncategorised'), [spends]);
   const catPick = useMemo(() => selectedBreakdown(breakdownData, catSel), [breakdownData, catSel]);
+  // Insights → Categories against last month: last month's counted spends by category (the same rules as `spends`).
+  const lastMk = isAll ? null : addMonths(mk, -1);
+  const catVs = useMemo(() => {
+    if (!lastMk) return null;
+    const rows = [];
+    for (const x of scopeToMonth(txns, lastMk)) if (!x.needsReview && x.type === 'spend' && x.isExpense !== false) rows.push(ownRow(x));
+    return categoryDeltas(breakdownData, groupSum(rows, (r) => r.category || 'Uncategorised'));
+  }, [txns, lastMk, breakdownData]);
+  const catVsLabel = lastMk ? new Date(Number(lastMk.slice(0, 4)), Number(lastMk.slice(5, 7)) - 1, 1).toLocaleDateString([], { month: 'long' }) : '';
 
   // Repeating payments with their real next due date (a month after the last payment).
   const dues = useMemo(() => duesFromTxns(txns, new Date(), monthKey), [txns]);
@@ -1102,6 +1111,8 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
     const u = takePendingUndo('Expenses');
     if (u) setUndo(u);
   };
+  // Swipe "Duplicate": opens Add with a copy dated today, to change before it is saved (a long press still copies at once).
+  const duplicateTxn = (x) => navigation.navigate('AddTransaction', { prefill: duplicateDraft(x) });
   // Swipe "Not expense" / "Count as expense" on a spend: flips whether it counts (the same change the ✓ sheet makes), with an Undo.
   const flipExpense = (x) => {
     const acts = rowSwipeActions(x);
@@ -1284,7 +1295,7 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
             sections={t.ios && txnTab !== 'txns' ? [] : sections}
             keyExtractor={(x) => x.id}
             keyboardShouldPersistTaps="handled"
-            stickySectionHeadersEnabled={false}
+            stickySectionHeadersEnabled={!!t.ios}
             initialNumToRender={14}
             maxToRenderPerBatch={10}
             windowSize={7}
@@ -1306,7 +1317,7 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
                     {TXN_TABS.map(([key, lbl]) => <KitChip key={key} label={lbl} selected={txnTab === key} onPress={() => setTxnTab(key)} />)}
                   </KitChipRow>
                   {txnTab === 'cats' && (breakdownData.length
-                    ? <CategoryCards rows={breakdownData} now={!isAll && mk === monthKey() ? new Date() : null} total={spent} budgets={catBudget} onPick={openCategory} onBudget={openBudget} onCategorise={openCategory} />
+                    ? <CategoryCards rows={breakdownData} now={!isAll && mk === monthKey() ? new Date() : null} vs={catVs} vsLabel={catVsLabel} total={spent} budgets={catBudget} onPick={openCategory} onBudget={openBudget} onCategorise={openCategory} />
                     : <P dim style={{ textAlign: 'center', marginVertical: 24 }}>No spending in {periodLabel(mk)} yet.</P>)}
                   {txnTab === 'merchants' && <MerchantsList rows={merchantsRanking(txns, isAll ? undefined : mk, 50)} onPick={(name) => setMerchantOpen(name)} />}
                 </>
@@ -1316,7 +1327,7 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
                     filters={filterN + (query.trim() ? 1 : 0) + activeCountOf(multiF.spend) + activeCountOf(multiF.income)} onFilter={() => setMultiOpen(true)} onExport={exportCsv} />
                   <LookTabStrip value={txnTab} onChange={setTxnTab} />
                   {txnTab === 'cats' && (breakdownData.length
-                    ? <CategoryCards rows={breakdownData} now={!isAll && mk === monthKey() ? new Date() : null} total={spent} budgets={catBudget} onPick={openCategory} onBudget={openBudget} onCategorise={openCategory} />
+                    ? <CategoryCards rows={breakdownData} now={!isAll && mk === monthKey() ? new Date() : null} vs={catVs} vsLabel={catVsLabel} total={spent} budgets={catBudget} onPick={openCategory} onBudget={openBudget} onCategorise={openCategory} />
                     : <P dim style={{ textAlign: 'center', marginVertical: 24 }}>No spending in {periodLabel(mk)} yet.</P>)}
                   {txnTab === 'merchants' && <MerchantsList rows={merchantsRanking(txns, isAll ? undefined : mk, 50)} onPick={(name) => setMerchantOpen(name)} />}
                 </>
@@ -1401,18 +1412,19 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
               </>)}
             </View>}
             renderSectionHeader={({ section: day }) => (day.byAmount ? null : t.ledger ? (
-              <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, paddingHorizontal: 16 }}>
+              <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 2, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 4, backgroundColor: t.bg }}>
                 <Text accessibilityRole="header" style={{ color: L.secondary, fontSize: t.fs(10.5), fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase' }}>
                   {day.label}{day.spent > 0 && <Text style={{ color: L.ink, fontVariant: ['tabular-nums'] }}>{` · ${inr(day.spent)}`}</Text>}
                 </Text>
                 {day.notCounted > 0 && <Text style={{ color: L.secondary, fontSize: t.fs(10.5), textDecorationLine: 'line-through' }}>{inr(day.notCounted)}</Text>}
               </Row>
             ) : t.chat ? (
-              <Text accessibilityRole="header" style={{ color: t.iosTok.blue, fontSize: t.fs(13), fontWeight: '600', marginBottom: 5, marginTop: 6, paddingHorizontal: 16 }}>{`${tr(dayHeading(day))}${day.spent > 0 ? ` · ${inr(day.spent)}` : ''}`}</Text>
+              <Text accessibilityRole="header" style={{ color: t.iosTok.blue, fontSize: t.fs(13), fontWeight: '600', marginBottom: 1, paddingTop: 6, paddingBottom: 4, paddingHorizontal: 16, backgroundColor: t.bg }}>{`${tr(dayHeading(day))}${day.spent > 0 ? ` · ${inr(day.spent)}` : ''}`}</Text>
             ) : (
-              <Row style={{ justifyContent: 'space-between', marginBottom: 6, paddingHorizontal: 16 }}>
+              <Row style={{ justifyContent: 'space-between', marginBottom: 2, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 4, backgroundColor: t.bg }}>
                 <Small style={{ fontWeight: t.ios ? '400' : '700', color: t.ios ? t.iosTok.secondary : K.dim, letterSpacing: t.ios ? 0 : 0.6, textTransform: 'uppercase' }}>{day.label}</Small>
                 <Row style={{ alignItems: 'center', gap: 8 }}>
+                  {t.ios && <Small style={{ color: t.iosTok.secondary }}>{dayHeaderText(day)}</Small>}
                   {day.notCounted > 0 && <Small style={{ textDecorationLine: 'line-through' }}>{inr(day.notCounted)}</Small>}
                   {day.spent > 0 && <Small>−{inr(day.spent)}</Small>}
                 </Row>
@@ -1432,7 +1444,11 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
                       <StaggerItem index={index}>
                         {acts.canDelete ? (
                           <KitSwipeRow label={rowTitle(x)} actionLabel="Delete" tone="bad" separator={false} last onCommit={() => deleteOne(x)}
-                            secondary={acts.notExpense ? { actionLabel: acts.notExpenseWord, tone: 'plain', onPress: () => flipExpense(x) } : { actionLabel: 'Copy', tone: 'blue', onPress: () => copyToToday(x) }}>
+                            secondary={[
+                              { actionLabel: 'Duplicate', tone: 'blue', onPress: () => duplicateTxn(x) },
+                              acts.canSplit && { actionLabel: 'Split', tone: 'good', onPress: () => navigation.navigate('AddTransaction', { edit: x, split: true }) },
+                              acts.notExpense && { actionLabel: acts.notExpenseWord, tone: 'plain', onPress: () => flipExpense(x) },
+                            ]}>
                             {row}
                           </KitSwipeRow>
                         ) : row}
@@ -1817,7 +1833,7 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
               {t.ios && insightTab === 'categories' && (
                 <>
                   <ExpensesRing rows={catPick.rows} total={catPick.total} label={catPick.count ? trf('{n} selected', { n: catPick.count }) : periodLabel(mk)} />
-                  <CategoryCards rows={breakdownData} now={!isAll && mk === monthKey() ? new Date() : null} total={spent} budgets={catBudget} onPick={openCategory} onBudget={openBudget} onCategorise={openCategory} selected={catSel} onToggle={(l) => setCatSel((c) => toggleLabel(c, l))} />
+                  <CategoryCards rows={breakdownData} now={!isAll && mk === monthKey() ? new Date() : null} vs={catVs} vsLabel={catVsLabel} total={spent} budgets={catBudget} onPick={openCategory} onBudget={openBudget} onCategorise={openCategory} selected={catSel} onToggle={(l) => setCatSel((c) => toggleLabel(c, l))} />
                   <IosGroup><IosRow title="Month overview" subtitle="The summary, planning and recent entries of the month" onPress={() => setActiveTab('dashboard')} /></IosGroup>
                 </>
               )}

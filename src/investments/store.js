@@ -181,6 +181,11 @@ export function StoreProvider({ children }) {
     setState((s) => ({ ...s, settings: { ...s.settings, [key]: value, ratesUpdated: today() } }));
   }, []);
 
+  // A plain setting (e.g. allocation targets): no "rates updated" stamp.
+  const setSetting = useCallback((key, value) => {
+    setState((s) => ({ ...s, settings: { ...s.settings, [key]: value } }));
+  }, []);
+
   const replaceAll = useCallback((next) => setState(normalize(next)), []);
 
   // Record a buy / SIP / sell and apply it to the holding. Returns { error } or { transaction }.
@@ -206,8 +211,8 @@ export function StoreProvider({ children }) {
   }, [replaceAll]);
 
   const value = useMemo(() => ({
-    state, prefs, ready, saveError, setPrefs, saveItem, patchItem, deleteItem, setRate, replaceAll, addEntry, refresh,
-  }), [state, prefs, ready, saveError, saveItem, patchItem, deleteItem, setRate, replaceAll, addEntry, refresh]);
+    state, prefs, ready, saveError, setPrefs, saveItem, patchItem, deleteItem, setRate, setSetting, replaceAll, addEntry, refresh,
+  }), [state, prefs, ready, saveError, saveItem, patchItem, deleteItem, setRate, setSetting, replaceAll, addEntry, refresh]);
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }

@@ -10,7 +10,7 @@ import { inr, monthLabel } from './store';
 import { iconFor } from './categoryIcons';
 import { useExpensesLook, LookCard, DarkButton } from './expensesLook';
 import { useCountUp } from './iosMotion';
-import { INSIGHT_TABS, barHeights, paceTag, monthEndGuess } from './expensesHomeCore';
+import { INSIGHT_TABS, barHeights, paceTag, monthEndGuess, deltaTag } from './expensesHomeCore';
 import { StaggerItem } from './kit';
 import { blend } from './theme';
 import { GrowBar, GrowColumn } from './ExpensesMotion';
@@ -52,12 +52,24 @@ function Mark({ children, L, t }) {
 }
 
 /** The categories as one list card: icon, name, share, a thin bar, the amount; "Categorise ›" (no category yet) or "Set budget ›" (no budget yet) under it. */
-export function CategoryCards({ rows = [], total = 0, budgets = {}, onPick, onBudget, onCategorise, selected = [], onToggle, now = null }) {
+export function CategoryCards({ rows = [], total = 0, budgets = {}, onPick, onBudget, onCategorise, selected = [], onToggle, now = null, vs = null, vsLabel = '' }) {
   const t = useTheme();
   const L = useExpensesLook();
   if (!rows.length) return null;
+  const up = (n) => (n > 0 ? L.danger || L.blue : L.moneyIn || L.blue);
   return (
     <LookCard style={{ paddingHorizontal: 12 }}>
+      {/* Against last month: the total's change in rupees (and %), then the category that rose the most. */}
+      {!!vs && vs.last > 0 && (
+        <View style={{ paddingTop: 8, paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: L.hair }}>
+          <Text style={{ color: L.secondary, fontSize: t.fs(12) }}>
+            {trf('vs {month}', { month: vsLabel })}{': '}
+            <Text style={{ color: vs.diff ? up(vs.diff) : L.secondary, fontWeight: '700' }}>{vs.diff ? `${vs.diff > 0 ? '▲' : '▼'} ${inr(Math.abs(vs.diff))}${vs.pct != null ? ` (${vs.pct > 0 ? '+' : ''}${vs.pct}%)` : ''}` : tr('the same')}</Text>
+            {`  ·  ${trf('{month} was {amt}', { month: vsLabel, amt: inr(vs.last) })}`}
+          </Text>
+          {!!vs.jump && <Text style={{ color: L.ink, fontSize: t.fs(12), marginTop: 3 }}>{trf('Biggest jump: {cat} ▲ {amt}', { cat: vs.jump.label, amt: inr(vs.jump.diff) })}</Text>}
+        </View>
+      )}
       {rows.map((r, rowIndex) => {
         const pct = total > 0 ? Math.round((Number(r.value) / total) * 100) : 0;
         const none = r.label === 'Uncategorised';
@@ -81,10 +93,22 @@ export function CategoryCards({ rows = [], total = 0, budgets = {}, onPick, onBu
                     <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
                       <Text numberOfLines={1} style={{ color: L.ink, fontSize: t.fs(14), fontWeight: '700', flexShrink: 1 }}>{r.label}</Text>
                       <Text style={{ color: L.secondary, fontSize: t.fs(11), marginLeft: 6, flexShrink: 0 }}>{`${pct}%`}</Text>
+                      {(() => {
+                        const dt = vs ? deltaTag(vs.by[r.label], inr) : null;
+                        return dt ? <Text numberOfLines={1} style={{ color: dt.tone === 'bad' ? L.danger || L.blue : L.moneyIn || L.blue, fontSize: t.fs(10.5), fontWeight: '700', marginLeft: 6, flexShrink: 0 }}>{dt.text === 'new' ? tr('new') : dt.text}</Text> : null;
+                      })()}
                     </View>
                     <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 3 }}>
                       <View style={{ flex: 1 }}>
                         <GrowBar index={rowIndex} height={4} track={L.track} color={cap && Number(r.value) > cap ? L.danger || L.blue : L.blue} share={Math.max(2, Math.min(100, cap ? Math.round((Number(r.value) / cap) * 100) : pct)) / 100} />
+                        {(() => {
+                          // Last month's amount as a small tick on the same scale as the bar.
+                          const lm = vs && vs.by[r.label] ? vs.by[r.label].last : 0;
+                          const scale = cap || total;
+                          if (!lm || !(scale > 0)) return null;
+                          const at = Math.max(1, Math.min(99, Math.round((lm / scale) * 100)));
+                          return <View accessible={false} style={{ position: 'absolute', left: `${at}%`, top: -3, width: 2, height: 10, borderRadius: 1, backgroundColor: L.ink, opacity: 0.55 }} />;
+                        })()}
                       </View>
                       {!!cap && <Text numberOfLines={1} style={{ color: L.secondary, fontSize: t.fs(10.5), marginLeft: 6 }}>{trf('budget {amt}', { amt: inr(cap) })}</Text>}
                     </View>
