@@ -24,7 +24,7 @@ import { tr, trf } from './i18n';
 import { inr } from './store';
 import { loansView, rowWords } from './loansView';
 import { ledger, makeLoan, rateText, reminderMessage, paymentsWithIds, dmy, REMIND_TONES, remindedAgo } from './loanCore';
-import { saveLoan, deleteLoan, addPayment, dropPayment, setClosed, markReminded } from './loanActions';
+import { saveLoan, deleteLoan, addPayment, dropPayment, setClosed, markReminded, unlinkedLoanEntries, loansFromEntries } from './loanActions';
 import { dayKeyOf, parseKey } from './screenTimeCore';
 
 const TABS = [['overview', 'Overview'], ['receivables', 'Receivables'], ['payables', 'Payables'], ['transactions', 'Transactions']];
@@ -149,6 +149,19 @@ export default function LoansSheet({ visible, onClose, data, update, inline = fa
   const led = loan ? ledger(makeLoan(loan, loan.id), todayKey) : null;
 
   const save = (fn) => update((db) => fn(db));
+  // Entries in "Loan given" / "Loan" that are not in Loans yet, offered on Overview and Receivables (src/loanActions.js).
+  const unlinkedBanner = () => {
+    const n = unlinkedLoanEntries(data).length;
+    if (!n) return null;
+    return (
+      <View style={{ backgroundColor: blend(k.icons.orange, 0.14, k.group), borderRadius: 14, padding: 12, marginBottom: 10 }}>
+        <Text style={{ color: k.label, fontSize: t.fs(14), fontWeight: '700' }}>{trf(n === 1 ? '{n} entry in Loan given is not in Loans' : '{n} entries in Loan given are not in Loans', { n })}</Text>
+        <Text style={{ color: k.secondary, fontSize: t.fs(12), marginVertical: 4 }}>{tr('Add them here so they count in who owes you. Each stays in the same account on the same day.')}</Text>
+        <ChipRow wrap><Chip tone="good" label="Add to Loans" onPress={() => saveWithUndo((db) => loansFromEntries(db).db, trf('Added {n} to Loans', { n }))} /></ChipRow>
+      </View>
+    );
+  };
+
   const undo = useUndo();
   // A removal happens at once and can be undone for a few seconds (the loans and the accounts come back as they were).
   const saveWithUndo = (fn, message) => {
@@ -187,6 +200,7 @@ export default function LoansSheet({ visible, onClose, data, update, inline = fa
             <Hero big={{ label: 'Net position', value: `${T.net < 0 ? '−' : ''}${inr(Math.abs(T.net))}` }} bigColour={T.net < 0 ? H.over : H.live}
               sub={T.net < 0 ? trf('You owe {amt} more than you are owed.', { amt: inr(Math.abs(T.net)) }) : T.net > 0 ? trf('You are owed {amt} more than you owe.', { amt: inr(T.net) }) : tr('Even.')}
               cells={[{ label: tr('I will get'), value: inr(T.get), colour: H.live }, { label: tr('I have to pay'), value: inr(T.pay), colour: H.over }]} />
+            {unlinkedBanner()}
             {v.dueSoon.length > 0 && (<><Head title="Due soon" /><Card>{v.dueSoon.slice(0, 5).map((r, i) => <Row key={r.id} r={r} first={!i} index={i} onOpen={setOpenId} onPay={startPay} />)}</Card></>)}
             {v.whoOwes.length > 0 && (<><Head title="Who owes you" /><Card><Bars list={v.whoOwes.map((x) => ({ ...x, label: `👤 ${x.label}` }))} colour={k.green} /></Card></>)}
             {v.youOwe.length > 0 && (<><Head title="You owe" /><Card><Bars list={v.youOwe.slice(0, 8).map((x) => ({ ...x, label: `${bankMark(x.label, 'credit card').bg ? '💳' : '👤'} ${x.label}` }))} colour={k.red} /></Card></>)}
@@ -212,6 +226,7 @@ export default function LoansSheet({ visible, onClose, data, update, inline = fa
         {tab === 'receivables' && (
           <>
             <Hero big={{ label: 'I will get', value: inr(T.get), }} bigColour={H.live} sub={trf(T.people === 1 ? '{n} person owes you' : '{n} people owe you', { n: T.people })} />
+            {unlinkedBanner()}
             {v.receivable.length ? <Card>{v.receivable.map((r, i) => <Row key={`${r.kind}${r.id || r.person}${i}`} r={r} first={!i} index={i} onOpen={setOpenId} onPay={startPay} />)}</Card> : <Text style={{ color: k.secondary, textAlign: 'center', marginVertical: 20 }}>{tr('Nobody owes you. Tap ＋ I gave to add money you lent.')}</Text>}
           </>
         )}

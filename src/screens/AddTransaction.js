@@ -25,7 +25,7 @@ import { usualEntries } from '../usualEntries';
 import CategoryPathSheet, { pathText } from '../CategoryPathSheet';
 import { dayKeyOf } from '../screenTimeCore';
 import { adoptEntry } from '../repayMatch';
-import { saveLoan } from '../loanActions';
+import { saveLoan, loanFromEntry, entryLoanDir } from '../loanActions';
 import { deleteFile } from '../attachments';
 import { SOURCES, isRetired } from '../optionSources';
 import { useTheme, blend, BRAND, keyboardLook } from '../theme';
@@ -822,6 +822,21 @@ function AddTransactionForm({ navigation, route }) {
 
             {/* Someone paying back: match this entry to a loan or a shared bill (src/RepayMatchSheet.js). */}
             {!!edit && !edit.link && !edit.splitId && (type === 'income' || type === 'spend' || (type === 'transfer' && !!edit.account !== !!edit.toAccount)) && <RepayMatch txn={edit} onLeave={() => navigation.goBack()} />}
+
+            {/* An existing entry in "Loan given" (or "Loan") that is not in Loans yet: add it there (src/loanActions.js loanFromEntry). */}
+            {!!edit && entryLoanDir({ ...edit, type, category }) && (
+              <IosGroup style={tight}>
+                <IosRow title={tr(type === 'income' ? 'Is this money you borrowed?' : 'Is this money you lent?')} subtitle={tr('Add it to Loans so it shows under Receivables and payments can be tracked. The entry stays in the same account.')}
+                  right={<Text style={{ color: t.iosTok.blue, fontSize: t.fs(15), fontWeight: '600' }}>{tr('Add to Loans')} ›</Text>}
+                  onPress={() => {
+                    const r = loanFromEntry(data, edit.id);
+                    if (r.error) return alertTr('Cannot add to Loans', r.error);
+                    update(() => r.db);
+                    done.current = true;
+                    navigation.replace('Loans', { at: Date.now() });
+                  }} a11y={{ label: tr('Add to Loans') }} />
+              </IosGroup>
+            )}
 
             {/* 5. PAYMENT */}
             {!folded && <IosGroup style={tight}>
