@@ -304,7 +304,7 @@ export function coreOf(data) {
  * as saved, so the next save writes it again instead of treating the disk as up to date for ever.
  * `isBlocked` stops all writing (data that could not be read must not be overwritten with empty defaults).
  */
-export function createSaver({ slices = SLICES, core = coreOf, write = (w) => writeStored(w), isBlocked = () => false, onError = () => {} } = {}) {
+export function createSaver({ slices = SLICES, core = coreOf, write = (w) => writeStored(w), isBlocked = () => false, onError = () => {}, onSaved = () => {} } = {}) {
   const last = {};
   let lastCore = '';
   let chain = Promise.resolve();
@@ -327,6 +327,7 @@ export function createSaver({ slices = SLICES, core = coreOf, write = (w) => wri
     if (!writes.length) return;
     try {
       await write(writes);
+      onSaved();
     } catch (e) {
       onError(e);
       for (const [key] of writes) {
@@ -625,3 +626,9 @@ export function hasAnyData(db) {
   );
 }
 
+
+/** How long to wait before trying a failed save again: 2, 4, 8 and 15 s for the 1st to 4th failure in a row, then null (stop). Pure. */
+export function saveRetryDelay(failures = 0) {
+  const steps = [2000, 4000, 8000, 15000];
+  return failures >= 0 && failures < steps.length ? steps[failures] : null;
+}

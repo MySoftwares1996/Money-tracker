@@ -183,6 +183,14 @@ class Doc {
     if (!(v instanceof Ref)) return v;
     const key = String(v.n);
     if (this.cache.has(key)) return this.cache.get(key);
+    // A damaged file whose object points back at itself (e.g. its /Length is itself) would recurse until the stack ran out.
+    if (!this.reading) this.reading = new Set();
+    if (this.reading.has(key)) return null;
+    this.reading.add(key);
+    try { return this.read(key); } finally { this.reading.delete(key); }
+  }
+
+  read(key) {
     const o = this.objs.get(key);
     let out = null;
     if (o && 'value' in o) out = o.value;
@@ -222,11 +230,15 @@ class Doc {
   pages() {
     const trailerRoot = this.findRoot();
     const out = [];
-    const walk = (node, inherited) => {
+    const seen = new Set();
+    const walk = (node, inherited, depth = 0) => {
+      // A page tree that loops back on itself (Kids naming a parent) or is absurdly deep is cut off, not followed for ever.
+      if (depth > 64 || out.length > 2000) return;
+      if (node instanceof Ref) { if (seen.has(node.n)) return; seen.add(node.n); }
       const n = this.get(node);
       if (!n || typeof n !== 'object') return;
       const res = n.Resources != null ? n.Resources : inherited;
-      if (n.Kids) { for (const k of this.get(n.Kids) || []) walk(k, res); return; }
+      if (n.Kids) { for (const k of this.get(n.Kids) || []) walk(k, res, depth + 1); return; }
       out.push({ node: n, resources: this.get(res) || {} });
     };
     const root = this.get(trailerRoot);

@@ -1,7 +1,8 @@
 import React, { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
 import { quiet } from './errorLog';
-import { AppState } from 'react-native';
-import { KEY, DEFAULT_DB, SLICES, coreOf, assemble, loadAll, deepMerge, writeStored, createSaver } from './storeCore';
+import { tr } from './i18n';
+import { AppState, ToastAndroid, Platform } from 'react-native';
+import { KEY, DEFAULT_DB, SLICES, coreOf, assemble, loadAll, deepMerge, writeStored, createSaver, saveRetryDelay } from './storeCore';
 import { normaliseOptions } from './optionSources';
 import { linkAll, withLinks } from './links';
 import { LoadFailed } from './ErrorBoundary';
@@ -30,8 +31,29 @@ export function StoreProvider({ children }) {
   const loadFailed = useRef(false);
   const [loadError, setLoadError] = useState(null);
   const saver = useRef(null);
+  // A save that fails (storage busy or full) is tried again by itself a few times, sooner rather than at the next edit, and the
+  // person is told once, so a change is not lost quietly when the app is closed straight after.
+  const retry = useRef({ n: 0, timer: null });
   if (!saver.current) {
-    saver.current = createSaver({ isBlocked: () => loadFailed.current, onError: (e) => console.warn('Save failed', e?.message) });
+    saver.current = createSaver({
+      isBlocked: () => loadFailed.current,
+      onSaved: () => {
+        const r = retry.current;
+        if (r.n > 0 && Platform.OS === 'android') ToastAndroid.show(tr('Saved'), ToastAndroid.SHORT);
+        r.n = 0; if (r.timer) { clearTimeout(r.timer); r.timer = null; }
+      },
+      onError: (e) => {
+        console.warn('Save failed', e?.message);
+        quiet('store')(e);
+        const r = retry.current;
+        const wait = saveRetryDelay(r.n);
+        if (wait == null) { if (Platform.OS === 'android') ToastAndroid.show(tr('Could not save your last change. It will be saved with the next one.'), ToastAndroid.LONG); r.n = 0; return; }
+        if (r.n === 0 && Platform.OS === 'android') ToastAndroid.show(tr('Could not save. Trying again…'), ToastAndroid.SHORT);
+        r.n += 1;
+        if (r.timer) clearTimeout(r.timer);
+        r.timer = setTimeout(() => { r.timer = null; saver.current.save(dataRef.current); }, wait);
+      },
+    });
   }
 
   const [, setCrash] = useState(null);
