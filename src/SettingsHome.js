@@ -154,7 +154,7 @@ export default function SettingsHome({ data, mk, isAll, monthName, budget, revie
   const remember = (key) => setRecent((cur) => { const next = pushRecent(cur, key); AsyncStorage.setItem(RECENT_KEY, JSON.stringify(next)).catch(() => {}); return next; });
   const openEntry = (e) => { remember(e.key); setQ(''); if (e.onPress) e.onPress(); };
   const found = query ? searchSettings(index.map((e) => ({ ...e, title: tr(e.title) })), query) : [];
-  const recentShown = recentEntries(index, recent);
+  const recentShown = recentEntries(index, recent).filter((e) => !!e.onPress);   // a chip opens its setting: on/off rows are switched in their own place
 
   const rowsOf = (key) => groups.find((g) => g.key === key)?.rows || [];
   const places = plan ? placesOf(plan) : { phone: false, drive: false };
@@ -238,7 +238,7 @@ export default function SettingsHome({ data, mk, isAll, monthName, budget, revie
           {found.map((r) => (
             <IosRow key={r.key} compact icon={r.icon} tint={r.tint || 'blue'} title={r.title} subtitle={`${tr('In')} ${r.where.split(' › ').map(tr).join(' › ')}`}
               value={r.value} valueColor={r.valueColor} destructive={r.destructive}
-              switchValue={r.switchValue} onSwitch={r.onSwitch ? (v) => { remember(r.key); r.onSwitch(v); } : undefined}
+              switchValue={r.switchValue} onSwitch={r.onSwitch}
               onPress={r.onPress ? () => openEntry(r) : undefined} />
           ))}
         </IosGroup>

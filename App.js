@@ -21,6 +21,7 @@ import { runExpenseChores } from './src/expenseChores';
 import { smsReaderAvailableNow, captureNow, SMS_POLL_MS } from './src/smsCapture';
 import { loadStoreFlavor } from './src/storeFlavor';
 import { syncDeliveryReminders } from './src/deliveryNotify';
+import { syncCardDueReminders, cardDueSignature } from './src/cardDueNotify';
 import { backUpIfDue, ensureBackgroundBackup } from './src/autoBackup';
 import { takeDeliveryAnswers } from './src/deliveryAnswers';
 import { applyAnswers } from './src/deliveryCore';
@@ -84,6 +85,15 @@ function Root() {
     if (!ready) return undefined;
     return startup.schedule('deliveryReminders', () => syncDeliveryReminders(data.deliveries, data.settings?.ringtones?.attendance || 'default').catch(quiet('App')), 2500);
   }, [ready, data.deliveries?.items, data.deliveries?.marks, data.deliveries?.quiet, data.settings?.ringtones]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Credit card bills (src/cardDueNotify.js): reminders 3, 2 and 1 days before the due day and on it (the day before rings as an alarm).
+  // Booked again only when a card's dates or what is owed on it change, so a paid bill stops reminding.
+  const cardDay = new Date().toDateString();   // a new day can start the next bill's reminders
+  const cardSig = React.useMemo(() => (ready ? `${cardDay}|${cardDueSignature(data.expenses)}` : ''), [ready, data.expenses, cardDay]);
+  useEffect(() => {
+    if (!ready) return undefined;
+    return startup.schedule('cardDueReminders', () => syncCardDueReminders(latestData.current.expenses, latestData.current.settings?.ringtones?.attendance || 'default').catch(quiet('App')), 4200);
+  }, [ready, cardSig]); // eslint-disable-line react-hooks/exhaustive-deps -- latestData is a ref
 
   // Automatic backup (src/autoBackup.js): when the app opens or comes back to the front, a backup is made if the plan says it is due; the phone
   // is also asked to run it in the background. The whole app is saved, read back and checked before older copies are removed.

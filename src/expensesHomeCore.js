@@ -420,3 +420,19 @@ export function deltaTag(d, inr = (n) => String(n)) {
   if (!d.last) return { text: 'new', tone: 'bad' };
   return d.diff > 0 ? { text: `▲ ${inr(d.diff)}`, tone: 'bad' } : { text: `▼ ${inr(-d.diff)}`, tone: 'good' };
 }
+
+/** Whether an entry's date falls on day 1..`upTo` of its month (`upTo` 0 = any day): last month "to the same date". Pure. */
+export function sameDaysSoFar(at, upTo = 0) {
+  if (!upTo) return true;
+  const d = new Date(at);
+  return !Number.isNaN(d.getTime()) && d.getDate() <= upTo;
+}
+
+/** "November" for a whole month, or "1–12 Nov" for last month up to today's date (`upTo`, clamped to the month's length). Pure. */
+export function vsMonthLabel(mk, upTo = 0) {
+  const y = Number(String(mk).slice(0, 4)); const m = Number(String(mk).slice(5, 7)) - 1;
+  const first = new Date(y, m, 1);
+  if (!upTo) return first.toLocaleDateString('en-GB', { month: 'long' });
+  const last = new Date(y, m + 1, 0).getDate();
+  return `1–${Math.min(upTo, last)} ${first.toLocaleDateString('en-GB', { month: 'short' })}`;
+}

@@ -46,8 +46,8 @@ export default function SwipeRow({ children, onCommit, label, actionLabel = 'Del
   const secW = many ? 70 : SWIPE.reveal + 4;
   const mainW = wide ? (many ? 74 : SWIPE.reveal + 4) : SWIPE.reveal + 12;
   const reveal = wide ? mainW + secW * secs.length : SWIPE.reveal;
-  const geo = useRef({ wide, reveal });
-  geo.current = { wide, reveal };
+  const geo = useRef({ wide, reveal, many });
+  geo.current = { wide, reveal, many };
   const planRef = useRef(plan);
   planRef.current = plan;
   useEffect(() => () => { x.stopAnimation(); fold.stopAnimation(); }, [x, fold]);
@@ -73,7 +73,7 @@ export default function SwipeRow({ children, onCommit, label, actionLabel = 'Del
     onPanResponderMove: (_, g) => x.setValue(swipeX(base.current, g.dx, { max: geo.current.wide ? geo.current.reveal + 90 : SWIPE.max })),
     onPanResponderRelease: (_, g) => {
       const o = geo.current;
-      const end = swipeEnd(swipeX(base.current, g.dx, { max: o.wide ? o.reveal + 90 : SWIPE.max }), g.vx, { reveal: o.reveal, commit: o.wide ? o.reveal + 70 : SWIPE.commit });
+      const end = swipeEnd(swipeX(base.current, g.dx, { max: o.wide ? o.reveal + 90 : SWIPE.max }), g.vx, { reveal: o.reveal, commit: o.wide ? o.reveal + (o.many ? 40 : 70) : SWIPE.commit });
       if (end === 'commit') commitRef.current();
       else snap(swipeRest(end, { reveal: o.reveal }));
     },

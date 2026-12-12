@@ -72,7 +72,7 @@ import SavingsGoalsSheet from '../SavingsGoalsSheet';
 import { weekLine } from '../weekLine';
 import { SwipeRow as KitSwipeRow, StaggerItem, EmptyState, Skeleton, SkeletonList } from '../kit';
 import { useAfterInteractions } from '../HomeMotion';
-import { rowSwipeActions, duplicateDraft, dayHeaderText, categoryDeltas } from '../expensesHomeCore';
+import { rowSwipeActions, duplicateDraft, dayHeaderText, categoryDeltas, sameDaysSoFar, vsMonthLabel } from '../expensesHomeCore';
 import { MonthSlide, IosTabFade, IconPop } from '../ExpensesMotion';
 import { SOURCES, normaliseOptions } from '../optionSources';
 import { creditSetup, cardAccountInfo, dueChoice, isBillPayment, lastStatementFor } from '../cardAccountCore';
@@ -798,10 +798,12 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
   const catVs = useMemo(() => {
     if (!lastMk) return null;
     const rows = [];
-    for (const x of scopeToMonth(txns, lastMk)) if (!x.needsReview && x.type === 'spend' && x.isExpense !== false) rows.push(ownRow(x));
+    // This month is compared with the same days of last month (1st to today's date), not with the whole of it.
+    const upTo = isCurrent ? new Date().getDate() : 0;
+    for (const x of scopeToMonth(txns, lastMk)) if (!x.needsReview && x.type === 'spend' && x.isExpense !== false && sameDaysSoFar(x.at, upTo)) rows.push(ownRow(x));
     return categoryDeltas(breakdownData, groupSum(rows, (r) => r.category || 'Uncategorised'));
-  }, [txns, lastMk, breakdownData]);
-  const catVsLabel = lastMk ? new Date(Number(lastMk.slice(0, 4)), Number(lastMk.slice(5, 7)) - 1, 1).toLocaleDateString([], { month: 'long' }) : '';
+  }, [txns, lastMk, breakdownData, isCurrent]);
+  const catVsLabel = lastMk ? vsMonthLabel(lastMk, isCurrent ? new Date().getDate() : 0) : '';
 
   // Repeating payments with their real next due date (a month after the last payment).
   const dues = useMemo(() => duesFromTxns(txns, new Date(), monthKey), [txns]);
