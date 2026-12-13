@@ -52,6 +52,8 @@ export default function FilterTabMulti({ txns, accounts = [], renderRow, period,
   };
   const single = (field) => field === 'date' || field === 'sort';
   const active = activeCountOf(f) > 0;
+  const clearField = (field) => setF({ [field]: emptySide()[field] });
+  const clearAll = () => setAll((cur) => ({ ...cur, [side]: emptySide() }));
   const isSpend = side === 'spend';
 
   const open = picking;
@@ -81,10 +83,26 @@ export default function FilterTabMulti({ txns, accounts = [], renderRow, period,
                 {single(field) ? (set ? val : tr(TITLES[field])) : tr(TITLES[field])}
                 {!single(field) && set ? <Text style={{ fontWeight: '400' }}>{`: ${val}`}</Text> : null}
               </Text>
-              <Text style={{ color: set ? k.blue : k.secondary, fontSize: t.fs(11) }}>▾</Text>
+              {set ? (
+                // A set filter clears with its own ✕ (the chip itself still opens the list).
+                <Pressable accessibilityRole="button" accessibilityLabel={`${tr('Clear')} ${tr(TITLES[field])}`} onPress={() => clearField(field)} hitSlop={{ top: 8, bottom: 8, left: 6, right: 8 }}
+                  style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: k.blue, alignItems: 'center', justifyContent: 'center', marginLeft: 1 }}>
+                  <Text style={{ color: k.onBlue, fontSize: t.fs(10.5), fontWeight: '800', lineHeight: t.fs(12) }}>✕</Text>
+                </Pressable>
+              ) : <Text style={{ color: k.secondary, fontSize: t.fs(11) }}>▾</Text>}
             </Pressable>
           );
         })}
+        {active && (
+          // Every filter of this side off at once, right with the filters (not only under the totals).
+          <Pressable accessibilityRole="button" accessibilityLabel={trf('Clear all {n} filters', { n: activeCountOf(f) })} onPress={clearAll} hitSlop={{ top: 7, bottom: 7 }}
+            style={{ height: 30, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11, borderRadius: 15, backgroundColor: blend(k.red, 0.12, k.group) }}>
+            <Text style={{ color: k.red, fontSize: t.fs(13), fontWeight: '600' }}>{`✕ ${tr('Clear filters')}`}</Text>
+            <View style={{ minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 5, backgroundColor: k.red, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ color: k.onBlue, fontSize: t.fs(11), fontWeight: '800' }}>{String(activeCountOf(f))}</Text>
+            </View>
+          </Pressable>
+        )}
       </View>
 
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', ...panel(t), paddingHorizontal: 12, paddingVertical: 7, marginTop: 6 }}>
@@ -101,7 +119,7 @@ export default function FilterTabMulti({ txns, accounts = [], renderRow, period,
         <Text style={{ color: k.secondary, fontSize: t.fs(12), textAlign: 'center', marginTop: 6 }}>{tr('Spent leaves out')} {inr(result.notCounted)} {tr('marked')} {tr('Not counted')}.</Text>
       )}
       {active && (
-        <Pressable accessibilityRole="button" onPress={() => setAll((cur) => ({ ...cur, [side]: emptySide() }))} style={{ alignItems: 'center', paddingVertical: 12 }}>
+        <Pressable accessibilityRole="button" onPress={clearAll} style={{ alignItems: 'center', paddingVertical: 12 }}>
           <Text style={{ color: k.blue, fontWeight: '600', fontSize: t.fs(15) }}>{tr('Clear all')}</Text>
         </Pressable>
       )}
