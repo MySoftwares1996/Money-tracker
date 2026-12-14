@@ -8,6 +8,7 @@
  *   metals  -> settings goldRate / silverRate / platinumRate (rupees per gram of pure metal)
  */
 const M = require('./marketPrices');
+const { isoDate } = require('./format');   // the phone's own date: toISOString() is UTC, so before 5:30 am in India it gave yesterday
 
 /** A screen title glued on by an older import ("f Investment details HDFC Mid Cap …") is not part of the name. */
 const cleanScheme = (n) => String(n || '').replace(/^\W*(?:[A-Za-z]\s+)?(?:holding|investment|fund|scheme|folio)\s+details\s*/i, '').trim();
@@ -28,7 +29,7 @@ async function inBatches(list, size, fn) {
 }
 
 /** which: any of 'stocks', 'mf', 'metals'. Resolves to { patches, settings, updated, failed, skipped }. */
-async function refreshPrices(state, { which = ['stocks', 'mf', 'metals'], fetchFn, today = new Date().toISOString().slice(0, 10) } = {}) {
+async function refreshPrices(state, { which = ['stocks', 'mf', 'metals'], fetchFn, today = isoDate(new Date()) } = {}) {
   const patches = []; const failed = []; let updated = 0; let settings = null;
 
   const stale = [];
