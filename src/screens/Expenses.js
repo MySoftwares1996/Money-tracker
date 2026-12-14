@@ -81,7 +81,7 @@ import { Chip as KitChip, ChipRow as KitChipRow } from '../kit/Chip';
 import { filterTxns, isEmptyFilter, isExcluded, filterByCounting, countSplit, ALL_MONTHS, scopeToMonth, monthsWithTxns, accountSummaries, splitForDelete } from '../expenseFilter';
 import { BarChart, ProgressBar, PALETTE } from '../charts';
 import { useTheme, blend, BRAND, BENTO, keyboardLook } from '../theme';
-import { iconFor, plainName, withIcon, entrySymbol } from '../categoryIcons';
+import { iconFor, plainName, withIcon, entrySymbol, categoryTint } from '../categoryIcons';
 import { useStore, monthKey, addMonths, monthLabel, inr, uid } from '../store';
 import { budgetUsage, duesFromTxns, dueLabel, parseAmountInput, compareMonths, mainPcts, splitBudget, savingsLedger, isSavingsMain, spendPlan } from '../expenseInsights';
 import { useFocusEffect } from '@react-navigation/native';
@@ -267,6 +267,9 @@ const TxnRow = React.memo(function TxnRow({ x, first, onPress, onLongPress, show
     const arrow = x.type === 'transfer' ? '⇄' : isIn ? '↙' : '↗';
     const arrowColour = x.type === 'transfer' ? L.secondary : isIn ? L.moneyIn : L.blue;
     const symbol = entrySymbol(x);     // the sub-category's (else the category's) symbol where the arrow was
+    // Each category's icon sits on its own soft colour (the same colour every time), so a list reads at a glance; transfers stay grey.
+    const tintKey = x.type === 'transfer' ? null : categoryTint(x.category || x.main);
+    const tintBg = tintKey && k.icons && k.icons[tintKey] ? blend(k.icons[tintKey], k.dark ? 0.26 : 0.16, k.group) : L.chip;
     const metaLine = [
       refund ? `${tr('Refund')} · ${x.category || tr('the payment')}` : x.type === 'transfer' ? tr(isBillPayment(x, ROW_ACCOUNTS.list) ? 'Bill payment' : 'Transfer') : x.category ? `${x.main ? `${x.main} › ` : ''}${x.category}` : x.main || '',
       x.tags?.length ? `#${x.tags.slice(0, 3).join(' #')}` : '',
@@ -278,7 +281,7 @@ const TxnRow = React.memo(function TxnRow({ x, first, onPress, onLongPress, show
       <Pressable accessibilityRole="button" accessibilityLabel={rowSpeech(x, ROW_ACCOUNTS.list, { tr, amount: amountText })} onPress={onPress} onLongPress={onLongPress}
         style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: led ? 5 : 7, minHeight: led ? k.rowMin : 54, borderTopWidth: first || led ? 0 : k.sepWidth, borderTopColor: L.hair, opacity: off ? 0.8 : 1 }}>
         {led && !first && <View style={{ position: 'absolute', top: 0, left: k.icon + 10, right: 0, height: 1, backgroundColor: L.hair }} />}
-        <IconPop enter={enter} style={{ width: led ? k.icon : 32, height: led ? k.icon : 32, borderRadius: led ? k.iconRadius : 16, backgroundColor: L.chip, alignItems: 'center', justifyContent: 'center', marginRight: led ? 10 : 9 }}>
+        <IconPop enter={enter} style={{ width: led ? k.icon : 32, height: led ? k.icon : 32, borderRadius: led ? k.iconRadius : 16, backgroundColor: tintBg, alignItems: 'center', justifyContent: 'center', marginRight: led ? 10 : 9 }}>
           {symbol ? <Text style={{ fontSize: t.fs(led ? 15 : 17) }}>{symbol}</Text> : <Text style={{ color: arrowColour, fontSize: t.fs(led ? 14 : 16), fontWeight: '800' }}>{arrow}</Text>}
         </IconPop>
         <View style={{ flex: 1, marginRight: 8, minWidth: 0 }}>

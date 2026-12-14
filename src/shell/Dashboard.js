@@ -3,7 +3,7 @@
  * that opens its tab. Everything is read from the data the other tabs already keep; nothing is entered here.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, PermissionsAndroid, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, PermissionsAndroid, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStore, inr } from '../store';
 import { useTheme } from '../theme';
@@ -21,7 +21,6 @@ import { smsInBuild } from '../storeFlavor';
 import { Sheet } from '../ui';
 import { Chip, ChipRow } from '../kit/Chip';
 import { monthSummary, dayKey, money } from '../deliveryCore';
-import { IosSwitch } from '../iosKit';
 import { dueBadge } from '../cardAccountCore';
 import { blend } from '../theme';
 import BankLogo from '../BankLogo';
@@ -29,6 +28,8 @@ import { useStore as useInvestStore, rowsFor } from '../investments/store';
 import { CATEGORIES } from '../investments/categories';
 import Calc from '../investments/calc';
 import { moneyShort } from '../investments/format';
+import { IosGroup, IosRow, IosSwitch } from '../iosKit';
+import { searchAll } from './searchAllCore';
 
 function Card({ onPress, label, children }) {
   return (
@@ -56,6 +57,43 @@ export default function Dashboard({ onGo }) {
     return Calc.summarize(per);
   }, [state]);
   const holdings = CATEGORIES.reduce((n, c) => n + (state.holdings[c.id] || []).length, 0);
+
+  // One search over everything: expenses, loans, accounts & cards and investments. A result opens where it lives.
+  const [findOpen, setFindOpen] = useState(false);
+  const [findQ, setFindQ] = useState('');
+  const found = useMemo(() => (findOpen ? searchAll({ txns: data.expenses?.txns, loans: data.loans?.items, accounts: data.expenses?.accounts, holdings: state.holdings, categories: CATEGORIES }, findQ) : []), [findOpen, findQ, data.expenses, data.loans, state.holdings]);
+  const openFound = (r) => {
+    setFindOpen(false);
+    if (r.kind === 'txn') nav.navigate('AddTransaction', { edit: r.item });
+    else if (r.kind === 'loan') onGo('loans');
+    else if (r.kind === 'holding') onGo('investments');
+    else onGo('expenses');
+  };
+  const findSheet = (
+    <Sheet visible={findOpen} onClose={() => setFindOpen(false)} title="Search everything" full>
+      <View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', height: 40, borderRadius: k.searchRadius, backgroundColor: k.fill, paddingHorizontal: 12, marginBottom: 10 }}>
+          <Text style={{ color: k.secondary, fontSize: t.fs(15), marginRight: 8 }}>⌕</Text>
+          <TextInput autoFocus value={findQ} onChangeText={setFindQ} placeholder={tr('Name, category, person, amount…')} placeholderTextColor={k.secondary} autoCorrect={false}
+            accessibilityLabel={tr('Search everything')} style={{ flex: 1, color: k.label, fontSize: t.fs(15), paddingVertical: 6 }} />
+          {!!findQ && <Pressable accessibilityRole="button" accessibilityLabel={tr('Clear')} hitSlop={8} onPress={() => setFindQ('')}><Text style={{ color: k.secondary, fontSize: t.fs(16) }}>✕</Text></Pressable>}
+        </View>
+        {findQ.trim().length >= 2 && !found.length && <Text style={{ color: k.secondary, textAlign: 'center', marginVertical: 20 }}>{tr('Nothing found.')}</Text>}
+        {findQ.trim().length < 2 && <Text style={{ color: k.secondary, fontSize: t.fs(13), marginBottom: 8 }}>{tr('Looks through expenses, loans, accounts & cards and investments.')}</Text>}
+        <ScrollView style={{ maxHeight: 520 }} keyboardShouldPersistTaps="handled">
+          {found.map((g) => (
+            <IosGroup key={g.key} title={g.count > g.rows.length ? `${tr(g.title)} · ${trf('{n} found', { n: g.count })}` : tr(g.title)}>
+              {g.rows.map((r) => (
+                <IosRow key={`${g.key}-${r.id}`} compact title={r.title} subtitle={tr(r.sub)} chevron onPress={() => openFound(r)}
+                  icon={g.key === 'expenses' ? '🧾' : g.key === 'loans' ? '🤝' : g.key === 'accounts' ? '💳' : '📈'} tint={g.key === 'expenses' ? 'blue' : g.key === 'loans' ? 'orange' : g.key === 'accounts' ? 'indigo' : 'green'}
+                  value={r.amount != null && r.amount !== 0 ? `${r.amount < 0 ? '−' : ''}${inr(Math.abs(r.amount))}` : undefined} />
+              ))}
+            </IosGroup>
+          ))}
+        </ScrollView>
+      </View>
+    </Sheet>
+  );
 
   const spendSub = ex.hasBudget
     ? (ex.over > 0 ? trf('{amt} over the budget of {budget}', { amt: inr(ex.over), budget: inr(ex.budget) }) : trf('{left} left of {budget} · {n} days to go', { left: inr(ex.left), budget: inr(ex.budget), n: ex.daysLeft }))
@@ -171,7 +209,7 @@ export default function Dashboard({ onGo }) {
       ) : null
     ),
     search: (
-        <Pressable accessibilityRole="search" accessibilityLabel={tr('Search expenses')} onPress={() => onGo('expenses')} style={{ height: 38, borderRadius: k.searchRadius, backgroundColor: k.fill, paddingHorizontal: 12, marginBottom: 10, justifyContent: 'center' }}>
+        <Pressable accessibilityRole="search" accessibilityLabel={tr('Search expenses, loans, holdings…')} onPress={() => { setFindQ(''); setFindOpen(true); }} style={{ height: 38, borderRadius: k.searchRadius, backgroundColor: k.fill, paddingHorizontal: 12, marginBottom: 10, justifyContent: 'center' }}>
           <Text style={{ color: k.secondary, fontSize: t.fs(15) }}>{tr('Search expenses, loans, holdings…')}</Text>
         </Pressable>
     ),
@@ -345,6 +383,7 @@ export default function Dashboard({ onGo }) {
           <ChipRow style={{ justifyContent: 'center', marginTop: 10 }}><Chip label="Show all, original order" onPress={() => setLayout({ hidden: [], order: [] })} /></ChipRow>
         </View>
       </Sheet>
+      {findSheet}
     </SafeAreaView>
   );
 }

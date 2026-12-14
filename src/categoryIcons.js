@@ -208,3 +208,13 @@ export function entrySymbol(x) {
   if (cat && cat !== '🏷️') return cat;
   return sub || cat || '';
 }
+
+/** The tint for a category's icon in lists: one of the iOS icon colours, always the same for the same name. Pure. */
+export const TINT_KEYS = ['blue', 'green', 'orange', 'purple', 'pink', 'teal', 'indigo', 'red', 'yellow'];
+export function categoryTint(name) {
+  const s = String(name || '').trim().toLowerCase();
+  if (!s || s === 'uncategorised') return null;
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return TINT_KEYS[h % TINT_KEYS.length];
+}

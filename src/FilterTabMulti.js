@@ -4,10 +4,11 @@
  * count and the side's own total update as you tick. The numbers come from multiFilterCore.js (tested).
  */
 import React, { useMemo, useState, useEffect } from 'react';
-import { View, Text, Pressable, ScrollView } from 'react-native';
+import { View, Text, Pressable, ScrollView, Alert } from 'react-native';
 import { useTheme, blend } from './theme';
 import { tr, trf } from './i18n';
-import { inr } from './store';
+import { inr, useStore, uid } from './store';
+import { savedName, addSaved, removeSaved, cleanSaved, sameFilters, filterSummary } from './savedFiltersCore';
 import { Sheet } from './ui';
 import { IosSegmented, IosSearchBar, IosGroup, IosRow } from './iosKit';
 import { panel } from './panelStyle';
@@ -54,6 +55,16 @@ export default function FilterTabMulti({ txns, accounts = [], renderRow, period,
   const active = activeCountOf(f) > 0;
   const clearField = (field) => setF({ [field]: emptySide()[field] });
   const clearAll = () => setAll((cur) => ({ ...cur, [side]: emptySide() }));
+
+  // Saved filter sets (settings.savedFilters): a chip brings one back; a long press removes it.
+  const { data, update } = useStore();
+  const saved = useMemo(() => cleanSaved(data.settings?.savedFilters), [data.settings?.savedFilters]);
+  const setSaved = (next) => update((db) => ({ ...db, settings: { ...db.settings, savedFilters: next } }));
+  const isSaved = saved.some((x) => sameFilters(x.side, x.f, side, f));
+  const saveNow = () => setSaved(addSaved(saved, { id: uid(), side, f, name: savedName(f, labelFor, f.date !== 'any' ? labelFor('date', f.date) : '') }));
+  const applySaved = (x) => { setSide(x.side); setAll((cur) => ({ ...cur, [x.side]: { ...emptySide(), ...x.f } })); };
+  const askRemove = (x) => Alert.alert(tr('Remove saved filter?'), x.name, [{ text: tr('Cancel'), style: 'cancel' }, { text: tr('Remove'), style: 'destructive', onPress: () => setSaved(removeSaved(saved, x.id)) }]);
+  const summary = useMemo(() => (active ? filterSummary(result.rows, isSpend) : null), [active, result.rows, isSpend]);
   const isSpend = side === 'spend';
 
   const open = picking;
@@ -71,6 +82,26 @@ export default function FilterTabMulti({ txns, accounts = [], renderRow, period,
   return (
     <View>
       <IosSegmented style={{ marginBottom: 6 }} options={[{ key: 'spend', label: 'Spend' }, { key: 'income', label: 'Income' }]} value={side} onChange={setSide} />
+      {(saved.length > 0 || active) && (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
+          {saved.map((x) => {
+            const on = x.side === side && sameFilters(x.side, x.f, side, f);
+            return (
+              <Pressable key={x.id} accessibilityRole="button" accessibilityLabel={`${tr('Saved filter')}: ${x.name}`} accessibilityHint={tr('Long press to remove')} onPress={() => applySaved(x)} onLongPress={() => askRemove(x)} hitSlop={{ top: 7, bottom: 7 }}
+                style={{ height: 30, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11, borderRadius: 15, backgroundColor: on ? k.blue : blend((k.icons && k.icons.orange) || k.blue, 0.14, k.group) }}>
+                <Text style={{ color: on ? k.onBlue : (k.icons && k.icons.orange) || k.blue, fontSize: t.fs(12) }}>★</Text>
+                <Text numberOfLines={1} style={{ flexShrink: 1, color: on ? k.onBlue : k.label, fontSize: t.fs(13), fontWeight: '600' }}>{x.name}</Text>
+              </Pressable>
+            );
+          })}
+          {active && !isSaved && (
+            <Pressable accessibilityRole="button" accessibilityLabel={tr('Save these filters')} onPress={saveNow} hitSlop={{ top: 7, bottom: 7 }}
+              style={{ height: 30, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 11, borderRadius: 15, borderWidth: 1, borderColor: k.blue, borderStyle: 'dashed' }}>
+              <Text style={{ color: k.blue, fontSize: t.fs(13), fontWeight: '600' }}>{`☆ ${tr('Save these filters')}`}</Text>
+            </Pressable>
+          )}
+        </View>
+      )}
       {/* Every filter as one small chip, "Category: Food ▾" (blue once set), wrapping over a few lines. */}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 2 }}>
         {SIDE_FIELDS[side].map((field) => {
@@ -115,6 +146,41 @@ export default function FilterTabMulti({ txns, accounts = [], renderRow, period,
           <Text style={{ color: isSpend ? k.red : k.green, fontSize: t.fs(15), fontWeight: '800', fontVariant: ['tabular-nums'] }}>{inr(result.total)}</Text>
         </View>
       </View>
+      {!!summary && result.count > 1 && (summary.buckets.length > 1 || summary.top.length > 0) && (() => {
+        // What the filters matched, at a glance: spending by week (or month), then the top three shops.
+        const max = Math.max(1, ...summary.buckets.map((b) => b.total));
+        return (
+          <View style={{ ...panel(t), paddingHorizontal: 12, paddingVertical: 10, marginTop: 6 }}>
+            {summary.buckets.length > 1 && (
+              <>
+                <Text style={{ color: k.secondary, fontSize: t.fs(12), marginBottom: 6 }}>{tr(summary.by === 'month' ? 'By month' : 'By week')}</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, height: 74 }} accessible accessibilityLabel={summary.buckets.map((b) => `${b.label}: ${inr(b.total)}`).join(', ')}>
+                  {summary.buckets.map((b) => (
+                    <View key={b.label} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', height: '100%' }}>
+                      {b.total > 0 && <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: k.secondary, fontSize: t.fs(10), marginBottom: 2 }}>{inr(b.total)}</Text>}
+                      <View style={{ width: '100%', height: Math.max(3, Math.round((b.total / max) * 40)), borderRadius: 4, backgroundColor: b.total === max ? k.blue : blend(k.blue, 0.35, k.group) }} />
+                      <Text style={{ color: k.secondary, fontSize: t.fs(10.5), marginTop: 3 }}>{b.label}</Text>
+                    </View>
+                  ))}
+                </View>
+              </>
+            )}
+            {summary.top.length > 0 && (
+              <View style={{ marginTop: summary.buckets.length > 1 ? 10 : 0 }}>
+                <Text style={{ color: k.secondary, fontSize: t.fs(12), marginBottom: 2 }}>{tr(isSpend ? 'Top shops' : 'Top payers')}</Text>
+                {summary.top.map((m, i) => (
+                  <View key={m.name} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 4 }}>
+                    <Text style={{ color: k.secondary, fontSize: t.fs(12), width: 16 }}>{i + 1}</Text>
+                    <Text numberOfLines={1} style={{ flex: 1, color: k.label, fontSize: t.fs(14) }}>{m.name}</Text>
+                    <Text style={{ color: k.secondary, fontSize: t.fs(12), marginRight: 8 }}>{m.count === 1 ? tr('1 time') : trf('{n} times', { n: m.count })}</Text>
+                    <Text style={{ color: k.label, fontSize: t.fs(14), fontWeight: '700', fontVariant: ['tabular-nums'] }}>{inr(m.total)}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
+          </View>
+        );
+      })()}
       {isSpend && result.notCounted > 0 && (
         <Text style={{ color: k.secondary, fontSize: t.fs(12), textAlign: 'center', marginTop: 6 }}>{tr('Spent leaves out')} {inr(result.notCounted)} {tr('marked')} {tr('Not counted')}.</Text>
       )}
