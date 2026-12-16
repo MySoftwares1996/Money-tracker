@@ -104,3 +104,26 @@ export function payDetail(db, now = new Date()) {
   const urgent = items.filter((x) => x.daysToDue !== null && x.daysToDue <= 7);
   return { items, totals: dues.totals, available, left: r2(available - dues.totals.all), shortfall: available < dues.totals.all, first: items[0] || null, urgent, urgentTotal: r2(urgent.reduce((s, x) => s + x.amount, 0)) };
 }
+
+/**
+ * One category's entries grouped the way they are filed: sub-category, then super sub-category inside it.
+ *   [{ sub, total, count, supers: [{ superSub, total, count, rows }] }]  biggest first; entries newest first; a missing name is null.
+ * Pure.
+ */
+export function groupBySubSuper(rows = []) {
+  const subs = new Map();
+  for (const x of rows || []) {
+    const s = String(x.sub || '').trim() || null; const ss = String(x.superSub || '').trim() || null;
+    if (!subs.has(s)) subs.set(s, new Map());
+    const m = subs.get(s);
+    if (!m.has(ss)) m.set(ss, []);
+    m.get(ss).push(x);
+  }
+  const tot = (list) => r2(list.reduce((a, x) => a + (Number(x.amount) || 0), 0));
+  const byNew = (a, b) => new Date(b.at) - new Date(a.at);
+  const bigFirst = (a, b) => (a.key == null) - (b.key == null) || b.total - a.total;   // the unnamed group goes last
+  return [...subs.entries()].map(([sub, m]) => {
+    const supers = [...m.entries()].map(([superSub, list]) => ({ key: superSub, superSub, total: tot(list), count: list.length, rows: [...list].sort(byNew) })).sort(bigFirst);
+    return { key: sub, sub, total: r2(supers.reduce((a, g) => a + g.total, 0)), count: supers.reduce((a, g) => a + g.count, 0), supers };
+  }).sort(bigFirst).map(({ key, ...g }) => ({ ...g, supers: g.supers.map(({ key: k2, ...x }) => x) }));
+}

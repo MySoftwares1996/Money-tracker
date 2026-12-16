@@ -64,10 +64,10 @@ export function CategoryCards({ rows = [], total = 0, budgets = {}, onPick, onBu
         <View style={{ paddingTop: 8, paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: L.hair }}>
           <Text style={{ color: L.secondary, fontSize: t.fs(12) }}>
             {trf('vs {month}', { month: vsLabel })}{': '}
-            <Text style={{ color: vs.diff ? up(vs.diff) : L.secondary, fontWeight: '700' }}>{vs.diff ? `${vs.diff > 0 ? '▲' : '▼'} ${inr(Math.abs(vs.diff))}${vs.pct != null ? ` (${vs.pct > 0 ? '+' : ''}${vs.pct}%)` : ''}` : tr('the same')}</Text>
-            {`  ·  ${trf('{month} was {amt}', { month: vsLabel, amt: inr(vs.last) })}`}
+            <Text style={{ color: vs.diff ? up(vs.diff) : L.secondary, fontWeight: '700' }}>{vs.diff ? `${vs.diff > 0 ? '▲' : '▼'} ${inr(Math.round(Math.abs(vs.diff)))}${vs.pct != null ? ` (${vs.pct > 0 ? '+' : ''}${vs.pct}%)` : ''}` : tr('the same')}</Text>
+            {`  ·  ${trf('{month} was {amt}', { month: vsLabel, amt: inr(Math.round(vs.last)) })}`}
           </Text>
-          {!!vs.jump && <Text style={{ color: L.ink, fontSize: t.fs(12), marginTop: 3 }}>{trf('Biggest jump: {cat} ▲ {amt}', { cat: vs.jump.label, amt: inr(vs.jump.diff) })}</Text>}
+          {!!vs.jump && <Text style={{ color: L.ink, fontSize: t.fs(12), marginTop: 3 }}>{trf('Biggest jump: {cat} ▲ {amt}', { cat: vs.jump.label, amt: inr(Math.round(vs.jump.diff)) })}</Text>}
         </View>
       )}
       {rows.map((r, rowIndex) => {
@@ -94,7 +94,7 @@ export function CategoryCards({ rows = [], total = 0, budgets = {}, onPick, onBu
                       <Text numberOfLines={1} style={{ color: L.ink, fontSize: t.fs(14), fontWeight: '700', flexShrink: 1 }}>{r.label}</Text>
                       <Text style={{ color: L.secondary, fontSize: t.fs(11), marginLeft: 6, flexShrink: 0 }}>{`${pct}%`}</Text>
                       {(() => {
-                        const dt = vs ? deltaTag(vs.by[r.label], inr) : null;
+                        const dt = vs ? deltaTag(vs.by[r.label], (n) => inr(Math.round(n))) : null;
                         return dt ? <Text numberOfLines={1} style={{ color: dt.tone === 'bad' ? L.danger || L.blue : L.moneyIn || L.blue, fontSize: t.fs(10.5), fontWeight: '700', marginLeft: 6, flexShrink: 0 }}>{dt.text === 'new' ? tr('new') : dt.text}</Text> : null;
                       })()}
                     </View>

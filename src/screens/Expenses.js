@@ -60,7 +60,7 @@ import { ownAmount, ownRow, owedToMe } from '../ownShare';
 import { H2, P, Small, Row, Field, Sheet, Pill, OptionPicker, SwipeTabs, DateTimeField, Group, Item, BottomTabs, useAboveBottomBar, useBottomBarSpace, BOTTOM_BAR_SPACE, PageHeader, UndoBar, Backdrop, glassBox, glassField, glassPill, chipGlass, CHIP_ROW } from '../ui';
 import { BlurTarget } from '../blurSafe';
 import { withDashboardTab } from '../shell/shellCore';
-import { EXPENSE_PAGE } from '../shell/jump';
+import { EXPENSE_PAGE, onCategoryRequest } from '../shell/jump';
 import { IosSegmented, IosSearchBar, IosBadge, IosGroup, IosRow } from '../iosKit';
 import { Btn, OptionChips, usePal } from '../iosMoney';
 import { AdaptCard as Card, Caption, BigFigure, Status, Tile, MBtn, InCardCtx } from '../iosDaily';
@@ -1189,10 +1189,14 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
   const [moreOpen, setMoreOpen] = useState(() => ({ ...MORE_OPEN }));
   const toggleMore = (k) => setMoreOpen((o) => { const n = { ...o, [k]: !o[k] }; MORE_OPEN = n; return n; });
   const toTransactions = (filter, counting = 'all') => { setListFilter(filter); setQuery(''); setCountMode(counting); setActiveTab('all'); };
-  const openCategory = (label) => {
-    if (label === 'Uncategorised') return setCatDrill(label);   // an entry with no category has nothing to filter by: the month's list of them opens instead
+  // A category tapped anywhere opens its sheet, entries grouped by sub-category and super sub-category; "Open in Transactions" there
+  // still gives the plain filtered list.
+  const openCategory = (label) => setCatDrill(label || 'Uncategorised');
+  const openCategoryList = (label) => {
+    if (label === 'Uncategorised') return setCatDrill(label);
     toTransactions({ ...EMPTY_LIST_FILTER, type: 'spend', category: label }, 'counted');
   };
+  useEffect(() => onCategoryRequest((label) => { if (onSection) onSection('expenses'); setMk(monthKey()); setCatDrill(label); }), []);   // eslint-disable-line react-hooks/exhaustive-deps
   const openToday = () => { setMk(monthKey()); toTransactions(EMPTY_LIST_FILTER); };
   const withdrawCash = () => navigation.navigate('AddTransaction', { prefill: { type: 'transfer', toAccount: cashId, party: 'ATM cash withdrawal → Cash' } });
 
@@ -2326,7 +2330,7 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
       <Sheet visible={!!catDrill} onClose={() => setCatDrill(null)} title={catDrill ? `${catDrill} — ${periodLabel(mk)}` : ''} full>
         {!!catDrill && (
           <View>
-            <KitChipRow style={{ marginBottom: 6 }}>{catDrill !== 'Uncategorised' && <KitChip tone="blue" label="Open in Transactions" onPress={() => { const c = catDrill; setCatDrill(null); openCategory(c); }} />}</KitChipRow>
+            <KitChipRow style={{ marginBottom: 6 }}>{catDrill !== 'Uncategorised' && <KitChip tone="blue" label="Open in Transactions" onPress={() => { const c = catDrill; setCatDrill(null); openCategoryList(c); }} />}</KitChipRow>
             <CategoryDetailBody txns={txns} category={catDrill} mk={mk} accounts={data.expenses.accounts} onOpen={(x) => { setCatDrill(null); navigation.navigate('AddTransaction', { edit: x }); }} />
           </View>
         )}

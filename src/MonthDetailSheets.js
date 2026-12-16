@@ -10,7 +10,7 @@ import { useTheme } from './theme';
 import { useExpensesLook } from './expensesLook';
 import { tr, trf } from './i18n';
 import { inr } from './store';
-import { categoryDetail, monthDetail, payDetail } from './monthDetail';
+import { categoryDetail, monthDetail, payDetail, groupBySubSuper } from './monthDetail';
 import { entrySymbol, withIcon } from './categoryIcons';
 const sym = (x) => { const s = entrySymbol(x); return s ? `${s} ` : ''; };
 import { Card, Head, Bars, Columns, Hero, Line, DueMark } from './detailKit';
@@ -21,12 +21,24 @@ const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const vsText = (v, word) => (v.prev <= 0 ? tr('Nothing last month') : `${v.diff >= 0 ? '▲' : '▼'} ${money(Math.abs(v.diff))}${v.pct === null ? '' : ` (${Math.abs(v.pct)}%)`} ${tr(v.diff >= 0 ? 'more than last month' : 'less than last month')}`) + (word ? '' : '');
 
 /** One category of the month, in two chips: Overview (share, per day, sub-categories, payees, days, against last month) and Entries. */
-export function CategoryDetailBody({ txns, category, mk, accounts, onOpen, renderEntry }) {
+export function CategoryDetailBody({ txns, category, mk, accounts, onOpen, renderEntry, initialTab = 'groups' }) {
   const t = useTheme();
   const k = t.iosTok;
   const H = useExpensesLook().hero;
-  const [tab, setTab] = useState('overview');
+  const [tab, setTab] = useState(initialTab);
   const d = useMemo(() => categoryDetail(txns, category, mk, new Date()), [txns, category, mk]);
+  const groups = useMemo(() => groupBySubSuper(d.rows), [d.rows]);
+  const [shut, setShut] = useState({});   // sub-categories folded away, by name
+  const entry = (x, i) => (
+    <Pressable key={x.id} accessibilityRole="button" accessibilityLabel={`${x.party}, ${money(x.amount)}`} onPress={() => onOpen(x)}
+      style={{ flexDirection: 'row', alignItems: 'center', minHeight: 48, borderTopWidth: i ? 1 : 0, borderTopColor: k.sep, paddingVertical: 6 }}>
+      <View style={{ flex: 1, paddingRight: 8 }}>
+        <Text numberOfLines={1} style={{ color: k.label, fontSize: t.fs(14), fontWeight: '600' }}>{`${sym(x)}${x.party || tr('Entry')}`}</Text>
+        <Text numberOfLines={1} style={{ color: k.secondary, fontSize: t.fs(11.5) }}>{`${when(x.at)}${x.account ? ` · ${acctName(x.account)}` : ''}${x.tags && x.tags.length ? ` · #${x.tags.slice(0, 2).join(' #')}` : ''}`}</Text>
+      </View>
+      <Text style={{ color: k.label, fontSize: t.fs(14), fontWeight: '800', fontVariant: ['tabular-nums'] }}>{money(x.amount)}</Text>
+    </Pressable>
+  );
   const acctName = (id) => (accounts || []).find((a) => a.id === id)?.name || tr('No account');
   const days = d.daily.map((x) => ({ label: String(x.day), amount: x.amount }));
   return (
@@ -34,10 +46,47 @@ export function CategoryDetailBody({ txns, category, mk, accounts, onOpen, rende
       <Hero label={category} value={money(d.total)} sub={`${d.count} ${tr(d.count === 1 ? 'entry' : 'entries')} · ${d.share}% ${tr('of the month')}`}
         cells={[{ label: tr('Per day'), value: money(d.perDay) }, { label: tr('Average'), value: money(d.average) }, { label: tr('Biggest'), value: money(d.biggest[0] ? d.biggest[0].amount : 0) }]} />
       <ChipRow style={{ marginBottom: 8 }}>
-        <Chip label="Overview" selected={tab === 'overview'} onPress={() => setTab('overview')} />
+        <Chip label="By sub-category" selected={tab === 'groups'} onPress={() => setTab('groups')} />
         <Chip label="Entries" selected={tab === 'entries'} onPress={() => setTab('entries')} />
+        <Chip label="Overview" selected={tab === 'overview'} onPress={() => setTab('overview')} />
       </ChipRow>
-      {tab === 'overview' ? (
+      {tab === 'groups' ? (
+        // The category's entries as they are filed: each sub-category with its total (tap to fold it), the super sub-categories inside it.
+        <>
+          {!groups.length && <Card><Text style={{ color: k.secondary, paddingVertical: 14 }}>{tr('Nothing recorded in this category.')}</Text></Card>}
+          {groups.map((g) => {
+            const name = g.sub || tr('No sub-category');
+            const folded = !!shut[name];
+            const named = g.supers.some((x) => x.superSub);
+            return (
+              <View key={name} style={{ marginBottom: 10 }}>
+                <Pressable accessibilityRole="button" accessibilityState={{ expanded: !folded }} accessibilityLabel={`${name}, ${g.count} ${tr(g.count === 1 ? 'entry' : 'entries')}, ${money(g.total)}`}
+                  onPress={() => setShut((m) => ({ ...m, [name]: !m[name] }))} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 40, paddingHorizontal: 4 }}>
+                  <Text numberOfLines={1} style={{ flex: 1, color: k.label, fontSize: t.fs(15), fontWeight: '700' }}>{withIcon(name)}</Text>
+                  <Text style={{ color: k.secondary, fontSize: t.fs(12), marginRight: 8 }}>{`${g.count} · ${d.total > 0 ? Math.round((g.total / d.total) * 100) : 0}%`}</Text>
+                  <Text style={{ color: k.label, fontSize: t.fs(15), fontWeight: '800', fontVariant: ['tabular-nums'] }}>{money(g.total)}</Text>
+                  <Text style={{ color: k.secondary, fontSize: t.fs(12), marginLeft: 8, width: 12 }}>{folded ? '▸' : '▾'}</Text>
+                </Pressable>
+                {!folded && (
+                  <Card>
+                    {g.supers.map((sg, si) => (
+                      <View key={sg.superSub || '_'}>
+                        {named && (
+                          <View style={{ flexDirection: 'row', alignItems: 'center', paddingTop: si ? 10 : 8, paddingBottom: 2, borderTopWidth: si ? 1 : 0, borderTopColor: k.sep }}>
+                            <Text numberOfLines={1} style={{ flex: 1, color: k.blue, fontSize: t.fs(12.5), fontWeight: '700' }}>{sg.superSub || tr('No super sub-category')}</Text>
+                            <Text style={{ color: k.secondary, fontSize: t.fs(12.5), fontWeight: '700', fontVariant: ['tabular-nums'] }}>{`${sg.count} · ${money(sg.total)}`}</Text>
+                          </View>
+                        )}
+                        {sg.rows.map((x, i) => entry(x, named ? i : si + i))}
+                      </View>
+                    ))}
+                  </Card>
+                )}
+              </View>
+            );
+          })}
+        </>
+      ) : tab === 'overview' ? (
         <>
           <Head title="Against last month" />
           <Card><Line first label={vsText(d.vsLast)} value={money(d.vsLast.prev)} note={tr('Last month')} colour={d.vsLast.diff > 0 ? k.red : k.green} /></Card>

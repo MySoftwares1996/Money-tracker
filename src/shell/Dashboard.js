@@ -30,6 +30,7 @@ import Calc from '../investments/calc';
 import { moneyShort } from '../investments/format';
 import { IosGroup, IosRow, IosSwitch } from '../iosKit';
 import { searchAll } from './searchAllCore';
+import { requestCategory } from './jump';
 
 function Card({ onPress, label, children }) {
   return (
@@ -237,11 +238,12 @@ export default function Dashboard({ onGo }) {
                 </View>
               </View>
               {ins.top.map((c, i) => (
-                <View key={c.name} style={{ flexDirection: 'row', alignItems: 'center', paddingTop: 8, marginTop: i ? 0 : 8, borderTopWidth: i ? 0 : 1, borderTopColor: L.hair }}>
+                <Pressable key={c.name} accessibilityRole="button" accessibilityLabel={`${c.name}, ${inr(c.amount)}`} onPress={() => { requestCategory(c.name); onGo('expenses'); }} style={{ flexDirection: 'row', alignItems: 'center', paddingTop: 8, marginTop: i ? 0 : 8, borderTopWidth: i ? 0 : 1, borderTopColor: L.hair }}>
                   <Text numberOfLines={1} style={{ flex: 1, color: L.ink, fontSize: t.fs(13.5) }}>{c.name}</Text>
                   <Text style={{ color: L.secondary, fontSize: t.fs(12.5), marginRight: 10 }}>{inr(c.amount)}</Text>
                   <Text style={{ color: L.ink, fontSize: t.fs(12.5), fontWeight: '700', width: 36, textAlign: 'right' }}>{`${c.pct}%`}</Text>
-                </View>
+                  <Text style={{ color: L.secondary, fontSize: t.fs(16), marginLeft: 6 }}>›</Text>
+                </Pressable>
               ))}
             </View>
           </Card>
