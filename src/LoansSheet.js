@@ -23,6 +23,7 @@ import { useUndo, UndoRow } from './kit/Undo';
 import { tr, trf } from './i18n';
 import { inr } from './store';
 import { loansView, rowWords } from './loansView';
+import { groupByPerson } from './loanGroups';
 import { ledger, makeLoan, rateText, reminderMessage, paymentsWithIds, dmy, REMIND_TONES, remindedAgo } from './loanCore';
 import { saveLoan, deleteLoan, addPayment, dropPayment, setClosed, markReminded, unlinkedLoanEntries, loansFromEntries } from './loanActions';
 import { dayKeyOf, parseKey } from './screenTimeCore';
@@ -63,6 +64,40 @@ const Row = ({ r, first, onOpen, onPay, index = 0 }) => {
     </Pressable>
   );
 };
+// Several loans with one person: one row with the total ("4 loans · to get"); tapping it opens the loans under it.
+const PersonGroup = ({ g, first, index = 0, open, onToggle, onOpen, onPay }) => {
+  const t = useTheme();
+  const k = t.iosTok;
+  const lent = g.dir !== 'borrowed';
+  return (
+    <View>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: !!open }} accessibilityLabel={`${g.person}, ${g.count} ${tr('loans')}, ${inr(g.amount)}`} onPress={onToggle}
+        style={{ flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingVertical: 6 }}>
+        {!first && <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 38, right: 0, height: 1, backgroundColor: k.sep }} />}
+        <IconPop enter={index} style={{ marginRight: 10 }}>
+          <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: lent ? k.green : k.icons.orange, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ color: k.onBlue, fontSize: t.fs(13), fontWeight: '800' }}>{String(g.person || '?').trim().charAt(0).toUpperCase()}</Text>
+          </View>
+        </IconPop>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text numberOfLines={1} style={{ color: k.label, fontSize: t.fs(14), fontWeight: '700' }}>{g.person}</Text>
+          <Text numberOfLines={1} style={{ color: k.secondary, fontSize: t.fs(11.5) }}>{`${trf('{n} loans', { n: g.count })} · ${tr(lent ? 'to get' : 'to pay')}`}</Text>
+          {g.late && <Text numberOfLines={1} style={{ color: k.red, fontSize: t.fs(11.5), fontWeight: '700' }}>{tr('One is late')}</Text>}
+        </View>
+        <Text numberOfLines={1} style={{ color: k.label, fontSize: t.fs(15), fontWeight: '800', marginLeft: 8, fontVariant: ['tabular-nums'] }}>{inr(g.amount)}</Text>
+        <View style={{ marginLeft: 8, height: 26, minWidth: 26, borderRadius: 13, paddingHorizontal: 8, backgroundColor: k.fill, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ color: k.secondary, fontSize: t.fs(12), fontWeight: '700' }}>{open ? '▴' : `${g.count} ▾`}</Text>
+        </View>
+      </Pressable>
+      {open && (
+        <View style={{ marginLeft: 22, paddingLeft: 10, borderLeftWidth: 2, borderLeftColor: k.fill, marginBottom: 4 }}>
+          {g.rows.map((r, i) => <Row key={`${r.id}${i}`} r={r} first={!i} index={i} onOpen={onOpen} onPay={onPay} />)}
+        </View>
+      )}
+    </View>
+  );
+};
+
 const Card = ({ children }) => { const k = useTheme().iosTok; return <View style={{ backgroundColor: k.group, borderRadius: k.radius, borderWidth: k.dark ? 0 : 1, borderColor: k.sep, paddingHorizontal: 12, marginBottom: 10 }}>{children}</View>; };
 const Head = ({ title }) => { const t = useTheme(); const k = t.iosTok; return <Text accessibilityRole="header" style={{ color: k.secondary, fontSize: t.fs(11), fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase', marginLeft: 4, marginBottom: 5, marginTop: 4 }}>{tr(title)}</Text>; };
 const Bars = ({ list, colour }) => {
@@ -137,6 +172,11 @@ export default function LoansSheet({ visible, onClose, data, update, inline = fa
   const now = new Date();
   const todayKey = dayKeyOf(now);
   const [tab, setTab] = useState('overview');
+  const [openGroups, setOpenGroups] = useState({});   // the person groups that are open, by key
+  const toggleGroup = (key) => setOpenGroups((m) => ({ ...m, [key]: !m[key] }));
+  const groupedList = (rows) => groupByPerson(rows).map((it, i) => (it.type === 'group'
+    ? <PersonGroup key={it.key} g={it} first={!i} index={i} open={!!openGroups[it.key]} onToggle={() => toggleGroup(it.key)} onOpen={setOpenId} onPay={startPay} />
+    : <Row key={`${it.r.kind}${it.r.id || it.r.person}${i}`} r={it.r} first={!i} index={i} onOpen={setOpenId} onPay={startPay} />));
   const [addPick, setAddPick] = useState(false);   // the + in the bottom bar: money I gave, or money I took
   const [filter, setFilter] = useState('all');
   const [form, setForm] = useState(null);       // add / edit a loan (text fields), or null
@@ -227,14 +267,14 @@ export default function LoansSheet({ visible, onClose, data, update, inline = fa
           <>
             <Hero big={{ label: 'I will get', value: inr(T.get), }} bigColour={H.live} sub={trf(T.people === 1 ? '{n} person owes you' : '{n} people owe you', { n: T.people })} />
             {unlinkedBanner()}
-            {v.receivable.length ? <Card>{v.receivable.map((r, i) => <Row key={`${r.kind}${r.id || r.person}${i}`} r={r} first={!i} index={i} onOpen={setOpenId} onPay={startPay} />)}</Card> : <Text style={{ color: k.secondary, textAlign: 'center', marginVertical: 20 }}>{tr('Nobody owes you. Tap ＋ I gave to add money you lent.')}</Text>}
+            {v.receivable.length ? <Card>{groupedList(v.receivable)}</Card> : <Text style={{ color: k.secondary, textAlign: 'center', marginVertical: 20 }}>{tr('Nobody owes you. Tap ＋ I gave to add money you lent.')}</Text>}
           </>
         )}
 
         {tab === 'payables' && (
           <>
             <Hero big={{ label: 'I have to pay', value: inr(T.pay) }} bigColour={H.over} sub={`${tr('Loans and shared bills')}: ${T.payLoans} · ${tr('Credit cards')}: ${T.payCards}`} />
-            {v.payable.length > 0 && <Card>{v.payable.map((r, i) => <Row key={`${r.kind}${r.id || r.person}${i}`} r={r} first={!i} index={i} onOpen={setOpenId} onPay={startPay} />)}</Card>}
+            {v.payable.length > 0 && <Card>{groupedList(v.payable)}</Card>}
             {v.cards.length > 0 && (<><Head title="Credit cards" /><Card>{v.cards.map((r, i) => <Row key={r.id} r={r} first={!i} index={i} onOpen={setOpenId} onPay={startPay} />)}</Card><Text style={{ color: k.secondary, fontSize: t.fs(12), lineHeight: t.fs(16), marginBottom: 8 }}>{tr('What you still owe on each card. Pay a card in Daily Expenses and the amount here comes down.')}</Text></>)}
             {!v.payable.length && !v.cards.length && <Text style={{ color: k.secondary, textAlign: 'center', marginVertical: 20 }}>{tr('You owe nothing. Tap ＋ I took to add money you borrowed.')}</Text>}
           </>
