@@ -27,3 +27,11 @@ export function groupByPerson(rows = []) {
   }
   return out;
 }
+
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** Inside a person's group the name is already above, so each loan is named by its day: "Given 12 Nov 2026" / "Taken 3 Oct 2026". */
+export function groupRowTitle(r) {
+  const word = r && r.dir === 'borrowed' ? 'Taken' : 'Given';
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String((r && r.start) || ''));
+  return m ? `${word} ${Number(m[3])} ${MON[Number(m[2]) - 1]} ${m[1]}` : `${word} (no date)`;
+}

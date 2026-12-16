@@ -1,4 +1,4 @@
-import { groupByPerson } from '../../src/loanGroups.js';
+import { groupByPerson, groupRowTitle } from '../../src/loanGroups.js';
 export async function run({ ck, section }) {
   section('loans grouped by person');
   const rows = [
@@ -21,4 +21,6 @@ export async function run({ ck, section }) {
   const mixed = groupByPerson([{ kind: 'loan', id: 1, person: 'Ravi', dir: 'lent', amount: 10 }, { kind: 'loan', id: 2, person: 'Ravi', dir: 'borrowed', amount: 5 }]);
   ck('lent and borrowed with one person are not mixed', mixed.length === 2 && mixed.every((x) => x.type === 'row'));
   ck('empty list', groupByPerson([]).length === 0 && groupByPerson().length === 0);
+  ck('a loan in a group is named by its day', groupRowTitle({ dir: 'lent', start: '2026-11-12' }) === 'Given 12 Nov 2026' && groupRowTitle({ dir: 'borrowed', start: '2026-10-03' }) === 'Taken 3 Oct 2026');
+  ck('no date says so', groupRowTitle({ dir: 'lent' }) === 'Given (no date)');
 }

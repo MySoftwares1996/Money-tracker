@@ -23,7 +23,7 @@ import { useUndo, UndoRow } from './kit/Undo';
 import { tr, trf } from './i18n';
 import { inr } from './store';
 import { loansView, rowWords } from './loansView';
-import { groupByPerson } from './loanGroups';
+import { groupByPerson, groupRowTitle } from './loanGroups';
 import { ledger, makeLoan, rateText, reminderMessage, paymentsWithIds, dmy, REMIND_TONES, remindedAgo } from './loanCore';
 import { saveLoan, deleteLoan, addPayment, dropPayment, setClosed, markReminded, unlinkedLoanEntries, loansFromEntries } from './loanActions';
 import { dayKeyOf, parseKey } from './screenTimeCore';
@@ -32,7 +32,7 @@ const TABS = [['overview', 'Overview'], ['receivables', 'Receivables'], ['payabl
 const toStr = (v) => (v === undefined || v === null ? '' : String(v));
 const keyIso = (key) => new Date(`${key}T12:00:00`).toISOString();
 
-const Row = ({ r, first, onOpen, onPay, index = 0 }) => {
+const Row = ({ r, first, onOpen, onPay, index = 0, inGroup = false }) => {
   const t = useTheme();
   const k = t.iosTok;
   const w = rowWords(r);
@@ -47,7 +47,7 @@ const Row = ({ r, first, onOpen, onPay, index = 0 }) => {
           : <View style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: k.fill, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: t.fs(15) }}>{r.kind === 'shared' ? '🧾' : lent ? '📤' : '📥'}</Text></View>}
       </IconPop>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text numberOfLines={1} style={{ color: k.label, fontSize: t.fs(14), fontWeight: '700' }}>{r.person}</Text>
+        <Text numberOfLines={1} style={{ color: k.label, fontSize: t.fs(14), fontWeight: '700' }}>{inGroup ? groupRowTitle(r) : r.person}</Text>
         <Text numberOfLines={1} style={{ color: k.secondary, fontSize: t.fs(11.5) }}>{w.top}</Text>
         {!!w.bottom && <Text numberOfLines={1} style={{ color: w.late ? k.red : k.secondary, fontSize: t.fs(11.5), fontWeight: w.late ? '700' : '400' }}>{w.bottom}</Text>}
         {r.kind === 'loan' && r.repaid != null ? (
@@ -91,7 +91,7 @@ const PersonGroup = ({ g, first, index = 0, open, onToggle, onOpen, onPay }) => 
       </Pressable>
       {open && (
         <View style={{ marginLeft: 22, paddingLeft: 10, borderLeftWidth: 2, borderLeftColor: k.fill, marginBottom: 4 }}>
-          {g.rows.map((r, i) => <Row key={`${r.id}${i}`} r={r} first={!i} index={i} onOpen={onOpen} onPay={onPay} />)}
+          {g.rows.map((r, i) => <Row key={`${r.id}${i}`} r={r} first={!i} index={i} onOpen={onOpen} onPay={onPay} inGroup />)}
         </View>
       )}
     </View>
