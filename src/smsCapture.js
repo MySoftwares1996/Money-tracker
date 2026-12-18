@@ -167,28 +167,46 @@ export async function readMessages(seconds = 24 * 60 * 60) {
   return out;
 }
 
-let busy = false;
+let current = null;          // the read in progress, so a second caller can wait for it instead of being told "nothing new"
 let lastStats = null;
 /** What became of the messages the last read looked at: { looked, notMoney, deleted, already, tooOld, new, merged }, or null before any read. */
 export const captureStats = () => lastStats;
 /** While the app is open, how often the messages the service has seen are picked up (a new bank message becomes an entry to check within this). */
 export const SMS_POLL_MS = 4000;
 
-/** Reads and adds in one step; returns how many entries were added. `update` is the store's update(). Safe to call often. */
-export async function captureNow(update, seconds = 24 * 60 * 60, { timeoutMs = 25000 } = {}) {
-  if (busy) return 0;
-  busy = true;
-  try {
-    // A phone that never answers the inbox read must not leave `busy` on for good (every later read was skipped until the app was restarted).
+/**
+ * The store's update() runs its function on the next render, not at once: the count (and the stats) are read when it has run.
+ * If it never runs (the screen went away) the count is 0 after `ms`, so a read can never stay "in progress" for good.
+ */
+export function appliedCount(update, messages, ms = 3000) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(0), ms);
+    update((db) => {
+      const next = applyCaptured(db, messages);
+      clearTimeout(timer);
+      resolve(Math.max(0, (next.expenses?.txns?.length || 0) - (db.expenses?.txns?.length || 0)));       // a merged message adds nothing
+      return next;
+    });
+  });
+}
+
+/**
+ * Reads and adds in one step; returns how many entries were added. `update` is the store's update(). Safe to call often.
+ * `wait`: when another read is running (the few-seconds check), wait for it and then read, instead of skipping. A tap on
+ * "Read messages now" uses it, and `interactive` also lets the error through so the person is told what went wrong.
+ */
+export async function captureNow(update, seconds = 24 * 60 * 60, { timeoutMs = 25000, wait = false, interactive = false } = {}) {
+  while (current) {
+    if (!wait && !interactive) return 0;
+    await current.catch(() => {});
+  }
+  const run = (async () => {
+    // A phone that never answers the inbox read must not leave the read "in progress" for good (every later read was skipped until the app was restarted).
     let timer;
     const messages = await Promise.race([readMessages(seconds), new Promise((_, rej) => { timer = setTimeout(() => rej(new Error('Reading the messages took too long')), timeoutMs); })]).finally(() => clearTimeout(timer));
     if (!messages.length) { lastStats = { looked: 0, notMoney: 0, deleted: 0, already: 0, tooOld: 0, new: 0, merged: 0 }; return 0; }
-    let added = 0;
-    update((db) => {
-      const next = applyCaptured(db, messages);
-      added = (next.expenses?.txns?.length || 0) - (db.expenses?.txns?.length || 0);       // a merged message adds nothing
-      return next;
-    });
-    return Math.max(0, added);
-  } catch (e) { quiet('smsCapture')(e); return 0; } finally { busy = false; }
+    return appliedCount(update, messages);
+  })();
+  current = run;
+  try { return await run; } catch (e) { quiet('smsCapture')(e); if (interactive) throw e; return 0; } finally { if (current === run) current = null; }
 }

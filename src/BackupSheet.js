@@ -12,6 +12,7 @@ import { IosGroup, IosRow, IosButton } from './iosKit';
 import { Chip, ChipRow } from './kit/Chip';
 import { useTheme } from './theme';
 import { alertTr } from './alertTr';
+import { quiet } from './errorLog';
 import { tr, trf } from './i18n';
 import { loadPlan, savePlan, pickFolder, backUpNow, saveCopyToFolder, shareBackup } from './autoBackup';
 import { nativeTree } from './treeFiles';
@@ -38,7 +39,8 @@ export default function BackupSheet({ visible, onClose, data, onRestore }) {
   const pl = placesOf(plan);
   const w = planWords(plan, new Date());
   const counts = countsOf({ expenses: data.expenses, loans: data.loans, deliveries: data.deliveries });
-  const set = async (patch) => setPlan(await savePlan(patch));
+  // A save that fails (storage full) tells the person, instead of the switch quietly staying where it was.
+  const set = async (patch) => { try { setPlan(await savePlan(patch)); } catch (e) { quiet('BackupSheet')(e); alertTr('Could not save', e?.message || 'Try again.'); } };
   const canDrive = nativeTree();
 
   // One picker for both places: the system folder picker offers the phone's folders and Google Drive's. `slot`: 'phone' | 'drive'.

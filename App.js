@@ -102,8 +102,9 @@ function Root() {
     const run = () => backUpIfDue(latestData.current).catch(quiet('App'));
     const timer = setTimeout(run, 6000);
     ensureBackgroundBackup().catch(quiet('App'));
-    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') setTimeout(run, 2500); });
-    return () => { clearTimeout(timer); sub.remove(); };
+    let back = null;
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') { clearTimeout(back); back = setTimeout(run, 2500); } });
+    return () => { clearTimeout(timer); clearTimeout(back); sub.remove(); };
   }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The home-screen widget follows the saved data.

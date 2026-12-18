@@ -665,7 +665,7 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
   const [smsFromOpen, setSmsFromOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const setSmsFrom = (ymd) => update({ settings: { smsFrom: ymd } });
-  const readMessagesNow = () => captureNow(update, smsWindowSeconds(smsFrom)).then((n) => { const s = captureStats(); alertTr(n ? 'Messages read' : 'Nothing new', n ? trf('{n} new bank messages are waiting to be checked.', { n }) : (s && s.looked ? trf('{looked} messages looked at: {already} already in your entries, {deleted} deleted by you earlier, {merged} joined to another entry, {notMoney} not money messages.', { looked: s.looked, already: s.already, deleted: s.deleted, merged: s.merged, notMoney: s.notMoney }) : 'No new bank messages dated on or after the start date.')); }).catch((e) => { quiet('Expenses')(e); alertTr('Could not read the messages', e?.message || 'Try again.'); });
+  const readMessagesNow = () => captureNow(update, smsWindowSeconds(smsFrom), { interactive: true }).then((n) => { const s = captureStats(); alertTr(n ? 'Messages read' : 'Nothing new', n ? trf('{n} new bank messages are waiting to be checked.', { n }) : (s && s.looked ? trf('{looked} messages looked at: {already} already in your entries, {deleted} deleted by you earlier, {merged} joined to another entry, {notMoney} not money messages.', { looked: s.looked, already: s.already, deleted: s.deleted, merged: s.merged, notMoney: s.notMoney }) : 'No new bank messages dated on or after the start date.')); }).catch((e) => { quiet('Expenses')(e); alertTr('Could not read the messages', e?.message || 'Try again.'); });
   const toggleSmsCapture = (on) => {
     if (!on) { update({ settings: { smsCapture: false } }); return; }
     setSmsDisclose(true);
@@ -680,7 +680,7 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
     }
     update({ settings: { smsCapture: true } });
     requestTrackingPermissions().then(() => startTracking()).catch(quiet('Expenses'));      // the service that sees a new message at once
-    captureNow(update, smsWindowSeconds(smsFrom)).catch(quiet('Expenses'));                  // the messages from the start date straight away
+    captureNow(update, smsWindowSeconds(smsFrom), { wait: true }).catch(quiet('Expenses'));    // the messages from the start date straight away (after any quick check running now)
   };
   // Back on this screen: anything captured meanwhile.
   useFocusEffect(useCallback(() => {
@@ -2331,7 +2331,7 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
         {!!catDrill && (
           <View>
             <KitChipRow style={{ marginBottom: 6 }}>{catDrill !== 'Uncategorised' && <KitChip tone="blue" label="Open in Transactions" onPress={() => { const c = catDrill; setCatDrill(null); openCategoryList(c); }} />}</KitChipRow>
-            <CategoryDetailBody txns={txns} category={catDrill} mk={mk} accounts={data.expenses.accounts} onOpen={(x) => { setCatDrill(null); navigation.navigate('AddTransaction', { edit: x }); }} />
+            <CategoryDetailBody key={catDrill} txns={txns} category={catDrill} mk={mk} accounts={data.expenses.accounts} onOpen={(x) => { setCatDrill(null); navigation.navigate('AddTransaction', { edit: x }); }} />
           </View>
         )}
       </Sheet>
