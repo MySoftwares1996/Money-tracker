@@ -14,6 +14,8 @@ import { Btn } from './iosMoney';
 import { Chip, ChipRow } from './kit';
 import { rupees } from './loanCore';
 import { repaymentTargets, adoptEntry, undoAdopt, isIncoming } from './repayMatch';
+import { groupRowTitle } from './loanGroups';
+import LoanMultiPick from './LoanMultiPick';
 
 export default function RepayMatch({ txn, onLeave }) {
   const t = useTheme();
@@ -21,19 +23,20 @@ export default function RepayMatch({ txn, onLeave }) {
   const { data, update } = useStore();
   const [open, setOpen] = useState(false);
   const [target, setTarget] = useState(null);
+  const [many, setMany] = useState(false);      // "Several loans" (src/LoanMultiPick.js)
   const [done, setDone] = useState(null);      // { undo, person, left, paid } after the match
   const incoming = !!txn && isIncoming(txn);
   const targets = useMemo(() => repaymentTargets(data, txn, new Date()), [data.expenses?.txns, data.expenses?.settlements, data.loans, txn?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!txn || (!targets.length && !done)) return null;
   const preview = target ? adoptEntry(data, txn.id, target) : null;
-  const close = () => { setOpen(false); setTarget(null); if (done) onLeave && onLeave(); };
+  const close = () => { setOpen(false); setTarget(null); setMany(false); if (done) onLeave && onLeave(); };
   const mark = () => {
     const r = adoptEntry(data, txn.id, target);
     if (!r.undo) return;
     update((db) => adoptEntry(db, txn.id, target).db);
     setDone({ undo: r.undo, person: target.person, left: r.left, paid: r.paid });
   };
-  const undo = () => { update((db) => undoAdopt(db, done.undo)); setDone(null); setTarget(null); setOpen(false); };
+  const undo = () => { update((db) => undoAdopt(db, done.undo)); setDone(null); setTarget(null); setMany(false); setOpen(false); };
   const word = incoming ? 'to get' : 'to pay';
   return (
     <>
@@ -65,15 +68,18 @@ export default function RepayMatch({ txn, onLeave }) {
               <Btn title="Mark as paid" onPress={mark} style={{ marginTop: 10 }} />
               <ChipRow style={{ justifyContent: 'center', marginTop: 10 }}><Chip label="Back" onPress={() => setTarget(null)} /></ChipRow>
             </>
+          ) : many ? (
+            <LoanMultiPick targets={targets} amount={Number(txn.amount) || 0} incoming={incoming} party={txn.party} onDone={(x) => { setMany(false); setTarget(x); }} onBack={() => setMany(false)} />
           ) : (
             <>
               <Small style={{ marginBottom: 10 }}>{trf('Choose the one this {amount} is for.', { amount: rupees(txn.amount) })}</Small>
               <IosGroup>
                 {targets.map((x) => (
                   <IosRow key={`${x.kind}:${x.loanId || x.person}`} icon={incoming ? 'arrowRight' : 'arrowLeft'} tint={incoming ? 'green' : 'orange'} title={x.person}
-                    subtitle={x.kind === 'shared' ? tr(incoming ? 'Shared bills · owes you' : 'Shared bills · you owe') : tr(incoming ? 'Loan · I gave' : 'Loan · I took')} value={rupees(x.owed)} onPress={() => setTarget(x)} />
+                    subtitle={x.kind === 'shared' ? tr(incoming ? 'Shared bills · owes you' : 'Shared bills · you owe') : groupRowTitle({ start: x.start, dir: incoming ? 'lent' : 'borrowed' })} value={rupees(x.owed)} onPress={() => setTarget(x)} />
                 ))}
               </IosGroup>
+              {targets.filter((x) => x.kind === 'loan').length > 1 ? <ChipRow style={{ justifyContent: 'center', marginTop: 10 }}><Chip label={`☑ ${tr('Several loans')}`} tone="blue" onPress={() => setMany(true)} /></ChipRow> : null}
             </>
           )}
         </View>
