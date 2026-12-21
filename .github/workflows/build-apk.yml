@@ -111,3 +111,15 @@ jobs:
           git commit -m "APK ${{ steps.version.outputs.version }}"
           git pull --rebase origin "${GITHUB_REF_NAME}"
           git push origin "HEAD:${GITHUB_REF_NAME}"
+
+      # A lasting download link in the repository: the APK is attached to a GitHub Release (Releases > "Money Hub x.y.z").
+      # The run's own copy above is kept only 30 days and needs a GitHub sign-in; the release link does not expire.
+      - name: Publish the APK as a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=${{ steps.version.outputs.version }}
+          gh release create "apk-$v" "out/monthly-expenses-$v.apk#Money Hub $v (APK)" \
+            --repo "${{ github.repository }}" --target "$(git rev-parse HEAD)" --latest \
+            --title "Money Hub $v" \
+            --notes "Android APK $v, built from $(git rev-parse --short HEAD). Install it over the existing app: it is signed with the same key, so the data stays."

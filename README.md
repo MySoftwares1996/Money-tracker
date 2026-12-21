@@ -5,6 +5,9 @@ across the year, keep repeating expenses, and (optionally) pick up bank and card
 
 Built with React Native and Expo. Package: `com.moneyhub.app`.
 
+**Latest APK:** https://github.com/MySoftwares1996/Money-tracker/releases/latest (each Build APK run attaches the signed APK
+there; install it over the existing app).
+
 ## Run and check
 
 ```
