@@ -25,7 +25,7 @@ import { Chip, ChipRow } from '../kit/Chip';
 import { usualEntries } from '../usualEntries';
 import CategoryPathSheet, { pathText } from '../CategoryPathSheet';
 import { dayKeyOf } from '../screenTimeCore';
-import { adoptEntry } from '../repayMatch';
+import { adoptEntry, rememberHandled } from '../repayMatch';
 import { saveLoan, loanFromEntry, entryLoanDir } from '../loanActions';
 import { deleteFile } from '../attachments';
 import { SOURCES, isRetired } from '../optionSources';
@@ -393,7 +393,8 @@ function AddTransactionForm({ navigation, route }) {
     const withLoan = (nd) => {
       if (!loanTarget || !isNew || splitting || sharing || (type !== 'income' && type !== 'spend') || rows.length !== 1) return nd;
       if (loanTarget.kind !== 'newloan') return adoptEntry(nd, row.id, loanTarget).db;
-      const without = { ...nd, expenses: { ...nd.expenses, txns: nd.expenses.txns.filter((x) => x.id !== row.id) } };
+      // The bank message it came from is remembered as handled, so the next read does not bring it back to review.
+      const without = rememberHandled({ ...nd, expenses: { ...nd.expenses, txns: nd.expenses.txns.filter((x) => x.id !== row.id) } }, row);
       const made = saveLoan(without, { dir: type === 'income' ? 'borrowed' : 'lent', person: row.party, principal: row.amount, rate: '0', unit: 'month', type: 'simple', start: dayKeyOf(new Date(row.at)), due: '', account: row.account, note: row.note || '' });
       return made.db || nd;
     };

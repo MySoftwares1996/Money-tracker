@@ -14,6 +14,26 @@
 import { balances as splitBalances } from './billSplit';
 import { ledger, stateOf, makeLoan } from './loanCore';
 import { dayKeyOf } from './screenTimeCore';
+import { smsKey as smsKeyOf } from './sms';
+
+/**
+ * A bank-message entry that becomes a loan payment leaves Daily Expenses, and with it the fingerprint that told the message reader
+ * "already in": the next read brought the same message back to review. Its fingerprints are kept in expenses.deletedSms instead
+ * (the list the reader skips), and Undo takes them out again.
+ */
+const smsKeysOf = (x) => (x ? [...new Set([x.smsKey || (x.source === 'sms' ? smsKeyOf(x) : ''), ...(x.smsKeys || [])].filter(Boolean))] : []);
+const MAX_REMEMBERED = 1500;
+export function rememberHandled(db, txn) {
+  const keys = smsKeysOf(txn);
+  if (!keys.length) return db;
+  const had = db.expenses?.deletedSms || [];
+  return { ...db, expenses: { ...db.expenses, deletedSms: [...new Set([...had, ...keys])].slice(-MAX_REMEMBERED) } };
+}
+function forgetHandled(db, txn) {
+  const keys = new Set(smsKeysOf(txn));
+  if (!keys.size || !db.expenses?.deletedSms) return db;
+  return { ...db, expenses: { ...db.expenses, deletedSms: db.expenses.deletedSms.filter((k) => !keys.has(k)) } };
+}
 
 const r2 = (n) => Math.round(n * 100) / 100;
 const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
@@ -105,7 +125,7 @@ export function adoptEntry(db, txnId, target) {
   const incoming = isIncoming(txn);
   const amount = r2(num(txn.amount));
   const id = `rp_${txn.id}`;
-  let next = { ...db, expenses: { ...db.expenses, txns: (db.expenses.txns || []).filter((x) => x.id !== txn.id) } };
+  let next = rememberHandled({ ...db, expenses: { ...db.expenses, txns: (db.expenses.txns || []).filter((x) => x.id !== txn.id) } }, txn);
   let owed;
   if (target.kind === 'multi') {
     const items = db.loans?.items || [];
@@ -146,7 +166,7 @@ export function adoptEntry(db, txnId, target) {
 export function undoAdopt(db, undo) {
   if (!undo || !undo.txn) return db;
   const txns = db.expenses?.txns || [];
-  let next = { ...db, expenses: { ...db.expenses, txns: txns.some((x) => x.id === undo.txn.id) ? txns : [...txns, undo.txn] } };
+  let next = forgetHandled({ ...db, expenses: { ...db.expenses, txns: txns.some((x) => x.id === undo.txn.id) ? txns : [...txns, undo.txn] } }, undo.txn);
   if (undo.settleId) next = { ...next, expenses: { ...next.expenses, settlements: (next.expenses.settlements || []).filter((s) => s.id !== undo.settleId) } };
   if (Array.isArray(undo.loanPays) && undo.loanPays.length) {
     const drop = new Set(undo.loanPays.map((p) => p.payId));
