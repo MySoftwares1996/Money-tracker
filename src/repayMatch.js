@@ -8,6 +8,8 @@
  *   repaymentCandidates(db, dir, now)     entries that could be a repayment: dir 'in' (income) or 'out' (spend), newest first
  *   adoptEntry(db, txnId, target)         { db, undo, owed, paid, left } the entry becomes the repayment (left < 0: paid more than was owed)
  *   undoAdopt(db, undo)                   the entry back, the payment or settlement gone
+ *   splitAcross(amount, loans)            one payment shared over several loans: oldest first, each up to what it owes, any extra on the last
+ *   multiTarget(loans)                    the target that pays several loans at once ({ kind: 'multi', person, parts })
  */
 import { balances as splitBalances } from './billSplit';
 import { ledger, stateOf, makeLoan } from './loanCore';
@@ -53,7 +55,7 @@ export function repaymentTargets(db, txn, now = new Date()) {
   for (const l of db?.loans?.items || []) {
     if (!l || (l.dir === 'borrowed') === incoming || stateOf(l, now) === 'settled') continue;
     const owed = ledger(makeLoan(l, l.id), dayKeyOf(now)).totalDue;
-    if (owed > 0.005) out.push({ kind: 'loan', person: l.person, loanId: l.id, owed: r2(owed) });
+    if (owed > 0.005) out.push({ kind: 'loan', person: l.person, loanId: l.id, owed: r2(owed), start: l.start || '' });
   }
   const amt = num(txn.amount);
   return out.sort((a, b) => Math.abs(a.owed - amt) - Math.abs(b.owed - amt) || b.owed - a.owed);
@@ -61,6 +63,41 @@ export function repaymentTargets(db, txn, now = new Date()) {
 
 /** 'in' (money came in) or 'out' (money went out), for the entry lists. */
 export const repayDir = (incoming) => (incoming ? 'in' : 'out');
+
+/**
+ * One payment over several loans, oldest loan first: each takes what it owes until the money runs out; money left after every loan is
+ * cleared goes on the last one (paid more than owed). Loans the money does not reach get nothing and are left out.
+ * loans: [{ loanId, owed, start?, person }] -> [{ ...loan, pay }]
+ */
+export function splitAcross(amount, loans = []) {
+  let left = r2(num(amount));
+  const order = [...loans].filter((l) => l && l.loanId).sort((a, b) => String(a.start || '').localeCompare(String(b.start || '')) || num(b.owed) - num(a.owed));
+  const out = [];
+  order.forEach((l, i) => {
+    if (left <= 0.004) return;
+    const last = i === order.length - 1;
+    const pay = last ? left : Math.min(left, r2(num(l.owed)));
+    if (pay <= 0.004) return;
+    out.push({ ...l, pay: r2(pay) });
+    left = r2(left - pay);
+  });
+  return out;
+}
+
+/** The target for "these loans together": the person when it is one, else "N people". */
+export function multiTarget(loans = []) {
+  const people = [...new Set(loans.map((l) => String(l.person || '').trim()).filter(Boolean))];
+  const owed = r2(loans.reduce((n, l) => n + num(l.owed), 0));
+  return { kind: 'multi', person: people.length === 1 ? people[0] : `${people.length} people`, owed, parts: loans.map((l) => ({ loanId: l.loanId, person: l.person, owed: l.owed, start: l.start || '' })) };
+}
+
+/** Which loans start ticked in "Several loans": every loan of the person named in the entry, else of the best match. */
+export function firstPicks(loans = [], party = '') {
+  const by = (p) => loans.filter((l) => same(l.person, p)).map((l) => l.loanId);
+  const named = party ? by(party) : [];
+  if (named.length) return named;
+  return loans.length ? by(loans[0].person) : [];
+}
 
 export function adoptEntry(db, txnId, target) {
   const txn = (db?.expenses?.txns || []).find((x) => x.id === txnId);
@@ -70,6 +107,27 @@ export function adoptEntry(db, txnId, target) {
   const id = `rp_${txn.id}`;
   let next = { ...db, expenses: { ...db.expenses, txns: (db.expenses.txns || []).filter((x) => x.id !== txn.id) } };
   let owed;
+  if (target.kind === 'multi') {
+    const items = db.loans?.items || [];
+    const today = dayKeyOf(new Date());
+    // What each loan owes now (not when it was picked), then the money shared out oldest first.
+    const live = (target.parts || []).map((p) => {
+      const l = items.find((x) => x.id === p.loanId);
+      return l ? { ...p, owed: r2(ledger(makeLoan(l, l.id), today).totalDue) } : null;
+    }).filter(Boolean);
+    if (!live.length) return { db, undo: null, owed: 0, paid: 0, left: 0 };
+    const shares = splitAcross(amount, live);
+    const date = dayKeyOf(new Date(txn.at));
+    const note = txn.party ? `From Daily Expenses · ${txn.party}` : 'From Daily Expenses';
+    const pays = shares.map((sh, i) => ({ loanId: sh.loanId, payId: `${id}_${i + 1}`, amount: sh.pay }));
+    next = { ...next, loans: { ...(db.loans || {}), items: items.map((x) => {
+      const mine = pays.filter((p) => p.loanId === x.id);
+      if (!mine.length) return x;
+      return { ...x, payments: [...(x.payments || []), ...mine.map((p) => ({ id: p.payId, date, amount: p.amount, note, ...(accountOf(txn) ? { account: accountOf(txn) } : {}) }))] };
+    }) } };
+    owed = r2(live.reduce((n, l) => n + l.owed, 0));
+    return { db: next, undo: { txn, loanPays: pays.map(({ loanId, payId }) => ({ loanId, payId })) }, owed, paid: amount, left: r2(owed - amount), shares };
+  }
   if (target.kind === 'loan') {
     const items = db.loans?.items || [];
     const l = items.find((x) => x.id === target.loanId);
@@ -90,6 +148,10 @@ export function undoAdopt(db, undo) {
   const txns = db.expenses?.txns || [];
   let next = { ...db, expenses: { ...db.expenses, txns: txns.some((x) => x.id === undo.txn.id) ? txns : [...txns, undo.txn] } };
   if (undo.settleId) next = { ...next, expenses: { ...next.expenses, settlements: (next.expenses.settlements || []).filter((s) => s.id !== undo.settleId) } };
+  if (Array.isArray(undo.loanPays) && undo.loanPays.length) {
+    const drop = new Set(undo.loanPays.map((p) => p.payId));
+    next = { ...next, loans: { ...(next.loans || {}), items: (next.loans?.items || []).map((l) => ((l.payments || []).some((p) => drop.has(p.id)) ? { ...l, payments: l.payments.filter((p) => !drop.has(p.id)) } : l)) } };
+  }
   if (undo.loanId) next = { ...next, loans: { ...(next.loans || {}), items: (next.loans?.items || []).map((l) => (l.id === undo.loanId ? { ...l, payments: (l.payments || []).filter((p) => p.id !== undo.payId) } : l)) } };
   return next;
 }
