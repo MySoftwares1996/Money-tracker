@@ -26,6 +26,8 @@ import Dashboard from './Dashboard';
 import { StoreProvider as InvestStoreProvider } from '../investments/store';
 import { Sheet } from '../ui';
 import { setJumpHandler, JUMP_ITEMS } from './jump';
+import WelcomeScreen from '../WelcomeScreen';
+import { needsWelcome, shouldMarkWelcomeDone } from '../welcomeCore';
 
 function MainBar({ value, onChange, bg }) {
   const t = useTheme();
@@ -86,6 +88,11 @@ function MainTabsInner({ navigation, route }) {
   const goRef = useRef(go);
   goRef.current = go;
   const [jumpOpen, setJumpOpen] = useState(false);
+  // A fresh install starts on Welcome (Start fresh / Restore from backup); an app that already has data is marked so it never shows it.
+  const { data, ready, update } = useStore();
+  const welcome = needsWelcome(data, ready);
+  const markDone = shouldMarkWelcomeDone(data, ready);
+  useEffect(() => { if (markDone) update({ settings: { welcomeDone: true } }); }, [markDone]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => setJumpHandler(() => setJumpOpen(true)), []);
   const jumpTo = (key) => { setJumpOpen(false); if (key === 'cards') navigation.navigate('Cards'); else go(key); };
 
@@ -156,6 +163,7 @@ function MainTabsInner({ navigation, route }) {
         <Text style={{ color: L.secondary, fontSize: t.fs(12), textAlign: 'center', paddingBottom: 8 }}>{tr('Tip: hold the small Dashboard icon in any bottom bar to open this.')}</Text>
       </Sheet>
       {section === 'dashboard' ? <MainBar value={section} onChange={(key) => (key === 'cards' ? navigation.navigate('Cards') : go(key))} bg={L.bg} /> : null}
+      {welcome ? <WelcomeScreen /> : null}
     </View>
   );
 }
