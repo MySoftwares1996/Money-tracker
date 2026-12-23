@@ -14,10 +14,16 @@ export function useExpensesLook() {
   return ledgerExpensesLook(EXPENSES_LOOK[t.dark ? 'dark' : 'light'], t.dark);
 }
 
+/** The fill, corners and soft shadow of a card (Design 2.0): one recipe for every hand-drawn card, so they all match. */
+export const cardBox = (L) => ({
+  backgroundColor: L.card, borderRadius: L.radius || 18, borderWidth: L.border ? 1 : 0, borderColor: L.border,
+  shadowColor: L.shadow, shadowOpacity: L.shadowOpacity ?? 0.07, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: L.elevation ?? 2,
+});
+
 /** A rounded white card with a soft shadow. */
 export function LookCard({ children, style, padded = true }) {
   const L = useExpensesLook();
-  return <View style={[{ backgroundColor: L.card, borderRadius: L.radius || 22, borderWidth: L.border ? 1 : 0, borderColor: L.border, paddingHorizontal: padded ? 12 : 0, paddingVertical: padded ? 2 : 0, marginBottom: 8, shadowColor: L.shadow, shadowOpacity: L.shadowOpacity ?? 0.07, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: L.elevation ?? 2 }, style]}>{children}</View>;
+  return <View style={[{ ...cardBox(L), paddingHorizontal: padded ? 14 : 0, paddingVertical: padded ? 4 : 0, marginBottom: 12 }, style]}>{children}</View>;
 }
 
 /** A 44 pt round button with a glyph (the header and Transactions icons). */

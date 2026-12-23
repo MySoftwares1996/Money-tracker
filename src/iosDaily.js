@@ -98,7 +98,7 @@ export function Head({ children, right, style }) {
   const k = t.iosTok;
   return (
     <View style={[{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginLeft: k.inset, marginRight: k.inset, marginBottom: 5 }, style]}>
-      <Text accessibilityRole="header" style={{ color: k.secondary, fontSize: t.fs(k.headerText), fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase', flexShrink: 1 }}>{children}</Text>
+      <Text accessibilityRole="header" style={{ color: k.secondary, fontSize: t.fs(13), fontWeight: '600', flexShrink: 1 }}>{children}</Text>
       {right}
     </View>
   );

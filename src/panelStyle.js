@@ -8,6 +8,7 @@ import { glassBox } from './glassCore';
 export const panel = (t, radius) => {
   if (t.glassy && t.flat === false) return glassBox(t, { radius: radius || t.iosTok.radius || 26 });
   const k = t.iosTok;
-  // Ledger: a hairline round the card on the light grey page (dark: the card colour alone separates).
+  // Design 2.0: the card floats on the page with a soft shadow (light); in dark mode the card colour alone separates.
+  if (k.cardShadow) return { backgroundColor: k.group, borderRadius: radius || k.radius, ...k.cardShadow };
   return { backgroundColor: k.group, borderRadius: radius || k.radius, ...(k.ledger && !k.dark ? { borderWidth: 1, borderColor: k.sep } : null) };
 };

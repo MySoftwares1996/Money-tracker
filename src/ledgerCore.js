@@ -9,7 +9,7 @@
 /** The page, card, text and accent colours. */
 export const LEDGER_COLOURS = {
   light: {
-    bg: '#F4F5F7', card: '#FFFFFF', hair: '#E6E8EC', ink: '#0E1116', dim: '#5D6470', chevron: '#A3A9B4',
+    bg: '#F1F3F8', card: '#FFFFFF', hair: '#E9ECF2', ink: '#0E1116', dim: '#5D6470', chevron: '#A3A9B4',
     accent: '#3D5AFE', onAccent: '#FFFFFF', chip: '#ECEEF2', track: '#E3E6EB', switchOff: '#D9DCE2', bar: '#FFFFFF',
     tagBg: '#E6EAFF', tagInk: '#2A3FCC', weekBar: '#C9D1FF',
   },
@@ -44,8 +44,17 @@ export const LEDGER_HERO = {
   },
 };
 
-/** Sizes in dp: tighter than the other styles (12 side margins, 14 corners, 48 rows, 28 icons). */
-export const LEDGER_SIZES = { gutter: 12, radius: 14, row: 48, icon: 28, iconRadius: 8, hero: 16, chip: 30 };
+/** Sizes in dp (Design 2.0): 16 side margins, 18 corners, 54 rows, 34 icons - room to breathe, thumb-sized targets. */
+export const LEDGER_SIZES = { gutter: 16, radius: 18, row: 54, icon: 34, iconRadius: 11, hero: 22, chip: 30 };
+
+/**
+ * Design 2.0: cards float on the page with a soft shadow instead of a hairline (light mode; dark mode keeps the card colour alone),
+ * icons sit on a soft tint of their colour, headings are sentence case. One place for the shadow so every card matches.
+ */
+export const LEDGER_SHADOW = {
+  light: { shadowColor: '#0B1220', shadowOpacity: 0.07, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
+  dark: { shadowOpacity: 0, elevation: 0 },
+};
 
 /** The shared interface tokens (src/themeData.js iosTokens) in Ledger colours and sizes. */
 export function ledgerTokens(base, dark) {
@@ -53,10 +62,12 @@ export function ledgerTokens(base, dark) {
   const m = LEDGER_MONEY[dark ? 'dark' : 'light'];
   return {
     ...base,
-    radius: LEDGER_SIZES.radius, searchRadius: 10, iconRadius: LEDGER_SIZES.iconRadius, icon: LEDGER_SIZES.icon, glyph: 16,
-    inset: LEDGER_SIZES.gutter, rowMin: LEDGER_SIZES.row, sepInsetIcon: 50, largeTitle: 22, detailTitle: 20, navTitle: 16, segHeight: 30, searchHeight: 36, button: 44,
-    // Text: 15 in rows (17 elsewhere), 12 under them, small upper-case group headings.
-    rowText: 15, valueText: 15, subText: 12, headerText: 11,
+    radius: LEDGER_SIZES.radius, searchRadius: 14, iconRadius: LEDGER_SIZES.iconRadius, icon: LEDGER_SIZES.icon, glyph: 18,
+    inset: LEDGER_SIZES.gutter, rowMin: LEDGER_SIZES.row, sepInset: LEDGER_SIZES.gutter, sepInsetIcon: LEDGER_SIZES.gutter + LEDGER_SIZES.icon + 12,
+    largeTitle: 30, detailTitle: 24, navTitle: 17, segHeight: 30, searchHeight: 44, button: 52,
+    // Text: 16 in rows, 13 under them, 13 sentence-case group headings.
+    rowText: 16, valueText: 15, subText: 13, headerText: 13,
+    softIcons: true, cardShadow: LEDGER_SHADOW[dark ? 'dark' : 'light'],
     bg: c.bg, group: c.card, sep: c.hair, label: c.ink, secondary: c.dim, chevron: c.chevron,
     blue: c.accent, onBlue: c.onAccent, green: m.in, red: m.out,
     pressed: c.chip, fill: c.chip, segThumb: c.card, bar: c.bar, switchOff: c.switchOff, knobColor: '#FFFFFF',
@@ -75,8 +86,8 @@ export function ledgerExpensesLook(base, dark) {
     moneyIn: m.in, danger: m.out, amber: m.warn,
     hair: c.hair, track: c.track, chip: c.chip, tagBg: c.tagBg, tagInk: c.tagInk, weekBar: c.weekBar,
     warnBg: m.warnBg, warnInk: m.warn, okBg: m.inBg, dangerBg: m.outBg,
-    // Light mode: a hairline round each card on the grey page; dark mode: the card colour alone separates.
-    radius: LEDGER_SIZES.radius, border: dark ? undefined : c.hair, shadowOpacity: 0, elevation: 0,
+    // Light mode: each card floats on the page with a soft shadow; dark mode: the card colour alone separates.
+    radius: LEDGER_SIZES.radius, border: undefined, shadow: LEDGER_SHADOW.light.shadowColor, shadowOpacity: dark ? 0 : LEDGER_SHADOW.light.shadowOpacity, elevation: dark ? 0 : LEDGER_SHADOW.light.elevation,
     hero: LEDGER_HERO[dark ? 'dark' : 'light'], ledger: true,
   };
 }

@@ -107,7 +107,7 @@ export function HeroCard({ label, isCurrent, spent, budget, income, perDay, show
     ? `${trf('{amt} spent, {pct} percent of the budget', { amt: inr(wholeRupees(spent)), pct: g.pct })}${word ? `. ${tr(word)}` : ''}`
     : trf('{amt} spent, no budget set', { amt: inr(wholeRupees(spent)) });
   return (
-    <Animated.View style={{ backgroundColor: H.bg, borderRadius: LEDGER_SIZES.hero, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 10, transform: [{ translateX: shake }] }}>
+    <Animated.View style={{ backgroundColor: H.bg, borderRadius: LEDGER_SIZES.hero, paddingHorizontal: 18, paddingTop: 16, paddingBottom: 14, transform: [{ translateX: shake }] }}>
       <Pressable accessibilityRole="button" accessibilityLabel={`${speech}. ${g.hasBudget ? tr('Change the budget') : tr('Set a budget')}`} onPress={onBudget}>
         <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 22 }}>
           <Text numberOfLines={1} style={{ flex: 1, color: H.dim, fontSize: t.fs(10.5), fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase' }}>{trf('Spent in {month}', { month: label })}</Text>
@@ -166,7 +166,7 @@ function ListHead({ title, total, link, onLink }) {
   const shown = useCountUp(wholeRupees(total || 0));   // counts on to each new total, like the figures on the card
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 4, marginTop: 6 }}>
-      <Text accessibilityRole="header" style={{ color: L.secondary, fontSize: t.fs(10.5), fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase' }}>
+      <Text accessibilityRole="header" style={{ color: L.secondary, fontSize: t.fs(13), fontWeight: '600' }}>
         {tr(title)}{total != null && <Text style={{ color: L.ink, fontVariant: ['tabular-nums'] }}>{` · ${inr(shown)}`}</Text>}
       </Text>
       {!!link && <Pressable accessibilityRole="button" accessibilityLabel={tr(link)} onPress={onLink} hitSlop={8} style={{ minHeight: 36, justifyContent: 'center' }}><Text style={{ color: L.blue, fontSize: t.fs(13), fontWeight: '600' }}>{`${tr(link)} ›`}</Text></Pressable>}
@@ -206,7 +206,7 @@ function DuesCard({ dues, hidden, onToggle, onOpen }) {
   return (
     <View style={{ marginTop: 6 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, marginBottom: 6, minHeight: 30 }}>
-        <Text accessibilityRole="header" style={{ color: L.secondary, fontSize: t.fs(11), fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase', marginLeft: 4 }}>{tr('Outstanding dues')}</Text>
+        <Text accessibilityRole="header" style={{ color: L.secondary, fontSize: t.fs(13), fontWeight: '600', marginLeft: 4 }}>{tr('Outstanding dues')}</Text>
         <ChipRow>
           <Chip tone="blue" label="Close" onPress={() => setExpanded(false)} />
           <Chip tone="blue" label={hidden ? 'Show' : 'Hide'} accessibilityLabel={tr(hidden ? 'Show the dues' : 'Hide the dues')} onPress={onToggle} />

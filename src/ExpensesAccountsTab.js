@@ -119,7 +119,7 @@ export function AccountsSummary({ balance = 0, toPay = 0, spent = 0, count = 0, 
     </View>
   );
   return (
-    <View accessible accessibilityLabel={`${tr('In your accounts')} ${inr(balance)}. ${tr('To pay on cards')} ${inr(toPay)}. ${tr('Spent')} ${inr(spent)}`} style={{ backgroundColor: H.bg, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12, marginBottom: 10 }}>
+    <View accessible accessibilityLabel={`${tr('In your accounts')} ${inr(balance)}. ${tr('To pay on cards')} ${inr(toPay)}. ${tr('Spent')} ${inr(spent)}`} style={{ backgroundColor: H.bg, borderRadius: 22, paddingHorizontal: 18, paddingVertical: 12, marginBottom: 10 }}>
       <Text numberOfLines={1} style={{ color: H.dim, fontSize: t.fs(10.5), fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase' }}>{`${count} ${tr(count === 1 ? 'account' : 'accounts')}${label ? ` · ${label}` : ''}`}</Text>
       <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: H.ink, fontSize: t.fs(30), fontWeight: '800', letterSpacing: -0.6, marginTop: 2, fontVariant: ['tabular-nums'] }}>{balShown}</Text>
       <View style={{ flexDirection: 'row', marginTop: 10, paddingTop: 9, borderTopWidth: 1, borderTopColor: H.hair }}>

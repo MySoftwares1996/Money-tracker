@@ -16,6 +16,7 @@ import BankLogo from './BankLogo';
 import { IconPop } from './ExpensesMotion';
 import { IosButton } from './iosKit';
 import { Chip, ChipRow } from './kit/Chip';
+import { panel } from './panelStyle';
 import { useTheme, blend } from './theme';
 import { useExpensesLook } from './expensesLook';
 import { alertTr } from './alertTr';
@@ -38,29 +39,40 @@ const Row = ({ r, first, onOpen, onPay, index = 0, inGroup = false }) => {
   const w = rowWords(r);
   const lent = r.dir !== 'borrowed' && r.kind !== 'card';
   const press = r.kind === 'loan' && onOpen ? () => onOpen(r.id) : undefined;
+  const tone = r.kind === 'shared' ? k.icons.teal : lent ? k.green : k.icons.orange;
+  const remind = !!press && r.kind === 'loan' && lent && r.state === 'overdue';
+  // Design 2.0: the name has the whole width (it was cut to "PABBU NARAS..."); the amount and "Got paid" stack on the right,
+  // "Remind" sits beside the late warning it answers.
   return (
     <Pressable accessibilityRole={press ? 'button' : 'text'} accessibilityLabel={`${r.person}, ${w.top}${w.bottom ? `, ${w.bottom}` : ''}, ${inr(r.amount)}`} onPress={press}
-      style={{ flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingVertical: 6 }}>
-      {!first && <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 38, right: 0, height: 1, backgroundColor: k.sep }} />}
-      <IconPop enter={index} style={{ marginRight: 10 }}>
-        {r.kind === 'card' ? <BankLogo name={r.person} card size={28} />
-          : <View style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: k.fill, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: t.fs(15) }}>{r.kind === 'shared' ? '🧾' : lent ? '📤' : '📥'}</Text></View>}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', minHeight: 68, paddingVertical: 10, opacity: pressed ? 0.7 : 1 })}>
+      {!first && <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: inGroup ? 0 : 52, right: 0, height: k.sepWidth || 1, backgroundColor: k.sep }} />}
+      <IconPop enter={index} style={{ marginRight: 12 }}>
+        {r.kind === 'card' ? <BankLogo name={r.person} card size={40} />
+          : r.kind === 'shared' ? <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: blend(tone, k.dark ? 0.24 : 0.13, k.group), alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: t.fs(18) }}>🧾</Text></View>
+            : <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: blend(tone, k.dark ? 0.24 : 0.14, k.group), alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: tone, fontSize: t.fs(16), fontWeight: '800' }}>{inGroup ? (lent ? '↗' : '↙') : String(r.person || '?').trim().charAt(0).toUpperCase()}</Text></View>}
       </IconPop>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text numberOfLines={1} style={{ color: k.label, fontSize: t.fs(14), fontWeight: '700' }}>{inGroup ? groupRowTitle(r) : r.person}</Text>
-        <Text numberOfLines={1} style={{ color: k.secondary, fontSize: t.fs(11.5) }}>{w.top}</Text>
-        {!!w.bottom && <Text numberOfLines={1} style={{ color: w.late ? k.red : k.secondary, fontSize: t.fs(11.5), fontWeight: w.late ? '700' : '400' }}>{w.bottom}</Text>}
+        <Text numberOfLines={2} style={{ color: k.label, fontSize: t.fs(15.5), fontWeight: '600' }}>{inGroup ? groupRowTitle(r) : r.person}</Text>
+        <Text numberOfLines={1} style={{ color: k.secondary, fontSize: t.fs(12.5), marginTop: 1 }}>{w.top}</Text>
+        {!!w.bottom && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 3, gap: 8 }}>
+            <Text numberOfLines={1} style={{ color: w.late ? k.red : k.secondary, fontSize: t.fs(12.5), fontWeight: w.late ? '600' : '400', flexShrink: 1 }}>{w.bottom}</Text>
+            {remind && <Chip tone="good" small label="Remind" accessibilityLabel={`${tr('Remind')} ${r.person}`} onPress={() => onOpen(r.id)} />}
+          </View>
+        )}
         {r.kind === 'loan' && r.repaid != null ? (
-          <View accessible accessibilityLabel={`${Math.round(r.repaid * 100)} ${tr('percent repaid')}`} style={{ flexDirection: 'row', alignItems: 'center', marginTop: 3 }}>
-            <View style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: k.fill, overflow: 'hidden' }}><View style={{ width: `${Math.round(r.repaid * 100)}%`, height: 5, borderRadius: 3, backgroundColor: k.green }} /></View>
-            <Text style={{ color: k.secondary, fontSize: t.fs(10.5), marginLeft: 6 }}>{`${Math.round(r.repaid * 100)}% ${tr('repaid')}`}</Text>
+          <View accessible accessibilityLabel={`${Math.round(r.repaid * 100)} ${tr('percent repaid')}`} style={{ flexDirection: 'row', alignItems: 'center', marginTop: 6 }}>
+            <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: k.fill, overflow: 'hidden' }}><View style={{ width: `${Math.round(r.repaid * 100)}%`, height: 6, borderRadius: 3, backgroundColor: k.green }} /></View>
+            <Text style={{ color: k.secondary, fontSize: t.fs(11.5), marginLeft: 8 }}>{`${Math.round(r.repaid * 100)}%`}</Text>
           </View>
         ) : null}
       </View>
-      <Text numberOfLines={1} style={{ color: k.label, fontSize: t.fs(14), fontWeight: '800', marginLeft: 8, fontVariant: ['tabular-nums'] }}>{inr(r.amount)}</Text>
-      {!!press && !!onPay && r.kind === 'loan' && <View style={{ marginLeft: 6 }}><Chip tone="blue" small label={r.dir === 'borrowed' ? 'I paid' : 'Got paid'} accessibilityLabel={`${tr(r.dir === 'borrowed' ? 'I paid' : 'Got paid')} ${r.person}`} onPress={() => onPay(r)} /></View>}
-      {!!press && r.kind === 'loan' && lent && r.state === 'overdue' && <View style={{ marginLeft: 6 }}><Chip tone="good" small label="Remind" accessibilityLabel={`${tr('Remind')} ${r.person}`} onPress={() => onOpen(r.id)} /></View>}
-      {!!press && <Text style={{ color: k.chevron, fontSize: t.fs(20), marginLeft: 4 }}>›</Text>}
+      <View style={{ alignItems: 'flex-end', marginLeft: 10 }}>
+        <Text numberOfLines={1} style={{ color: k.label, fontSize: t.fs(16), fontWeight: '700', fontVariant: ['tabular-nums'] }}>{inr(r.amount)}</Text>
+        {!!press && !!onPay && r.kind === 'loan' && <View style={{ marginTop: 6 }}><Chip tone="blue" small label={r.dir === 'borrowed' ? 'I paid' : 'Got paid'} accessibilityLabel={`${tr(r.dir === 'borrowed' ? 'I paid' : 'Got paid')} ${r.person}`} onPress={() => onPay(r)} /></View>}
+      </View>
+      {!!press && <Text style={{ color: k.chevron, fontSize: t.fs(20), marginLeft: 6 }}>›</Text>}
     </Pressable>
   );
 };
@@ -72,25 +84,25 @@ const PersonGroup = ({ g, first, index = 0, open, onToggle, onOpen, onPay }) => 
   return (
     <View>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: !!open }} accessibilityLabel={`${g.person}, ${g.count} ${tr('loans')}, ${inr(g.amount)}`} onPress={onToggle}
-        style={{ flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingVertical: 6 }}>
-        {!first && <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 38, right: 0, height: 1, backgroundColor: k.sep }} />}
-        <IconPop enter={index} style={{ marginRight: 10 }}>
-          <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: lent ? k.green : k.icons.orange, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ color: k.onBlue, fontSize: t.fs(13), fontWeight: '800' }}>{String(g.person || '?').trim().charAt(0).toUpperCase()}</Text>
+        style={{ flexDirection: 'row', alignItems: 'center', minHeight: 68, paddingVertical: 10 }}>
+        {!first && <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 52, right: 0, height: k.sepWidth || 1, backgroundColor: k.sep }} />}
+        <IconPop enter={index} style={{ marginRight: 12 }}>
+          <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: blend(lent ? k.green : k.icons.orange, k.dark ? 0.24 : 0.14, k.group), alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ color: lent ? k.green : k.icons.orange, fontSize: t.fs(16), fontWeight: '800' }}>{String(g.person || '?').trim().charAt(0).toUpperCase()}</Text>
           </View>
         </IconPop>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text numberOfLines={1} style={{ color: k.label, fontSize: t.fs(14), fontWeight: '700' }}>{g.person}</Text>
-          <Text numberOfLines={1} style={{ color: k.secondary, fontSize: t.fs(11.5) }}>{`${trf('{n} loans', { n: g.count })} · ${tr(lent ? 'to get' : 'to pay')}`}</Text>
+          <Text numberOfLines={2} style={{ color: k.label, fontSize: t.fs(15.5), fontWeight: '600' }}>{g.person}</Text>
+          <Text numberOfLines={1} style={{ color: k.secondary, fontSize: t.fs(12.5), marginTop: 1 }}>{`${trf('{n} loans', { n: g.count })} · ${tr(lent ? 'to get' : 'to pay')}`}</Text>
           {g.late && <Text numberOfLines={1} style={{ color: k.red, fontSize: t.fs(11.5), fontWeight: '700' }}>{tr('One is late')}</Text>}
         </View>
-        <Text numberOfLines={1} style={{ color: k.label, fontSize: t.fs(15), fontWeight: '800', marginLeft: 8, fontVariant: ['tabular-nums'] }}>{inr(g.amount)}</Text>
+        <Text numberOfLines={1} style={{ color: k.label, fontSize: t.fs(16), fontWeight: '700', marginLeft: 8, fontVariant: ['tabular-nums'] }}>{inr(g.amount)}</Text>
         <View style={{ marginLeft: 8, height: 26, minWidth: 26, borderRadius: 13, paddingHorizontal: 8, backgroundColor: k.fill, alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ color: k.secondary, fontSize: t.fs(12), fontWeight: '700' }}>{open ? '▴' : `${g.count} ▾`}</Text>
         </View>
       </Pressable>
       {open && (
-        <View style={{ marginLeft: 22, paddingLeft: 10, borderLeftWidth: 2, borderLeftColor: k.fill, marginBottom: 4 }}>
+        <View style={{ marginLeft: 20, paddingLeft: 12, borderLeftWidth: 2, borderLeftColor: k.fill, marginBottom: 6 }}>
           {g.rows.map((r, i) => <Row key={`${r.id}${i}`} r={r} first={!i} index={i} onOpen={onOpen} onPay={onPay} inGroup />)}
         </View>
       )}
@@ -98,8 +110,8 @@ const PersonGroup = ({ g, first, index = 0, open, onToggle, onOpen, onPay }) => 
   );
 };
 
-const Card = ({ children }) => { const k = useTheme().iosTok; return <View style={{ backgroundColor: k.group, borderRadius: k.radius, borderWidth: k.dark ? 0 : 1, borderColor: k.sep, paddingHorizontal: 12, marginBottom: 10 }}>{children}</View>; };
-const Head = ({ title }) => { const t = useTheme(); const k = t.iosTok; return <Text accessibilityRole="header" style={{ color: k.secondary, fontSize: t.fs(11), fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase', marginLeft: 4, marginBottom: 5, marginTop: 4 }}>{tr(title)}</Text>; };
+const Card = ({ children }) => { const t = useTheme(); return <View style={{ ...panel(t), paddingHorizontal: 14, marginBottom: 14 }}>{children}</View>; };
+const Head = ({ title }) => { const t = useTheme(); const k = t.iosTok; return <Text accessibilityRole="header" style={{ color: k.secondary, fontSize: t.fs(13), fontWeight: '600', marginLeft: 4, marginBottom: 8, marginTop: 6 }}>{tr(title)}</Text>; };
 const Bars = ({ list, colour }) => {
   const t = useTheme();
   const k = t.iosTok;
@@ -118,9 +130,9 @@ const Hero = ({ big, bigColour, sub, cells }) => {
   const t = useTheme();
   const H = useExpensesLook().hero;
   return (
-  <View style={{ backgroundColor: H.bg, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12, marginBottom: 10 }}>
+  <View style={{ backgroundColor: H.bg, borderRadius: 22, paddingHorizontal: 18, paddingVertical: 16, marginBottom: 16 }}>
     <Text style={{ color: H.dim, fontSize: t.fs(10.5), fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase' }}>{tr(big.label)}</Text>
-    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: bigColour || H.ink, fontSize: t.fs(30), fontWeight: '800', letterSpacing: -0.6, fontVariant: ['tabular-nums'] }}>{big.value}</Text>
+    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: bigColour || H.ink, fontSize: t.fs(34), fontWeight: '800', letterSpacing: -0.8, fontVariant: ['tabular-nums'], marginTop: 2 }}>{big.value}</Text>
     {!!sub && <Text style={{ color: H.dim, fontSize: t.fs(12.5), marginTop: 2 }}>{sub}</Text>}
     {!!cells && (
       <View style={{ flexDirection: 'row', marginTop: 10, paddingTop: 9, borderTopWidth: 1, borderTopColor: H.hair }}>

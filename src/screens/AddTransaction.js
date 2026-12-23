@@ -833,8 +833,9 @@ function AddTransactionForm({ navigation, route }) {
               <RefundPick txns={(ex.txns || []).filter((x) => !group.some((g) => g.id === x.id))} refund={{ id: edit?.id, amount: parseAmountExpr(amount) || 0, at, party }} value={refundPick} onChange={setRefundPick} />
             )}
 
-            {/* Someone paying back: match this entry to a loan or a shared bill (src/RepayMatchSheet.js). */}
-            {!!edit && !edit.link && !edit.splitId && (type === 'income' || type === 'spend' || (type === 'transfer' && !!edit.account !== !!edit.toAccount)) && <RepayMatch txn={edit} onLeave={() => navigation.goBack()} />}
+            {/* Someone paying back: match this entry to a loan or a shared bill (src/RepayMatchSheet.js). An entry still under review already
+                has "Is this a loan?" above, which does the same: one question, not two. */}
+            {!!edit && !edit.needsReview && !edit.link && !edit.splitId && (type === 'income' || type === 'spend' || (type === 'transfer' && !!edit.account !== !!edit.toAccount)) && <RepayMatch txn={edit} onLeave={() => navigation.goBack()} />}
 
             {/* An existing entry in "Loan given" (or "Loan") that is not in Loans yet: add it there (src/loanActions.js loanFromEntry). */}
             {!!edit && entryLoanDir({ ...edit, type, category }) && (

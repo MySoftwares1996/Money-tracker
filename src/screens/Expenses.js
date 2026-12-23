@@ -172,7 +172,7 @@ function SectionHead({ title, right, rightIcon, onRight }) {
     // iOS: a small grey upper-case header above the group; the link on the right in system blue.
     return (
       <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 5, paddingHorizontal: 4 }}>
-        <Text accessibilityRole="header" style={{ color: k.secondary, fontSize: t.fs(k.headerText), fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase', flexShrink: 1 }}>{tr(title)}</Text>
+        <Text accessibilityRole="header" style={{ color: k.secondary, fontSize: t.fs(13), fontWeight: '600', flexShrink: 1 }}>{tr(title)}</Text>
         {!!right && <Pressable accessibilityRole="button" onPress={onRight} hitSlop={10} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 28 }}>{!!rightIcon && <UiGlyph name={rightIcon} size={16} color={k.blue} />}<Text style={{ color: k.blue, fontSize: t.fs(k.headerText + 1) }}>{tr(right)}</Text></Pressable>}
       </Row>
     );
@@ -1428,7 +1428,7 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
             </View>}
             renderSectionHeader={({ section: day }) => (day.byAmount ? null : t.ledger ? (
               <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 2, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 4, backgroundColor: t.bg }}>
-                <Text accessibilityRole="header" style={{ color: L.secondary, fontSize: t.fs(10.5), fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase' }}>
+                <Text accessibilityRole="header" style={{ color: L.secondary, fontSize: t.fs(13), fontWeight: '600' }}>
                   {day.label}{day.spent > 0 && <Text style={{ color: L.ink, fontVariant: ['tabular-nums'] }}>{` · ${inr(day.spent)}`}</Text>}
                 </Text>
                 {day.notCounted > 0 && <Text style={{ color: L.secondary, fontSize: t.fs(10.5), textDecorationLine: 'line-through' }}>{inr(day.notCounted)}</Text>}

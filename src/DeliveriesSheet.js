@@ -101,7 +101,7 @@ export default function DeliveriesSheet({ visible, onClose, data, update }) {
       ) : (
         <>
           {/* Summary */}
-          <View style={{ backgroundColor: H.bg, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12, marginBottom: 8 }}>
+          <View style={{ backgroundColor: H.bg, borderRadius: 22, paddingHorizontal: 18, paddingVertical: 12, marginBottom: 8 }}>
             <Text style={{ color: H.dim, fontSize: t.fs(10.5), fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase' }}>{tr(isCurrent ? 'This month so far' : summary.isFuture ? 'Expected this month' : 'This month')}</Text>
             <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: H.ink, fontSize: t.fs(30), fontWeight: '800', letterSpacing: -0.6, fontVariant: ['tabular-nums'] }}>{inr(summary.isFuture ? summary.totalProjected : summary.totalAmount)}</Text>
             <View style={{ flexDirection: 'row', marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: H.hair }}>
@@ -111,7 +111,7 @@ export default function DeliveriesSheet({ visible, onClose, data, update }) {
           </View>
           {!!breakdown && (
             <View style={{ backgroundColor: k.group, borderRadius: k.radius, borderWidth: k.dark ? 0 : 1, borderColor: k.sep, paddingHorizontal: 12, paddingVertical: 8, marginBottom: 8 }}>
-              <Text accessibilityRole="header" style={{ color: k.secondary, fontSize: t.fs(11), fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase', marginBottom: 4 }}>{tr('Where the amount to pay comes from')}</Text>
+              <Text accessibilityRole="header" style={{ color: k.secondary, fontSize: t.fs(13), fontWeight: '600', marginBottom: 4 }}>{tr('Where the amount to pay comes from')}</Text>
               {[
                 [tr('Carried in'), breakdown.opening ? -breakdown.opening : 0],
                 [tr('Milk & Water days'), breakdown.milk],

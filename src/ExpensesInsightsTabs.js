@@ -187,7 +187,7 @@ export function TrendsView({ series = [], selected, onSelect, onReview }) {
   );
   return (
     <View>
-      <View style={{ backgroundColor: H0.bg, borderRadius: 16, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 10, marginBottom: 10 }}>
+      <View style={{ backgroundColor: H0.bg, borderRadius: 22, paddingHorizontal: 18, paddingTop: 12, paddingBottom: 10, marginBottom: 10 }}>
         <Text numberOfLines={1} style={{ color: H0.dim, fontSize: t.fs(10.5), fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase' }}>{cur ? monthLabel(cur.mk) : tr('Trends')}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', height: H + 8, marginTop: 8 }}>
           {series.map((x, i) => (

@@ -15,6 +15,7 @@ import { SettingTile } from './widgetKit/Tiles';
 import { dataGlance, cardsGlance, remindersGlance } from './settingsGlanceCore';
 import { Chip, ChipRow } from './kit/Chip';
 import { useTheme } from './theme';
+import { panel } from './panelStyle';
 import { useExpensesLook } from './expensesLook';
 import { tr, trf } from './i18n';
 import { inr } from './store';
@@ -39,7 +40,7 @@ function Quick({ title, sub, on, onToggle }) {
   const k = t.iosTok;
   // The name gets the whole width (two lines at most), the line under it, then the switch: nothing is cut short beside a wide switch.
   return (
-    <View style={{ flex: 1, backgroundColor: k.group, borderRadius: 16, borderWidth: k.dark ? 0 : 1, borderColor: k.sep, padding: 12 }}>
+    <View style={{ flex: 1, ...panel(t), padding: 14 }}>
       <Text numberOfLines={2} style={{ color: k.label, fontSize: t.fs(13), fontWeight: '700' }}>{tr(title)}</Text>
       <Text numberOfLines={1} style={{ color: k.secondary, fontSize: t.fs(11.5), marginTop: 2, marginBottom: 8 }}>{sub}</Text>
       <View style={{ alignItems: 'flex-start' }}><IosSwitch value={!!on} onValueChange={onToggle} accessibilityLabel={tr(title)} /></View>

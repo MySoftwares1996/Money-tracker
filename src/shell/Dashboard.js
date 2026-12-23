@@ -7,7 +7,7 @@ import { Alert, PermissionsAndroid, Platform, Pressable, ScrollView, Text, TextI
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStore, inr } from '../store';
 import { useTheme } from '../theme';
-import { useExpensesLook } from '../expensesLook';
+import { useExpensesLook, cardBox } from '../expensesLook';
 import { tr, trf } from '../i18n';
 import { Hero } from '../detailKit';
 import { expenseFigures, loanFigures, dueSoonCards, monthInsights, attentionItems, shortcutItems } from './dashboardCore';
@@ -119,7 +119,7 @@ export default function Dashboard({ onGo }) {
           if (!r.ok) Alert.alert(tr('Backup did not finish'), r.error || tr('Choose where to back up in Settings first.'));
         };
         return (
-          <View style={{ backgroundColor: blend(tone, 0.14, L.card), borderRadius: 16, padding: 14, marginBottom: 10 }}>
+          <View style={{ backgroundColor: blend(tone, 0.14, L.card), borderRadius: L.radius || 18, padding: 16, marginBottom: 14 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={{ color: L.ink, fontSize: t.fs(15), fontWeight: '700' }}>{tr(old ? 'Back up now' : '✓ Backed up today')}</Text>
@@ -143,9 +143,9 @@ export default function Dashboard({ onGo }) {
         const colour = (tn) => (tn === 'red' ? k.red : tn === 'orange' ? k.icons.orange : tn === 'purple' ? k.icons.purple : tn === 'green' ? k.green : k.blue);
         const total = items.reduce((s, x) => s + (x.amount || 0), 0);
         return (
-          <View style={{ backgroundColor: L.card, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, marginBottom: 10 }}>
+          <View style={{ ...cardBox(L), paddingHorizontal: 16, paddingVertical: 14, marginBottom: 14 }}>
             <View style={{ flexDirection: 'row', alignItems: 'baseline', marginBottom: 4 }}>
-              <Text style={{ flex: 1, color: L.secondary, fontSize: t.fs(10.5), fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase' }}>{tr('Next 7 days')}</Text>
+              <Text style={{ flex: 1, color: L.ink, fontSize: t.fs(15), fontWeight: '700', letterSpacing: -0.1 }}>{tr('Next 7 days')}</Text>
               <Text style={{ color: L.secondary, fontSize: t.fs(11.5) }}>{`${items.length} · ${inr(total)}`}</Text>
             </View>
             {items.map((x, i) => (
@@ -180,7 +180,7 @@ export default function Dashboard({ onGo }) {
         };
         return (
           <View style={{ marginBottom: 10 }}>
-            <Text style={{ color: L.secondary, fontSize: t.fs(10.5), fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase', marginBottom: 6 }}>{tr('Shortcuts')}</Text>
+            <Text style={{ color: L.ink, fontSize: t.fs(15), fontWeight: '700', letterSpacing: -0.1, marginBottom: 6 }}>{tr('Shortcuts')}</Text>
             <ChipRow wrap>{items.map((x) => <Chip key={x.key} label={tr(x.label)} onPress={() => run(x.do)} />)}</ChipRow>
           </View>
         );
@@ -188,9 +188,9 @@ export default function Dashboard({ onGo }) {
     ),
     attention: (
         att.length ? (
-        <View style={{ backgroundColor: L.card, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, marginBottom: 10 }}>
+        <View style={{ ...cardBox(L), paddingHorizontal: 16, paddingVertical: 14, marginBottom: 14 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
-            <Text style={{ flex: 1, color: L.secondary, fontSize: t.fs(10.5), fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase' }}>{tr('Needs attention')}</Text>
+            <Text style={{ flex: 1, color: L.ink, fontSize: t.fs(15), fontWeight: '700', letterSpacing: -0.1 }}>{tr('Needs attention')}</Text>
             <View accessible accessibilityLabel={`${att.length} ${tr('items')}`} style={{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, backgroundColor: k.red, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: t.fs(12), fontWeight: '700' }}>{att.length}</Text></View>
           </View>
           {att.map((a, i) => {
@@ -224,8 +224,8 @@ export default function Dashboard({ onGo }) {
     insights: (
         ins.any || ins.earned > 0 ? (
           <Card label="Open Expenses" onPress={() => onGo('expenses')}>
-            <View style={{ backgroundColor: L.card, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, marginBottom: 10 }}>
-              <Text style={{ color: L.secondary, fontSize: t.fs(10.5), fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase', marginBottom: 6 }}>{tr('This month vs last')}</Text>
+            <View style={{ ...cardBox(L), paddingHorizontal: 16, paddingVertical: 14, marginBottom: 14 }}>
+              <Text style={{ color: L.ink, fontSize: t.fs(15), fontWeight: '700', letterSpacing: -0.1, marginBottom: 6 }}>{tr('This month vs last')}</Text>
               <View style={{ flexDirection: 'row' }}>
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: L.ink, fontSize: t.fs(20), fontWeight: '800' }}>{inr(ins.spent)}</Text>
@@ -252,8 +252,8 @@ export default function Dashboard({ onGo }) {
     due: (
         due.length ? (
           <Card label="Credit card bills due soon" onPress={() => onGo('expenses')}>
-            <View style={{ backgroundColor: L.card, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, marginBottom: 10 }}>
-              <Text style={{ color: L.secondary, fontSize: t.fs(10.5), fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase', marginBottom: 4 }}>{tr('Due soon')}</Text>
+            <View style={{ ...cardBox(L), paddingHorizontal: 16, paddingVertical: 14, marginBottom: 14 }}>
+              <Text style={{ color: L.ink, fontSize: t.fs(15), fontWeight: '700', letterSpacing: -0.1, marginBottom: 4 }}>{tr('Due soon')}</Text>
               {due.map((c, i) => {
                 const b = dueBadge(c.days);
                 const tone = b.tone === 'red' ? k.red : b.tone === 'amber' ? k.icons.orange : k.green;
@@ -295,9 +295,9 @@ export default function Dashboard({ onGo }) {
         const tint = (st) => (st === 'skipped' ? blend(k.red, 0.35, L.card) : st === 'extra' ? blend(k.blue, 0.35, L.card) : st === 'delivered' || st === 'auto' ? blend(k.green, 0.35, L.card) : st === 'unmarked' ? blend(k.icons.orange, 0.35, L.card) : blend(L.secondary, 0.12, L.card));
         return (
           <Card label="Open Milk & Water" onPress={() => nav.navigate('Expenses', { openTool: 'Deliveries', at: Date.now() })}>
-            <View style={{ backgroundColor: L.card, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12, marginBottom: 10 }}>
+            <View style={{ ...cardBox(L), paddingHorizontal: 16, paddingVertical: 14, marginBottom: 14 }}>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
-                <Text style={{ color: L.secondary, fontSize: t.fs(10.5), fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase' }}>{tr('Milk & Water this month')}</Text>
+                <Text style={{ color: L.ink, fontSize: t.fs(15), fontWeight: '700', letterSpacing: -0.1 }}>{tr('Milk & Water this month')}</Text>
                 <Text style={{ color: L.ink, fontSize: t.fs(15), fontWeight: '800' }}>{money(sum.totalAmount)}</Text>
               </View>
               <Text style={{ color: L.secondary, fontSize: t.fs(11.5), marginTop: 2, marginBottom: 8 }}>{`${first.item.name} · ${tr('by month end')} ${money(sum.totalProjected)}`}</Text>
@@ -344,7 +344,7 @@ export default function Dashboard({ onGo }) {
         <Text accessibilityRole="header" style={{ color: k.label, fontSize: t.fs(24), fontWeight: '700', letterSpacing: 0.3, marginBottom: 10, marginLeft: 4 }}>{tr('Dashboard')}</Text>
 
         {showSetup ? (
-          <View style={{ backgroundColor: L.card, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12, marginBottom: 10 }}>
+          <View style={{ ...cardBox(L), paddingHorizontal: 16, paddingVertical: 14, marginBottom: 14 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <Text style={{ flex: 1, color: L.ink, fontSize: t.fs(15), fontWeight: '700' }}>{tr('Set up Money Hub')}</Text>
               <Text style={{ color: L.secondary, fontSize: t.fs(12) }}>{trf('{done} of {all}', { done: steps.length - todo.length, all: steps.length })}</Text>
