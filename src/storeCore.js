@@ -40,6 +40,7 @@ export const DEFAULT_DB = {
     language: 'en',
     // The Welcome screen (src/WelcomeScreen.js) was closed: Start fresh, a restore, or an app that already had data.
     welcomeDone: false,
+    recapHidden: '',   // the month whose recap card was hidden on the Dashboard ('YYYY-MM')
     fontLevel: 1,              // Small; theme.js reads it through fontLevelOf (Small until a size is picked)
     fontChosen: false,
     // Set by the user in Work Tracker > Config. Empty means the built-in view.

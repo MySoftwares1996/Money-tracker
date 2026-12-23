@@ -27,3 +27,18 @@ export function spendCalendar(txns, mk, now = new Date()) {
     total: r2(per.reduce((s, a) => s + a, 0)),
   };
 }
+
+/** The counted spends on one day of the month, biggest first (the list under the calendar when a day is tapped). */
+export function daySpends(txns, mk, day, now = new Date()) {
+  return monthSpends(txns || [], mk, now).filter((x) => new Date(x.at).getDate() === day).sort((a, b) => (Number(b.amount) || 0) - (Number(a.amount) || 0));
+}
+
+/** A day's amount shortened to fit under its number in a calendar cell: 90, 640, 1.8k, 12k, 1.2L. Empty for nothing spent. */
+export function cellAmount(n) {
+  const a = Math.round(Number(n) || 0);
+  if (a <= 0) return '';
+  if (a < 1000) return String(a);
+  if (a < 10000) return `${(Math.round(a / 100) / 10).toString().replace(/\.0$/, '')}k`;
+  if (a < 100000) return `${Math.round(a / 1000)}k`;
+  return `${(Math.round(a / 10000) / 10).toString().replace(/\.0$/, '')}L`;
+}

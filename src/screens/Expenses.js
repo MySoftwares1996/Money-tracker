@@ -38,7 +38,7 @@ import { emptyFilters, activeCountOf } from '../multiFilterCore';
 import { useExpensesLook, LookCard, RoundIconButton, LookPill, DarkButton, SquareIconButton } from '../expensesLook';
 import ExpensesAccountsTab from '../ExpensesAccountsTab';
 import { InsightTabBar, CategoryCards, MerchantsList, TrendsView, CalendarView } from '../ExpensesInsightsTabs';
-import { spendCalendar } from '../spendCalendar';
+import { spendCalendar, daySpends } from '../spendCalendar';
 import TxnTopHeader, { LookTabStrip, TXN_TABS } from '../ExpensesTxnHeader';
 import MerchantPage from '../MerchantPage';
 import SplitPeople from '../SplitPeople';
@@ -87,7 +87,9 @@ import { budgetUsage, duesFromTxns, dueLabel, parseAmountInput, compareMonths, m
 import { useFocusEffect } from '@react-navigation/native';
 import Svg, { Polyline } from 'react-native-svg';
 import { parseFinancialSms, isAlreadyImported, deleteExpenseTxns, restoreExpenseTxns } from '../sms';
-import { prepareSmsRow, syncRefundCategories, isVpaParty, nameWaitingRows, waitingVpa } from '../expenseSmart';
+import { prepareSmsRow, syncRefundCategories, isVpaParty, nameWaitingRows, waitingVpa, learnPayeeRules } from '../expenseSmart';
+import { reviewChoices, saveWithChoice, canQuickSave } from '../quickReviewCore';
+import QuickReviewCard from '../QuickReviewCard';
 import { tr, trf } from '../i18n';
 import { pageOf, nextLimit, sameProps } from '../pageCore';
 import { deleteFile } from '../attachments';
@@ -740,6 +742,7 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
   useEffect(() => { if (route?.params?.review && unreviewed.length) setSmsReviewOpen(true); }, [route?.params?.review, route?.params?.at]);   // eslint-disable-line react-hooks/exhaustive-deps  Home's bank message card opens the review sheet
   const [reviewLimit, setReviewLimit] = useState(40);   // the bank-message sheet draws 40 rows, then more on request
   const reviewPage = pageOf(unreviewed, reviewLimit);
+  const payeeRules = useMemo(() => (smsReviewOpen ? learnPayeeRules(txns) : {}), [smsReviewOpen, txns]);   // the payee memory for the quick review choices
   // Overview's "Recent": the newest three saved entries of the month.
   const recent = useMemo(() => month.filter((x) => !x.needsReview).sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 3), [month]);
   // Read messages that look like a loan being paid (the person's name, or exactly what is owed): one tap makes them that loan's payment.
@@ -1854,7 +1857,8 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
               )}
               {t.ios && insightTab === 'filters' && <FilterTabMulti all={multiF} setAll={setMultiF} txns={month.filter((x) => !x.needsReview)} accounts={data.expenses.accounts || []} period={periodLabel(mk)} renderRow={(x, i) => <TxnRow key={x.id} x={x} first={!i} onPress={() => navigation.navigate('AddTransaction', { edit: x })} />} />}
               {t.ios && insightTab === 'merchants' && <MerchantsList rows={merchantsRanking(txns, isAll ? undefined : mk, 30)} onPick={(name) => setMerchantOpen(name)} />}
-              {t.ios && insightTab === 'calendar' && <CalendarView cal={spendCalendar(txns, isAll ? monthKey() : mk, new Date())} title={isAll ? periodLabel(monthKey()) : periodLabel(mk)} />}
+              {t.ios && insightTab === 'calendar' && <CalendarView cal={spendCalendar(txns, isAll ? monthKey() : mk, new Date())} title={isAll ? periodLabel(monthKey()) : periodLabel(mk)}
+                rowsFor={(d) => daySpends(txns, isAll ? monthKey() : mk, d, new Date())} renderRow={(x, i) => <TxnRow key={x.id} x={x} first={!i} onPress={() => navigation.navigate('AddTransaction', { edit: x })} />} />}
               {t.ios && insightTab === 'trends' && <TrendsView series={monthSeries(txns, isAll ? monthKey() : mk, 6)} selected={isAll ? monthKey() : mk} onSelect={(m) => setMk(m)} onReview={(m) => { setMk(m); setInsightTab('categories'); }} />}
               </MonthSlide>}
               {(!t.ios || insightTab === 'budgets') && (<>
@@ -2586,7 +2590,7 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
       </Sheet>
 
       <Sheet visible={smsReviewOpen && unreviewed.length > 0} onClose={() => setSmsReviewOpen(false)} title="Bank messages to review" full>
-        <P dim style={{ marginBottom: 10 }}>Read from your bank messages. Tap one to check its amount and category, then save it.</P>
+        <P dim style={{ marginBottom: 10 }}>{t.ios ? tr('Tap a suggested category to save it, or swipe left to save the best guess. Other… opens the full entry.') : tr('Read from your bank messages. Tap one to check its amount and category, then save it.')}</P>
         {unreviewed.length > 1 && (
           <Btn kind="ok" style={{ marginBottom: 10 }} title={`${tr('Save all')} ${unreviewed.length}`}
             onPress={() => update((db) => ({ ...db, expenses: { ...db.expenses, txns: syncRefundCategories(db.expenses.txns.map((x) => (x.needsReview ? { ...x, needsReview: false } : x))) } }))} />
@@ -2610,19 +2614,17 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
           </IosGroup>
         )}
         {t.ios ? (
-        <IosGroup>
+        <View>
+          {/* One card per message: tap a suggested category to save it, swipe left (or Save) for the best guess, Other… opens the full entry (src/QuickReviewCard.js). */}
           {reviewPage.shown.map((x) => {
-            const incoming = x.type === 'income';
-            const plus = incoming || x.amount < 0;
-            return (
-              <IosRow key={x.id} icon={entrySymbol(x) || undefined} title={`${tr(plus ? 'From' : 'To')} ${x.party}`} value={`${plus ? '+' : '−'}${inr(Math.abs(Number(x.amount) || 0))}`} valueColor={plus ? K.green : K.red}
-                subtitle={`${new Date(x.at).toLocaleDateString([], { day: 'numeric', month: 'short' })} · ${x.mode}${x.accountLast4 ? ` · ••${x.accountLast4}` : ''}${isVpaParty(x.party) ? ` · ${tr('no name in the message: tap to add it')}` : ''}${x.suggested ? ` · ${x.type === 'transfer' ? ((x.cardPay || (x.tags || []).includes('card payment')) ? 'Card payment' : 'To Cash wallet') : x.refundOf ? (x.category ? `Refund of a ${x.category} payment` : 'Refund of a payment') : `${x.category}${x.main ? ` · ${x.main}` : ''}`}` : ''}`}
-                a11y={{ label: `${x.party}, ${plus ? '+' : '−'}${inr(Math.abs(Number(x.amount) || 0))}. Review` }}
-                onPress={() => { if (isVpaParty(x.party)) { setNameFor({ row: x, text: '' }); return; } setSmsReviewOpen(false); setTimeout(() => navigation.navigate('AddTransaction', { edit: x }), 0); /* the hide is drawn first: the screen is frozen once another opens over it */ }} />
-            );
+            const E = data.expenses;
+            const choices = reviewChoices(x, { rules: payeeRules, categoryRules: E.categoryRules || [], categories: x.type === 'income' ? E.incomeCategories || [] : E.spendCategories || [], txns });
+            const open = () => { if (isVpaParty(x.party)) { setNameFor({ row: x, text: '' }); return; } setSmsReviewOpen(false); setTimeout(() => navigation.navigate('AddTransaction', { edit: x }), 0); };
+            const hit = loanHits.find((h) => h.txn.id === x.id);
+            return <QuickReviewCard key={x.id} row={x} choices={choices} loan={hit ? { label: `${hit.target.person}${hit.target.kind === 'multi' ? ` · ${hit.target.parts.length} ${tr('loans')}` : ''}`, onPress: () => matchLoan(hit) } : null} savable={!isVpaParty(x.party) && canQuickSave(x, choices)} onOpen={open} onSave={(c) => update((db) => saveWithChoice(db, x.id, c))} />;
           })}
-          {reviewPage.more && <IosRow title={`${tr('Show more')} (${reviewPage.left} ${tr('left')})`} chevron={false} onPress={() => setReviewLimit((n) => nextLimit(n, unreviewed.length, 40))} />}
-        </IosGroup>
+          {reviewPage.more && <IosGroup><IosRow title={`${tr('Show more')} (${reviewPage.left} ${tr('left')})`} chevron={false} onPress={() => setReviewLimit((n) => nextLimit(n, unreviewed.length, 40))} /></IosGroup>}
+        </View>
         ) : (
         <Card style={{ paddingVertical: 2, paddingHorizontal: 12 }}>
           {reviewPage.shown.map((x, i) => {

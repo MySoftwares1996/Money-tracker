@@ -31,6 +31,8 @@ import { moneyShort } from '../investments/format';
 import { IosGroup, IosRow, IosSwitch } from '../iosKit';
 import { searchAll } from './searchAllCore';
 import { requestCategory } from './jump';
+import MonthRecapCard from '../MonthRecapCard';
+import { recapMonth, monthRecap, showRecap } from '../monthRecapCore';
 
 function Card({ onPress, label, children }) {
   return (
@@ -52,6 +54,7 @@ export default function Dashboard({ onGo }) {
   const nav = useNavigation();
   const ins = useMemo(() => monthInsights(data, new Date()), [data]);
   const att = useMemo(() => attentionItems(data, new Date()), [data]);
+  const recap = useMemo(() => { const mk = recapMonth(new Date()); return showRecap(data.settings, mk) ? monthRecap(data.expenses?.txns || [], mk, new Date()) : null; }, [data.expenses?.txns, data.settings?.recapHidden]);   // eslint-disable-line react-hooks/exhaustive-deps
   const due = useMemo(() => dueSoonCards(data, new Date()), [data]);
   const pf = useMemo(() => {
     const per = CATEGORIES.map((cat) => Calc.summarize(rowsFor(state, cat).map((r) => r.v)));
@@ -364,6 +367,8 @@ export default function Dashboard({ onGo }) {
           </View>
         ) : null}
 
+        {/* Last month in one card, for the first week of the month (src/MonthRecapCard.js); Hide puts it away for that month. */}
+        {!!recap && <MonthRecapCard recap={recap} onHide={() => update((db) => ({ ...db, settings: { ...db.settings, recapHidden: recap.mk } }))} />}
         {cards.filter((c) => c.shown).map((c) => <React.Fragment key={c.key}>{blocks[c.key]}</React.Fragment>)}
 
         <ChipRow style={{ justifyContent: 'center', marginTop: 4 }}><Chip label="Arrange cards" onPress={() => setArrange(true)} /></ChipRow>

@@ -14,6 +14,7 @@ import { INSIGHT_TABS, barHeights, paceTag, monthEndGuess, deltaTag } from './ex
 import { StaggerItem } from './kit';
 import { blend } from './theme';
 import { GrowBar, GrowColumn } from './ExpensesMotion';
+import { cellAmount } from './spendCalendar';
 
 /**
  * The Insights tabs as one grey rounded bar with a white pill that slides to the chosen tab; every tab fits on the screen at once
@@ -214,30 +215,45 @@ export function TrendsView({ series = [], selected, onSelect, onReview }) {
 }
 
 /** The month as a calendar: each day shaded by what was spent (light to dark green), the busiest day and the days with no spending. */
-export function CalendarView({ cal, title }) {
+export function CalendarView({ cal, title, rowsFor, renderRow }) {
   const t = useTheme();
   const L = useExpensesLook();
   const k = t.iosTok;
-  const shade = (level) => (level ? blend(k.green, [0.18, 0.38, 0.62, 0.9][level - 1], L.card) : blend(L.secondary, 0.1, L.card));
+  const [picked, setPicked] = React.useState(null);   // the day tapped: its entries show under the calendar
+  React.useEffect(() => setPicked(null), [cal.mk]);
+  const shade = (level) => (level ? blend(k.blue, [0.16, 0.34, 0.6, 0.92][level - 1], L.card) : L.card);
   const cells = [...Array(cal.lead).fill(null), ...cal.days];
   while (cells.length % 7) cells.push(null);
   const rows = [];
   for (let i = 0; i < cells.length; i += 7) rows.push(cells.slice(i, i + 7));
+  const dayName = (d) => new Date(Number(cal.mk.slice(0, 4)), Number(cal.mk.slice(5, 7)) - 1, d).toLocaleDateString([], { day: 'numeric', month: 'short' });
+  const list = picked && rowsFor ? rowsFor(picked) : [];
+  const pickedDay = picked ? cal.days[picked - 1] : null;
   return (
     <View>
       <LookCard>
-        <Text style={{ color: L.ink, fontSize: t.fs(15), fontWeight: '700', marginBottom: 8 }}>{title}</Text>
+        <Text style={{ color: L.ink, fontSize: t.fs(15), fontWeight: '700' }}>{title}</Text>
+        <Text style={{ color: L.secondary, fontSize: t.fs(12.5), marginTop: 2, marginBottom: 10 }}>
+          {`${trf('Spent {amt}', { amt: inr(cal.total) })}${cal.noSpend ? ` · ${trf(cal.noSpend === 1 ? '{n} no-spend day' : '{n} no-spend days', { n: cal.noSpend })} 🎉` : ''}`}
+        </Text>
         <View style={{ flexDirection: 'row', marginBottom: 4 }}>
           {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => <Text key={i} style={{ flex: 1, textAlign: 'center', color: L.secondary, fontSize: t.fs(11), fontWeight: '600' }}>{d}</Text>)}
         </View>
         {rows.map((r, ri) => (
           <View key={ri} style={{ flexDirection: 'row' }}>
             {r.map((c, ci) => (
-              <View key={ci} style={{ flex: 1, aspectRatio: 1, padding: 2 }}>
+              <View key={ci} style={{ flex: 1, aspectRatio: 1, padding: 2.5 }}>
                 {c ? (
-                  <View accessible accessibilityLabel={`${c.day}: ${c.future ? tr('not yet') : inr(c.amount)}`} style={{ flex: 1, borderRadius: 8, backgroundColor: c.future ? 'transparent' : shade(c.level), borderWidth: c.future ? 1 : 0, borderColor: L.hair, alignItems: 'center', justifyContent: 'center' }}>
-                    <Text style={{ color: c.level >= 3 ? '#fff' : c.future ? L.secondary : L.ink, fontSize: t.fs(11), fontWeight: c.level >= 3 ? '700' : '400' }}>{c.day}</Text>
-                  </View>
+                  <Pressable accessibilityRole="button" disabled={c.future} accessibilityState={{ selected: picked === c.day }}
+                    accessibilityLabel={`${dayName(c.day)}: ${c.future ? tr('not yet') : c.amount > 0 ? inr(c.amount) : tr('nothing spent')}`}
+                    onPress={() => setPicked((p) => (p === c.day ? null : c.day))}
+                    style={{ flex: 1, borderRadius: 10, alignItems: 'center', justifyContent: 'center',
+                      backgroundColor: c.future ? blend(L.secondary, 0.06, L.card) : shade(c.level),
+                      borderWidth: picked === c.day ? 2 : !c.future && c.level === 0 ? 1 : 0,
+                      borderStyle: picked === c.day ? 'solid' : 'dashed', borderColor: picked === c.day ? L.ink : blend(L.secondary, 0.4, L.card) }}>
+                    <Text style={{ color: c.level >= 3 ? '#fff' : c.future ? blend(L.secondary, 0.5, L.card) : L.ink, fontSize: t.fs(12), fontWeight: '700' }}>{c.day}</Text>
+                    {!c.future && c.amount > 0 && <Text numberOfLines={1} style={{ color: c.level >= 3 ? '#fff' : L.secondary, fontSize: t.fs(8.5), fontVariant: ['tabular-nums'] }}>{cellAmount(c.amount)}</Text>}
+                  </Pressable>
                 ) : null}
               </View>
             ))}
@@ -245,10 +261,17 @@ export function CalendarView({ cal, title }) {
         ))}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
           <Text style={{ color: L.secondary, fontSize: t.fs(11) }}>{tr('Less')}</Text>
-          <View style={{ flexDirection: 'row', gap: 3 }}>{[0, 1, 2, 3, 4].map((l) => <View key={l} style={{ width: 14, height: 14, borderRadius: 4, backgroundColor: shade(l) }} />)}</View>
+          <View style={{ flexDirection: 'row', gap: 3 }}>{[0, 1, 2, 3, 4].map((l) => <View key={l} style={{ width: 14, height: 14, borderRadius: 4, backgroundColor: shade(l), borderWidth: l ? 0 : 1, borderStyle: 'dashed', borderColor: blend(L.secondary, 0.4, L.card) }} />)}</View>
           <Text style={{ color: L.secondary, fontSize: t.fs(11) }}>{tr('More')}</Text>
         </View>
+        {!picked && rowsFor && <Text style={{ color: L.secondary, fontSize: t.fs(12), marginTop: 8, textAlign: 'center' }}>{tr('Tap a day to see what you spent')}</Text>}
       </LookCard>
+      {!!picked && (
+        <LookCard>
+          <Text accessibilityLiveRegion="polite" style={{ color: L.ink, fontSize: t.fs(15), fontWeight: '700', marginBottom: 4 }}>{`${dayName(picked)} · ${inr(pickedDay ? pickedDay.amount : 0)}`}</Text>
+          {list.length ? list.map((x, i) => renderRow(x, i)) : <Text style={{ color: L.secondary, fontSize: t.fs(13), paddingVertical: 8 }}>{tr('Nothing spent this day. 🎉')}</Text>}
+        </LookCard>
+      )}
       <LookCard>
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 4 }}>
           <View style={{ flex: 1 }}><Text style={{ color: L.ink, fontSize: t.fs(14), fontWeight: '700' }}>{tr('Busiest day')}</Text><Text style={{ color: L.secondary, fontSize: t.fs(11.5) }}>{cal.busiest ? new Date(Number(cal.mk.slice(0, 4)), Number(cal.mk.slice(5)) - 1, cal.busiest.day).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }) : '—'}</Text></View>

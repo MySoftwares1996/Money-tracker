@@ -25,6 +25,7 @@ import { tr, trf } from './i18n';
 import { inr } from './store';
 import { loansView, rowWords } from './loansView';
 import { groupByPerson, groupRowTitle } from './loanGroups';
+import { personTimeline } from './loanTimelineCore';
 import { ledger, makeLoan, rateText, reminderMessage, paymentsWithIds, dmy, REMIND_TONES, remindedAgo } from './loanCore';
 import { saveLoan, deleteLoan, addPayment, dropPayment, setClosed, markReminded, unlinkedLoanEntries, loansFromEntries } from './loanActions';
 import { dayKeyOf, parseKey } from './screenTimeCore';
@@ -104,8 +105,46 @@ const PersonGroup = ({ g, first, index = 0, open, onToggle, onOpen, onPay }) => 
       {open && (
         <View style={{ marginLeft: 20, paddingLeft: 12, borderLeftWidth: 2, borderLeftColor: k.fill, marginBottom: 6 }}>
           {g.rows.map((r, i) => <Row key={`${r.id}${i}`} r={r} first={!i} index={i} onOpen={onOpen} onPay={onPay} inGroup />)}
+          <Pressable accessibilityRole="button" accessibilityLabel={trf('Story with {name}', { name: g.person })} hitSlop={6} onPress={() => onOpen([...g.rows].sort((a, b) => String(a.start || '').localeCompare(String(b.start || '')))[0].id)}
+            style={{ minHeight: 40, justifyContent: 'center' }}>
+            <Text style={{ color: k.blue, fontSize: t.fs(14), fontWeight: '600' }}>{tr('See the story')} ›</Text>
+          </Pressable>
         </View>
       )}
+    </View>
+  );
+};
+
+/** The story with this person (all their loans the same way): each amount given and each payment on a line, with what was left after it. */
+const Timeline = ({ items, person, dir, accounts }) => {
+  const t = useTheme();
+  const k = t.iosTok;
+  const tl = personTimeline(items, person, dir);
+  if (!tl.steps.length) return null;
+  const lent = dir !== 'borrowed';
+  const nameOf = (id) => (accounts.find((a) => a.id === id) || {}).name || '';
+  return (
+    <View style={{ marginBottom: 6 }}>
+      <Head title={tl.count > 1 ? trf('Story with {name} · {n} loans', { name: person, n: tl.count }) : trf('Story with {name}', { name: person })} />
+      <View style={{ paddingLeft: 22, marginBottom: 10 }}>
+        <View pointerEvents="none" style={{ position: 'absolute', left: 8, top: 10, bottom: 10, width: 2, backgroundColor: k.fill }} />
+        {tl.steps.map((s, i) => {
+          const gave = s.kind === 'gave';
+          const colour = gave ? (lent ? k.icons.orange : k.green) : (lent ? k.green : k.icons.orange);
+          const title = gave ? trf(lent ? 'You gave {amt}' : 'You took {amt}', { amt: inr(s.amount) }) : trf(lent ? 'Paid you {amt}' : 'You paid {amt}', { amt: inr(s.amount) });
+          const meta = [s.date ? dmy(s.date) : tr('No date'), gave ? nameOf(s.account) : '', s.cleared > 1 ? trf('across {n} loans', { n: s.cleared }) : '', s.note].filter(Boolean).join(' · ');
+          return (
+            <View key={s.key} accessible accessibilityLabel={`${title}. ${meta}. ${tr('Left')} ${inr(s.left)}`} style={{ marginBottom: 10 }}>
+              <View style={{ position: 'absolute', left: -21, top: 14, width: 14, height: 14, borderRadius: 7, backgroundColor: colour, borderWidth: 3, borderColor: k.bg }} />
+              <View style={{ ...panel(t), paddingHorizontal: 14, paddingVertical: 10, ...(gave ? null : { backgroundColor: blend(colour, k.dark ? 0.16 : 0.06, k.group) }) }}>
+                <Text style={{ color: gave ? k.label : colour, fontSize: t.fs(15), fontWeight: '700' }}>{title}</Text>
+                <Text numberOfLines={2} style={{ color: k.secondary, fontSize: t.fs(12.5), marginTop: 2 }}>{meta}</Text>
+                <Text style={{ color: k.secondary, fontSize: t.fs(12), marginTop: 4 }}>{trf('Left {amt}', { amt: inr(s.left) })}{i === tl.steps.length - 1 && s.left <= 0 ? ' ✓' : ''}</Text>
+              </View>
+            </View>
+          );
+        })}
+      </View>
     </View>
   );
 };
@@ -354,6 +393,7 @@ export default function LoansSheet({ visible, onClose, data, update, inline = fa
                 {remindedAgo(loan, now) != null ? <Text style={{ color: k.secondary, fontSize: t.fs(12), marginTop: 6 }}>{remindedAgo(loan, now) === 0 ? tr('Reminded today') : trf('Reminded {n} days ago', { n: remindedAgo(loan, now) })}</Text> : null}
               </View>
             )}
+            <Timeline items={data.loans?.items || []} person={loan.person} dir={loan.dir} accounts={data.expenses?.accounts || []} />
             <Head title="Payments" />
             <Card>
               {!paymentsWithIds(loan).length && <Text style={{ color: k.secondary, paddingVertical: 12 }}>{tr('No payments yet.')}</Text>}
