@@ -279,14 +279,14 @@ const TxnRow = React.memo(function TxnRow({ x, first, onPress, onLongPress, show
     const openFlag = () => ROW_ACTIONS.openFlag && ROW_ACTIONS.openFlag(x);
     return (
       <Pressable accessibilityRole="button" accessibilityLabel={rowSpeech(x, ROW_ACCOUNTS.list, { tr, amount: amountText })} onPress={onPress} onLongPress={onLongPress}
-        style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: led ? 5 : 7, minHeight: led ? k.rowMin : 54, borderTopWidth: first || led ? 0 : k.sepWidth, borderTopColor: L.hair, opacity: off ? 0.8 : 1 }}>
-        {led && !first && <View style={{ position: 'absolute', top: 0, left: k.icon + 10, right: 0, height: 1, backgroundColor: L.hair }} />}
-        <IconPop enter={enter} style={{ width: led ? k.icon : 32, height: led ? k.icon : 32, borderRadius: led ? k.iconRadius : 16, backgroundColor: tintBg, alignItems: 'center', justifyContent: 'center', marginRight: led ? 10 : 9 }}>
-          {symbol ? <Text style={{ fontSize: t.fs(led ? 15 : 17) }}>{symbol}</Text> : <Text style={{ color: arrowColour, fontSize: t.fs(led ? 14 : 16), fontWeight: '800' }}>{arrow}</Text>}
+        style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: led ? 9 : 7, minHeight: led ? k.rowMin + 6 : 54, borderTopWidth: first || led ? 0 : k.sepWidth, borderTopColor: L.hair, opacity: off ? 0.8 : 1 }}>
+        {led && !first && <View style={{ position: 'absolute', top: 0, left: k.icon + 12, right: 0, height: 1, backgroundColor: L.hair }} />}
+        <IconPop enter={enter} style={{ width: led ? k.icon : 32, height: led ? k.icon : 32, borderRadius: led ? k.iconRadius : 16, backgroundColor: tintBg, alignItems: 'center', justifyContent: 'center', marginRight: led ? 12 : 9 }}>
+          {symbol ? <Text style={{ fontSize: t.fs(17) }}>{symbol}</Text> : <Text style={{ color: arrowColour, fontSize: t.fs(16), fontWeight: '800' }}>{arrow}</Text>}
         </IconPop>
         <View style={{ flex: 1, marginRight: 8, minWidth: 0 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Text numberOfLines={1} style={{ color: L.ink, fontSize: t.fs(led ? 14 : 14.5), fontWeight: '700', flexShrink: 1 }}>{rowTitle(x)}{!!x.splitId && <Text style={{ color: L.blue, fontSize: t.fs(12), fontWeight: '600' }}>{`  ${x.splitIndex}/${x.splitCount}`}</Text>}</Text>
+            <Text numberOfLines={1} style={{ color: L.ink, fontSize: t.fs(15), fontWeight: '600', flexShrink: 1 }}>{rowTitle(x)}{!!x.splitId && <Text style={{ color: L.blue, fontSize: t.fs(12), fontWeight: '600' }}>{`  ${x.splitIndex}/${x.splitCount}`}</Text>}</Text>
             {!!pill && (
               <Pressable accessibilityRole="button" accessibilityLabel={`${pill.tone === 'off' ? tr('Not expense') : pill.tone === 'plan' ? tr('Planned') : tr('Expense')}. ${tr('Change')}`} hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
                 onPress={openFlag} style={{ marginLeft: 6, flexShrink: 0 }}>
@@ -296,13 +296,13 @@ const TxnRow = React.memo(function TxnRow({ x, first, onPress, onLongPress, show
               </Pressable>
             )}
           </View>
-          {!!metaLine && <Text numberOfLines={1} style={{ color: L.secondary, fontSize: t.fs(11.5) }}>{metaLine}</Text>}
+          {!!metaLine && <Text numberOfLines={1} style={{ color: L.secondary, fontSize: t.fs(12.5), marginTop: 2 }}>{metaLine}</Text>}
         </View>
         <View style={{ width: 136, alignItems: 'flex-end', flexShrink: 0 }}>
-          <Text numberOfLines={1} style={{ color: isIn ? L.moneyIn : x.type === 'transfer' || off ? L.secondary : L.ink, fontWeight: '800', fontSize: t.fs(led ? 14 : 14.5), textAlign: 'right', fontVariant: led ? ['tabular-nums'] : undefined }}>{amountText}</Text>
+          <Text numberOfLines={1} style={{ color: isIn ? L.moneyIn : x.type === 'transfer' || off ? L.secondary : L.ink, fontWeight: '700', fontSize: t.fs(15), textAlign: 'right', fontVariant: led ? ['tabular-nums'] : undefined }}>{amountText}</Text>
           <View style={{ flexDirection: 'row', justifyContent: 'flex-end', maxWidth: '100%' }}>
-            {!!bank && <Text numberOfLines={1} ellipsizeMode="tail" style={{ color: L.blue, fontSize: t.fs(11), fontWeight: '600', flexShrink: 1 }}>{String(bank.text).replace(/\s*\(\s*to pay\s*\)\s*$/i, '')}</Text>}
-            <Text numberOfLines={1} style={{ color: bank ? L.blue : L.secondary, fontSize: t.fs(11), fontWeight: '600', flexShrink: 0 }}>{`${bank ? ' · ' : ''}${day}`}</Text>
+            {!!bank && <Text numberOfLines={1} ellipsizeMode="tail" style={{ color: L.blue, fontSize: t.fs(12), fontWeight: '500', flexShrink: 1, marginTop: 2 }}>{String(bank.text).replace(/\s*\(\s*to pay\s*\)\s*$/i, '')}</Text>}
+            <Text numberOfLines={1} style={{ color: bank ? L.blue : L.secondary, fontSize: t.fs(12), fontWeight: '500', flexShrink: 0, marginTop: 2 }}>{`${bank ? ' · ' : ''}${day}`}</Text>
           </View>
         </View>
       </Pressable>
@@ -1427,7 +1427,7 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
               </>)}
             </View>}
             renderSectionHeader={({ section: day }) => (day.byAmount ? null : t.ledger ? (
-              <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 2, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 4, backgroundColor: t.bg }}>
+              <Row style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: 4, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 6, backgroundColor: t.bg }}>
                 <Text accessibilityRole="header" style={{ color: L.secondary, fontSize: t.fs(13), fontWeight: '600' }}>
                   {day.label}{day.spent > 0 && <Text style={{ color: L.ink, fontVariant: ['tabular-nums'] }}>{` · ${inr(day.spent)}`}</Text>}
                 </Text>
@@ -1451,7 +1451,7 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
               const edge = t.ledger && L.border ? L.border : 'transparent';   // Ledger (light): a hairline round the day's card on the grey page
               const g = t.ios ? { ...t.glass, fill: t.iosTok.group, rim: { top: edge, left: edge, right: edge, bottom: edge } } : t.glass;        // the light list variant: a fill and a hairline rim, no gradient layers per row
               return (
-                <View style={{ marginHorizontal: 12, paddingHorizontal: 12, backgroundColor: g.fill, borderTopLeftRadius: index ? 0 : r, borderTopRightRadius: index ? 0 : r, borderBottomLeftRadius: last ? r : 0, borderBottomRightRadius: last ? r : 0, paddingTop: index ? 0 : 2, paddingBottom: last ? 2 : 0, borderTopColor: g.rim.top, borderLeftColor: g.rim.left, borderRightColor: g.rim.right, borderBottomColor: g.rim.bottom, borderLeftWidth: 1, borderRightWidth: 1, borderTopWidth: index ? 0 : 1, borderBottomWidth: last ? 1 : 0 }}>
+                <View style={{ marginHorizontal: 16, paddingHorizontal: 14, backgroundColor: g.fill, borderTopLeftRadius: index ? 0 : r, borderTopRightRadius: index ? 0 : r, borderBottomLeftRadius: last ? r : 0, borderBottomRightRadius: last ? r : 0, paddingTop: index ? 0 : 2, paddingBottom: last ? 2 : 0, borderTopColor: g.rim.top, borderLeftColor: g.rim.left, borderRightColor: g.rim.right, borderBottomColor: g.rim.bottom, borderLeftWidth: 1, borderRightWidth: 1, borderTopWidth: index ? 0 : 1, borderBottomWidth: last ? 1 : 0 }}>
                   {t.ios ? (() => {
                     const acts = rowSwipeActions(x);
                     const row = <TxnRow x={x} first={!index} showDate={!!section.byAmount} onPress={() => navigation.navigate('AddTransaction', { edit: x })} onLongPress={() => copyToToday(x)} />;

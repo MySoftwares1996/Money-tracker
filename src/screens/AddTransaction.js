@@ -671,8 +671,8 @@ function AddTransactionForm({ navigation, route }) {
     const toggleNextMonth = () => { if (paidAt) { setAt(paidAt); setPaidAt(null); } else { setPaidAt(at); setAt(firstOfNextMonth(at)); } };
     const monthName = (d) => new Date(d).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
     const folded = !edit && !fromSeedSms && type !== 'transfer' && !splitting && !!account && !more;   // hides date, note, account and the extras until "More"
-    const sectionGap = { marginBottom: 6 };
-    const tight = { marginBottom: 10 };       // the groups sit close together (no captions, a small gap) so the whole entry uses the screen without wasted space
+    const sectionGap = { marginBottom: 12 };
+    const tight = { marginBottom: 14 };       // one even gap between the groups (Design 2.0), instead of spreading them over the screen       // the groups sit close together (no captions, a small gap) so the whole entry uses the screen without wasted space
     // The compact single screen: the extras (tags, expense, monthly, split with, favourite) sit behind one More row.
     const moreShown = type !== 'transfer' && (type === 'spend' || (!splitting && (paidAt || nearMonthEnd(new Date(at), 7))));
 
@@ -680,7 +680,7 @@ function AddTransactionForm({ navigation, route }) {
       <SafeAreaView style={{ flex: 1, backgroundColor: isGlassLook(t) ? 'transparent' : k.bg }} edges={['left', 'right']}>
         <Backdrop />
         <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-          <KeyboardScroll style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: k.inset, paddingTop: 6, paddingBottom: 8, flexGrow: 1, justifyContent: 'space-evenly' }} keyboardShouldPersistTaps="handled">
+          <KeyboardScroll style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: k.inset, paddingTop: 6, paddingBottom: 16, flexGrow: 1 }} keyboardShouldPersistTaps="handled">
 
             {/* 0. A type-or-say box on top (new entries): "250 tea hdfc yesterday" fills the form below; the line under it says what was understood. */}
             {!edit && quickOn && (
@@ -734,7 +734,14 @@ function AddTransactionForm({ navigation, route }) {
               {isAmountSum(amount) && Number.isFinite(parseAmountExpr(amount)) && <Text accessibilityLiveRegion="polite" style={{ color: k.secondary, fontWeight: '600', fontSize: t.fs(14) }}>= {inr(parseAmountExpr(amount))}</Text>}
             </View>
 
-            {(fromSeedSms || fromSeedStmt) && <Small numberOfLines={2} style={{ marginBottom: 6, fontStyle: 'italic' }}>{fromSeedStmt ? '🧾' : '📩'} {seed.raw}</Small>}
+            {(fromSeedSms || fromSeedStmt) && (
+              // The bank message (or statement line) it came from, as a small message card under the amount.
+              <View accessible accessibilityLabel={`${tr(fromSeedStmt ? 'From the statement' : 'From the bank message')}: ${seed.raw}`}
+                style={{ flexDirection: 'row', alignItems: 'flex-start', backgroundColor: blend(k.blue, k.dark ? 0.18 : 0.07, k.bg), borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, marginTop: 4, marginBottom: 14 }}>
+                <Text style={{ fontSize: t.fs(15), marginRight: 8 }}>{fromSeedStmt ? '🧾' : '📩'}</Text>
+                <Text numberOfLines={3} style={{ flex: 1, color: k.secondary, fontSize: t.fs(13), lineHeight: t.fs(18) }}>{seed.raw}</Text>
+              </View>
+            )}
             {isRefundRow && <Small style={{ marginBottom: 6 }}>↩️ A refund: this amount is taken off {category || 'the payment\'s category'}, not counted as income.</Small>}
 
             {/* 4. DETAILS: payee, date, category, main category; then the Notes box */}
@@ -758,10 +765,16 @@ function AddTransactionForm({ navigation, route }) {
                   {!!limText && !splitting && <Text style={{ color: lim && lim.over ? k.red : k.secondary, fontSize: t.fs(12), paddingHorizontal: k.inset, paddingBottom: 6 }}>{limText}</Text>}
                   {type === 'spend' && splitting && <IosRow title="Split into categories" switchValue={splitOn} onSwitch={setSplitOn} />}
                   {type === 'spend' && !splitting && !isRefundRow && !folded && <BlueRow title="Split into categories" icon="scissors" onPress={startSplit} last />}
+                  {!folded && <IosPickRow title="Account" source={SOURCES.account} value={account} onChange={pickAccount} placeholder={fromSeedSms && seed.accountHint ? trf('Choose your {bank} account', { bank: seed.accountHint }) : (ex.accounts.find((a) => a.id === defaultAccountId(ex))?.name || 'Choose')} />}
                   {folded && <IosRow title="More" value={tr('Account, date, note, split')} onPress={() => setMore(true)} a11y={{ label: tr('More: account, date, note, split') }} />}
                 </IosGroup>
               ) : (
-                <IosGroup style={tight}>{dateRow}</IosGroup>
+                // A transfer: the two accounts and the date together.
+                <IosGroup style={tight}>
+                  <IosPickRow title="From account" source={SOURCES.account} value={account} onChange={pickAccount} />
+                  <IosPickRow title="To account" source={SOURCES.account} value={toAccount} onChange={setToAccount} />
+                  {dateRow}
+                </IosGroup>
               );
             })()}
 
@@ -851,18 +864,6 @@ function AddTransactionForm({ navigation, route }) {
                   }} a11y={{ label: tr('Add to Loans') }} />
               </IosGroup>
             )}
-
-            {/* 5. PAYMENT */}
-            {!folded && <IosGroup style={tight}>
-              {type === 'transfer' ? (
-                <>
-                  <IosPickRow title="From account" source={SOURCES.account} value={account} onChange={pickAccount} />
-                  <IosPickRow title="To account" source={SOURCES.account} value={toAccount} onChange={setToAccount} />
-                </>
-              ) : (
-                <IosPickRow title="Account" source={SOURCES.account} value={account} onChange={pickAccount} placeholder={fromSeedSms && seed.accountHint ? trf('Choose your {bank} account', { bank: seed.accountHint }) : (ex.accounts.find((a) => a.id === defaultAccountId(ex))?.name || 'Choose')} />
-              )}
-            </IosGroup>}
 
             {/* Everything else sits on this same screen (tags, expense, monthly, split with, favourite): no More row, no sheet. */}
             {moreShown && !folded && (

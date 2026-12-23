@@ -12,5 +12,6 @@ export async function run({ ck, section }) {
   ck('the old keypad sheet is no longer mounted by the Expenses screen', !/<QuickAddSheet/.test(e) && !/quickOpen/.test(e));
   const a = src('src/screens/AddTransaction.js');
   ck('Type it shows "I read" and has Cancel | Use', /tr\('I read'\)/.test(a) && /title="Cancel"/.test(a) && /title="Use"/.test(a));
-  ck('the one-screen sections spread on a tall phone (space-evenly, grows to the height)', /flexGrow: 1, justifyContent: 'space-evenly'/.test(a));
+  ck('the sections sit one even gap apart (Design 2.0), not spread over the screen', /paddingBottom: 16, flexGrow: 1 \}\}/.test(a) && !/justifyContent: 'space-evenly'/.test(a) && /const tight = \{ marginBottom: 14 \}/.test(a));
+  ck('Account sits with the details, the bank message is a message card', /<IosPickRow title="Account" source=\{SOURCES\.account\}/.test(a) && !/5\. PAYMENT/.test(a) && /From the bank message/.test(a));
 }

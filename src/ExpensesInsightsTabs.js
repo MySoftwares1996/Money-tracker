@@ -48,7 +48,7 @@ export function InsightTabBar({ value, onChange }) {
 
 /** One small round-cornered square holding an icon or an initial (28 dp), the row marker of every Ledger list. */
 function Mark({ children, L, t }) {
-  return <View style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: L.chip, alignItems: 'center', justifyContent: 'center', marginRight: 10, flexShrink: 0 }}>{typeof children === 'string' ? <Text style={{ color: L.ink, fontWeight: '800', fontSize: t.fs(13) }}>{children}</Text> : children}</View>;
+  return <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: L.chip, alignItems: 'center', justifyContent: 'center', marginRight: 12, flexShrink: 0 }}>{typeof children === 'string' ? <Text style={{ color: L.ink, fontWeight: '800', fontSize: t.fs(13) }}>{children}</Text> : children}</View>;
 }
 
 /** The categories as one list card: icon, name, share, a thin bar, the amount; "Categorise ›" (no category yet) or "Set budget ›" (no budget yet) under it. */
@@ -87,12 +87,12 @@ export function CategoryCards({ rows = [], total = 0, budgets = {}, onPick, onBu
                   </Pressable>
                 )}
                 <Pressable accessibilityRole="button" accessibilityLabel={`${r.label}, ${inr(r.value)}, ${pct}%`} onPress={() => onPick && onPick(r.label)}
-                  style={{ flex: 1, flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingVertical: 6 }}>
-                  <Mark L={L} t={t}><Text style={{ fontSize: t.fs(14) }}>{none ? '❔' : iconFor(r.label)}</Text></Mark>
+                  style={{ flex: 1, flexDirection: 'row', alignItems: 'center', minHeight: 58, paddingVertical: 8 }}>
+                  <Mark L={L} t={t}><Text style={{ fontSize: t.fs(17) }}>{none ? '❔' : iconFor(r.label)}</Text></Mark>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
-                      <Text numberOfLines={1} style={{ color: L.ink, fontSize: t.fs(14), fontWeight: '700', flexShrink: 1 }}>{r.label}</Text>
-                      <Text style={{ color: L.secondary, fontSize: t.fs(11), marginLeft: 6, flexShrink: 0 }}>{`${pct}%`}</Text>
+                      <Text numberOfLines={1} style={{ color: L.ink, fontSize: t.fs(15), fontWeight: '600', flexShrink: 1 }}>{r.label}</Text>
+                      <Text style={{ color: L.secondary, fontSize: t.fs(12), marginLeft: 6, flexShrink: 0 }}>{`${pct}%`}</Text>
                       {(() => {
                         const dt = vs ? deltaTag(vs.by[r.label], (n) => inr(Math.round(n))) : null;
                         return dt ? <Text numberOfLines={1} style={{ color: dt.tone === 'bad' ? L.danger || L.blue : L.moneyIn || L.blue, fontSize: t.fs(10.5), fontWeight: '700', marginLeft: 6, flexShrink: 0 }}>{dt.text === 'new' ? tr('new') : dt.text}</Text> : null;
