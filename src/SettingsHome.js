@@ -18,7 +18,7 @@ import { useTheme } from './theme';
 import { panel } from './panelStyle';
 import { useExpensesLook } from './expensesLook';
 import { tr, trf } from './i18n';
-import { inr } from './store';
+import { inr, useStore } from './store';
 import { Hero } from './detailKit';
 import AppUpdate from './AppUpdate';
 import Constants from 'expo-constants';
@@ -29,6 +29,25 @@ import { loanLine } from './loanCore';
 import { normaliseAppearance, SHORT_APPEARANCES } from './nightModeCore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { searchSettings, pushRecent, recentEntries } from './settingsSearchCore';
+import { UNUSUAL_LEVELS, unusualLevel } from './unusualCore';
+
+/** Settings › Money › Smart alerts: how unusual charges are flagged (chips) and whether they also notify (a switch). src/unusualCore.js. */
+function SmartAlerts() {
+  const { data, update } = useStore();
+  const t = useTheme();
+  const k = t.iosTok;
+  const level = unusualLevel(data?.settings);
+  const set = (patch) => update((db) => ({ ...db, settings: { ...db.settings, ...patch } }));
+  return (
+    <IosGroup title="Smart alerts" footer={tr(level === 'all' ? 'All: at least 2× the usual for that shop and ₹200 more, and the same charge twice within 10 minutes.' : level === 'big' ? 'Big ones only: at least 3× the usual for that shop and ₹500 more, and the same charge twice within 10 minutes.' : 'No unusual charges are flagged.')}>
+      <View style={{ paddingHorizontal: 16, paddingVertical: 12 }}>
+        <Text style={{ color: k.label, fontSize: t.fs(16), marginBottom: 8 }}>{tr('Unusual charge alerts')}</Text>
+        <ChipRow wrap>{UNUSUAL_LEVELS.map(([key, label]) => <Chip key={key} label={label} selected={level === key} onPress={() => set({ unusual: key })} />)}</ChipRow>
+      </View>
+      {level !== 'off' && <IosRow compact icon="🔔" tint="red" title="Notify me" subtitle="Once for each unusual charge" switchValue={!!data?.settings?.unusualNotify} onSwitch={(v) => set({ unusualNotify: v })} />}
+    </IosGroup>
+  );
+}
 
 const RECENT_KEY = 'settings.recent.v1';
 
@@ -169,6 +188,7 @@ export default function SettingsHome({ data, mk, isAll, monthName, budget, revie
       <>
         <Group title="" tint="orange" rows={[topRows[0], topRows[2]]} />
         <Group title="" tint="orange" rows={rowsOf('money')} />
+        <SmartAlerts />
       </>) },
     organise: { title: 'Organise', icon: '🏷️', tint: 'indigo', sub: 'Categories, rules, duplicates', body: <Group title="" tint="indigo" rows={rowsOf('organise')} /> },
     sms: { title: 'Bank messages', icon: '✉️', tint: 'green', sub: canReadSms ? 'SMS reading, paste' : 'Paste a message', body: <Group title="" tint="green" rows={rowsOf('sms')} /> },

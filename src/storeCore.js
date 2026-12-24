@@ -41,6 +41,11 @@ export const DEFAULT_DB = {
     // The Welcome screen (src/WelcomeScreen.js) was closed: Start fresh, a restore, or an app that already had data.
     welcomeDone: false,
     recapHidden: '',   // the month whose recap card was hidden on the Dashboard ('YYYY-MM')
+    payday: { day: null, scope: 'all' },   // Money until payday: the salary day (null: learnt from your entries) and which accounts count
+    unusual: 'big',      // unusual charge alerts: 'off' | 'big' | 'all'
+    unusualNotify: false, // also notify (once per alert)
+    unusualOk: [],       // alerts answered (It's fine / Keep both)
+    unusualNotified: [], // alerts already notified
     fontLevel: 1,              // Small; theme.js reads it through fontLevelOf (Small until a size is picked)
     fontChosen: false,
     // Set by the user in Work Tracker > Config. Empty means the built-in view.

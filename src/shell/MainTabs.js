@@ -16,7 +16,9 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import Expenses from '../screens/Expenses';
 import LoansSheet from '../LoansSheet';
 import TabIcon from '../tabIcons';
-import { useStore } from '../store';
+import { useStore, inr } from '../store';
+import { unusualAlerts, toNotify, alertWords } from '../unusualCore';
+import { notifyNow } from '../notify';
 import { useTheme, blend } from '../theme';
 import { useExpensesLook } from '../expensesLook';
 import { tr } from '../i18n';
@@ -95,6 +97,16 @@ function MainTabsInner({ navigation, route }) {
   useEffect(() => { if (markDone) update({ settings: { welcomeDone: true } }); }, [markDone]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => setJumpHandler(() => setJumpOpen(true)), []);
   const jumpTo = (key) => { setJumpOpen(false); if (key === 'cards') navigation.navigate('Cards'); else go(key); };
+
+  // Unusual charge notifications (off unless switched on in Settings › Money › Smart alerts): each alert once, newest 3 at most.
+  const txnsRef = data?.expenses?.txns;
+  useEffect(() => {
+    if (!ready || !data?.settings?.unusualNotify) return;
+    const fresh = toNotify(unusualAlerts(data, new Date()), data.settings).slice(0, 3);
+    if (!fresh.length) return;
+    for (const a of fresh) notifyNow({ ...alertWords(a, inr), group: 'reminders', data: { tab: 'all' } }).catch(() => {});
+    update((db) => ({ ...db, settings: { ...db.settings, unusualNotified: [...(db.settings?.unusualNotified || []), ...fresh.map((a) => a.key)].slice(-300) } }));
+  }, [ready, txnsRef, data?.settings?.unusualNotify, data?.settings?.unusual]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A notification or link that asks for an Expenses tab opens Expenses (or Settings).
   useEffect(() => { if (route?.params?.tab) goRef.current(startSection(route)); }, [route?.params?.tab]); // eslint-disable-line react-hooks/exhaustive-deps

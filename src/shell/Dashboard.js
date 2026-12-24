@@ -32,6 +32,11 @@ import { IosGroup, IosRow, IosSwitch } from '../iosKit';
 import { searchAll } from './searchAllCore';
 import { requestCategory } from './jump';
 import MonthRecapCard from '../MonthRecapCard';
+import PaydayCard from '../PaydayCard';
+import { paydayPlan } from '../paydayCore';
+import { unusualAlerts, markOk } from '../unusualCore';
+import { deleteExpenseTxns, restoreExpenseTxns } from '../sms';
+import { useUndo } from '../kit';
 import { recapMonth, monthRecap, showRecap } from '../monthRecapCore';
 
 function Card({ onPress, label, children }) {
@@ -54,6 +59,17 @@ export default function Dashboard({ onGo }) {
   const nav = useNavigation();
   const ins = useMemo(() => monthInsights(data, new Date()), [data]);
   const att = useMemo(() => attentionItems(data, new Date()), [data]);
+  const pay = useMemo(() => paydayPlan(data, new Date()), [data.expenses, data.settings?.payday, data.loans]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const alerts = useMemo(() => unusualAlerts(data, new Date()).slice(0, 3), [data.expenses?.txns, data.settings?.unusual, data.settings?.unusualOk]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const undo = useUndo();
+  const setPayday = (patch) => update((db) => ({ ...db, settings: { ...db.settings, payday: { ...(db.settings?.payday || {}), ...patch } } }));
+  const alertOk = (a) => update((db) => ({ ...db, settings: { ...db.settings, unusualOk: markOk(db.settings || {}, a.key) } }));
+  // "Delete one" on a double charge: the newer copy goes, with Undo.
+  const deleteCopy = (a) => {
+    const row = a.txn;
+    update((db) => deleteExpenseTxns(db, new Set([row.id])));
+    undo.show(trf('{party} deleted', { party: row.party || tr('Entry') }), { undo: () => update((db) => restoreExpenseTxns(db, [row])) });
+  };
   const recap = useMemo(() => { const mk = recapMonth(new Date()); return showRecap(data.settings, mk) ? monthRecap(data.expenses?.txns || [], mk, new Date()) : null; }, [data.expenses?.txns, data.settings?.recapHidden]);   // eslint-disable-line react-hooks/exhaustive-deps
   const due = useMemo(() => dueSoonCards(data, new Date()), [data]);
   const pf = useMemo(() => {
@@ -190,11 +206,11 @@ export default function Dashboard({ onGo }) {
       })()
     ),
     attention: (
-        att.length ? (
+        att.length || alerts.length ? (
         <View style={{ ...cardBox(L), paddingHorizontal: 16, paddingVertical: 14, marginBottom: 14 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
             <Text style={{ flex: 1, color: L.ink, fontSize: t.fs(15), fontWeight: '700', letterSpacing: -0.1 }}>{tr('Needs attention')}</Text>
-            <View accessible accessibilityLabel={`${att.length} ${tr('items')}`} style={{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, backgroundColor: k.red, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: t.fs(12), fontWeight: '700' }}>{att.length}</Text></View>
+            <View accessible accessibilityLabel={`${att.length + alerts.length} ${tr('items')}`} style={{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, backgroundColor: k.red, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: t.fs(12), fontWeight: '700' }}>{att.length + alerts.length}</Text></View>
           </View>
           {att.map((a, i) => {
             const tone = a.tone === 'red' ? k.red : a.tone === 'purple' ? k.icons.purple : k.icons.orange;
@@ -209,6 +225,29 @@ export default function Dashboard({ onGo }) {
               </Pressable>
             );
           })}
+          {/* Unusual charges (src/unusualCore.js): a possible double charge or far above that shop's usual, with the answer right here. */}
+          {alerts.map((a, i) => (
+            <View key={a.key} style={{ paddingVertical: 8, borderTopWidth: i || att.length ? 1 : 0, borderTopColor: L.hair }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: blend(k.icons.orange, k.dark ? 0.24 : 0.14, L.card), alignItems: 'center', justifyContent: 'center', marginRight: 12 }}>
+                  <Text style={{ fontSize: t.fs(16) }}>{a.kind === 'double' ? '⚠️' : '📈'}</Text>
+                </View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={{ color: L.ink, fontSize: t.fs(14.5), fontWeight: '700' }}>{tr(a.kind === 'double' ? 'Possible double charge' : 'Higher than usual')}</Text>
+                  <Text numberOfLines={2} style={{ color: L.secondary, fontSize: t.fs(12.5), marginTop: 2 }}>
+                    {a.kind === 'double'
+                      ? trf('{party} {amt} twice, {n} min apart', { party: a.txn.party, amt: inr(a.txn.amount), n: a.minutes })
+                      : trf('{party} {amt} · usually about {usual} ({n} times)', { party: a.txn.party, amt: inr(a.txn.amount), usual: inr(a.usual), n: a.count })}
+                  </Text>
+                </View>
+              </View>
+              <ChipRow wrap style={{ marginTop: 8, marginLeft: 46 }}>
+                {a.kind === 'double'
+                  ? [<Chip key="del" small tone="bad" label="Delete one" onPress={() => deleteCopy(a)} />, <Chip key="keep" small label="Keep both" onPress={() => alertOk(a)} />]
+                  : [<Chip key="ok" small tone="good" label="It's fine" onPress={() => alertOk(a)} />, <Chip key="open" small label="Open" onPress={() => nav.navigate('AddTransaction', { edit: a.txn })} />]}
+              </ChipRow>
+            </View>
+          ))}
         </View>
       ) : null
     ),
@@ -367,6 +406,8 @@ export default function Dashboard({ onGo }) {
           </View>
         ) : null}
 
+        {/* What is free until the next salary (src/PaydayCard.js): the first card. Not shown before there are any entries. */}
+        {(data.expenses?.txns || []).length > 0 && <PaydayCard plan={pay} onSettings={setPayday} onSetBalances={() => nav.navigate('Expenses', { tab: 'manage', at: Date.now() })} />}
         {/* Last month in one card, for the first week of the month (src/MonthRecapCard.js); Hide puts it away for that month. */}
         {!!recap && <MonthRecapCard recap={recap} onHide={() => update((db) => ({ ...db, settings: { ...db.settings, recapHidden: recap.mk } }))} />}
         {cards.filter((c) => c.shown).map((c) => <React.Fragment key={c.key}>{blocks[c.key]}</React.Fragment>)}
@@ -391,6 +432,7 @@ export default function Dashboard({ onGo }) {
         </View>
       </Sheet>
       {findSheet}
+      {undo.element}
     </SafeAreaView>
   );
 }

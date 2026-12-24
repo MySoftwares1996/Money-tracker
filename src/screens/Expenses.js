@@ -90,6 +90,7 @@ import { parseFinancialSms, isAlreadyImported, deleteExpenseTxns, restoreExpense
 import { prepareSmsRow, syncRefundCategories, isVpaParty, nameWaitingRows, waitingVpa, payeeRulesOf } from '../expenseSmart';
 import { reviewChoices, saveWithChoice, canQuickSave, usualCategories, confidentPick, saveConfident, restoreRows } from '../quickReviewCore';
 import QuickReviewCard from '../QuickReviewCard';
+import { unusualAlerts, unusualFlags } from '../unusualCore';
 import { tr, trf } from '../i18n';
 import { pageOf, nextLimit, sameProps } from '../pageCore';
 import { deleteFile } from '../attachments';
@@ -244,7 +245,7 @@ function TxnPill({ tone, text }) {
 }
 
 /** One transaction: icon, payee, time and category, amount. The same row on every tab; inside a day group the date is left out. */
-const TxnRow = React.memo(function TxnRow({ x, first, onPress, onLongPress, showDate = true, enter = null }) {
+const TxnRow = React.memo(function TxnRow({ x, first, onPress, onLongPress, showDate = true, enter = null, flag = null }) {
   const t = useTheme();
   const K = usePal();
   const L = useExpensesLook();
@@ -277,6 +278,7 @@ const TxnRow = React.memo(function TxnRow({ x, first, onPress, onLongPress, show
       x.tags?.length ? `#${x.tags.slice(0, 3).join(' #')}` : '',
       x.source === 'sms' ? '✉' : '',
       owedToMe(x) > 0 ? trf('Your share {amt}', { amt: inr(ownAmount(x)) }) : '',
+      flag && flag.kind === 'high' && flag.usual ? trf('usually about {amt}', { amt: inr(flag.usual) }) : '',
     ].filter(Boolean).join(' · ');
     const openFlag = () => ROW_ACTIONS.openFlag && ROW_ACTIONS.openFlag(x);
     return (
@@ -289,6 +291,13 @@ const TxnRow = React.memo(function TxnRow({ x, first, onPress, onLongPress, show
         <View style={{ flex: 1, marginRight: 8, minWidth: 0 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Text numberOfLines={1} style={{ color: L.ink, fontSize: t.fs(15), fontWeight: '600', flexShrink: 1 }}>{rowTitle(x)}{!!x.splitId && <Text style={{ color: L.blue, fontSize: t.fs(12), fontWeight: '600' }}>{`  ${x.splitIndex}/${x.splitCount}`}</Text>}</Text>
+            {!!flag && (
+              // An unusual charge (src/unusualCore.js): "Twice?" for a possible double charge, "Unusual" for far above this shop's usual.
+              <View accessible accessibilityLabel={tr(flag.kind === 'double' ? 'Possible double charge' : 'Higher than usual')}
+                style={{ marginLeft: 6, height: 20, borderRadius: 10, paddingHorizontal: 7, justifyContent: 'center', backgroundColor: blend(k.icons.orange, k.dark ? 0.28 : 0.16, k.group), flexShrink: 0 }}>
+                <Text style={{ color: k.dark ? k.icons.orange : blend(k.icons.orange, 0.7, k.label), fontSize: t.fs(11), fontWeight: '700' }}>{tr(flag.kind === 'double' ? 'Twice?' : 'Unusual')}</Text>
+              </View>
+            )}
             {!!pill && (
               <Pressable accessibilityRole="button" accessibilityLabel={`${pill.tone === 'off' ? tr('Not expense') : pill.tone === 'plan' ? tr('Planned') : tr('Expense')}. ${tr('Change')}`} hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
                 onPress={openFlag} style={{ marginLeft: 6, flexShrink: 0 }}>
@@ -739,6 +748,8 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
   
   // Bank messages an older version read by itself and that still wait for review (no new ones are added).
   const unreviewed = useMemo(() => txns.filter((x) => x.needsReview), [txns]);
+  // The unusual-charge tags on the list's rows (src/unusualCore.js), the same alerts the Dashboard shows.
+  const rowFlags = useMemo(() => unusualFlags(unusualAlerts(data, new Date())), [txns, data.settings?.unusual, data.settings?.unusualOk]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (route?.params?.review && unreviewed.length) setSmsReviewOpen(true); }, [route?.params?.review, route?.params?.at]);   // eslint-disable-line react-hooks/exhaustive-deps  Home's bank message card opens the review sheet
   const [reviewLimit, setReviewLimit] = useState(40);   // the bank-message sheet draws 40 rows, then more on request
   const reviewPage = pageOf(unreviewed, reviewLimit);
@@ -1500,7 +1511,7 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
                 <View style={{ marginHorizontal: 16, paddingHorizontal: 14, backgroundColor: g.fill, borderTopLeftRadius: index ? 0 : r, borderTopRightRadius: index ? 0 : r, borderBottomLeftRadius: last ? r : 0, borderBottomRightRadius: last ? r : 0, paddingTop: index ? 0 : 2, paddingBottom: last ? 2 : 0, borderTopColor: g.rim.top, borderLeftColor: g.rim.left, borderRightColor: g.rim.right, borderBottomColor: g.rim.bottom, borderLeftWidth: 1, borderRightWidth: 1, borderTopWidth: index ? 0 : 1, borderBottomWidth: last ? 1 : 0 }}>
                   {t.ios ? (() => {
                     const acts = rowSwipeActions(x);
-                    const row = <TxnRow x={x} first={!index} showDate={!!section.byAmount} onPress={() => navigation.navigate('AddTransaction', { edit: x })} onLongPress={() => copyToToday(x)} />;
+                    const row = <TxnRow x={x} first={!index} showDate={!!section.byAmount} flag={rowFlags[x.id] || null} onPress={() => navigation.navigate('AddTransaction', { edit: x })} onLongPress={() => copyToToday(x)} />;
                     return (
                       <StaggerItem index={index}>
                         {acts.canDelete ? (
