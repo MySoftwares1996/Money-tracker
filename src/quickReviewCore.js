@@ -34,9 +34,10 @@ export function usualCategories(txns = [], type = 'spend', now = Date.now(), day
 
 /**
  * Up to `max` choices for a waiting entry, best first. Transfers and refunds get none (they are saved as they were filled in, or opened).
- * ctx: { rules (learnPayeeRules), categoryRules, categories (your names for this kind), txns, now }
+ * ctx: { rules (learnPayeeRules), categoryRules, categories (your names for this kind), txns, now, usual }
+ * `usual`: usualCategories(txns, type) worked out once for the whole list (it goes through every entry); without it, it is worked out here.
  */
-export function reviewChoices(row, { rules = {}, categoryRules = [], categories = [], txns = [], now = Date.now() } = {}, max = 3) {
+export function reviewChoices(row, { rules = {}, categoryRules = [], categories = [], txns = [], now = Date.now(), usual = null } = {}, max = 3) {
   if (!row || row.type === 'transfer' || row.refundOf || Number(row.amount) < 0) return [];
   const type = row.type === 'income' ? 'income' : 'spend';
   const out = [];
@@ -55,7 +56,7 @@ export function reviewChoices(row, { rules = {}, categoryRules = [], categories 
   if (rule) add(rule, 'rule');
   const word = guessCategory(`${row.party || ''} ${row.raw || ''}`, categories);
   if (word) add({ category: word }, 'words');
-  for (const c of usualCategories(txns, type, now)) add(c, 'usual');
+  for (const c of usual || usualCategories(txns, type, now)) add(c, 'usual');
   return out.map((c, i) => ({ ...c, best: i === 0 && c.why !== 'usual' }));
 }
 
@@ -79,3 +80,31 @@ export function saveWithChoice(db, id, choice) {
 
 /** Can this waiting entry be saved straight from the list (it has a category, or one is offered)? */
 export const canQuickSave = (row, choices = []) => !!row && row.type !== 'transfer' ? !!(row.category || choices.length) : !!row?.suggested;
+
+/** The choice a bulk save may use without asking: what the app already filled in, else a best guess with a real reason; null = leave it for review. */
+export function confidentPick(row, choices = []) {
+  if (!row || !row.needsReview) return null;
+  if (row.suggested && (row.category || row.type === 'transfer')) return { keep: true };
+  const c = choices[0];
+  return c && c.best ? c : null;
+}
+
+/**
+ * "Save N with a suggestion": every waiting entry with a confident pick is saved with it; the rest stay in review.
+ * picks: { [id]: choice | { keep: true } }. Returns { db, before }: `before` the entries as they were, for Undo (restoreRows).
+ */
+export function saveConfident(db, picks = {}) {
+  const ids = Object.keys(picks).filter((id) => picks[id]);
+  const before = (db?.expenses?.txns || []).filter((x) => ids.includes(x.id) && x.needsReview);
+  let next = db;
+  for (const x of before) next = saveWithChoice(next, x.id, picks[x.id].keep ? null : picks[x.id]);
+  return { db: next, before };
+}
+
+/** Undo of a bulk save: the entries put back as they were (those deleted since stay deleted). */
+export function restoreRows(db, before = []) {
+  const ex = db?.expenses;
+  if (!ex || !before.length) return db;
+  const old = new Map(before.map((x) => [x.id, x]));
+  return { ...db, expenses: { ...ex, txns: ex.txns.map((x) => old.get(x.id) || x) } };
+}

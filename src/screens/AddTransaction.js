@@ -38,7 +38,7 @@ import { findMatchingEntry } from '../expenseCheck';
 import { splitGroup, partsFromGroup, splitRemaining, splitProblem, buildSplitRows, spreadParts, firstOfNextMonth, nearMonthEnd } from '../expenseSplit';
 import { parsePeople, buildShared, shareProblem, splitShares } from '../billSplit';
 import { cleanGroups } from '../expensesStageBCore';
-import { learnPayeeRules, suggestForPayee, parseQuickEntry, findRefundTarget, asRefundOf, syncRefundCategories } from '../expenseSmart';
+import { payeeRulesOf, suggestForPayee, parseQuickEntry, findRefundTarget, asRefundOf, syncRefundCategories } from '../expenseSmart';
 import { ocrRows, parseReceipt, receiptToParts } from '../receiptScan';
 import { checkDailyLimit, checkBudgets } from '../ExpenseExtras';
 import { limitLeftFor } from '../expenseMore';
@@ -165,7 +165,7 @@ function AddTransactionForm({ navigation, route }) {
   // After "Save + another", the form is a new manual entry: it must not carry the pasted SMS again.
   const [seedUsed, setSeedUsed] = useState(false);
   // Payee memory: what was last chosen for each payee (expenseSmart.js).
-  const rules = React.useMemo(() => learnPayeeRules(ex.txns || []), [ex.txns]);
+  const rules = payeeRulesOf(ex.txns || []);   // shared and remembered until an entry changes (src/expenseSmart.js)
   const [remembered, setRemembered] = useState(false);
   const savedFavourites = ex.favourites || [];
   // One-tap chips: the ones you saved, then the spends you repeat most (src/usualEntries.js).

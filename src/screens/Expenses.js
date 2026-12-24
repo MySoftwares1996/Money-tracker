@@ -87,8 +87,8 @@ import { budgetUsage, duesFromTxns, dueLabel, parseAmountInput, compareMonths, m
 import { useFocusEffect } from '@react-navigation/native';
 import Svg, { Polyline } from 'react-native-svg';
 import { parseFinancialSms, isAlreadyImported, deleteExpenseTxns, restoreExpenseTxns } from '../sms';
-import { prepareSmsRow, syncRefundCategories, isVpaParty, nameWaitingRows, waitingVpa, learnPayeeRules } from '../expenseSmart';
-import { reviewChoices, saveWithChoice, canQuickSave } from '../quickReviewCore';
+import { prepareSmsRow, syncRefundCategories, isVpaParty, nameWaitingRows, waitingVpa, payeeRulesOf } from '../expenseSmart';
+import { reviewChoices, saveWithChoice, canQuickSave, usualCategories, confidentPick, saveConfident, restoreRows } from '../quickReviewCore';
 import QuickReviewCard from '../QuickReviewCard';
 import { tr, trf } from '../i18n';
 import { pageOf, nextLimit, sameProps } from '../pageCore';
@@ -742,7 +742,50 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
   useEffect(() => { if (route?.params?.review && unreviewed.length) setSmsReviewOpen(true); }, [route?.params?.review, route?.params?.at]);   // eslint-disable-line react-hooks/exhaustive-deps  Home's bank message card opens the review sheet
   const [reviewLimit, setReviewLimit] = useState(40);   // the bank-message sheet draws 40 rows, then more on request
   const reviewPage = pageOf(unreviewed, reviewLimit);
-  const payeeRules = useMemo(() => (smsReviewOpen ? learnPayeeRules(txns) : {}), [smsReviewOpen, txns]);   // the payee memory for the quick review choices
+  // The quick review choices for every waiting entry, worked out once per change (not on every redraw): the payee memory and your usual
+  // categories go through all entries, so they are built once for the whole list, not once per card.
+  const reviewChoiceMap = useMemo(() => {
+    if (!smsReviewOpen || !unreviewed.length) return {};
+    const E = data.expenses;
+    const rules = payeeRulesOf(txns);
+    const now = Date.now();
+    const usual = { spend: usualCategories(txns, 'spend', now), income: usualCategories(txns, 'income', now) };
+    const out = {};
+    for (const x of unreviewed) {
+      const kind = x.type === 'income' ? 'income' : 'spend';
+      out[x.id] = reviewChoices(x, { rules, categoryRules: E.categoryRules || [], categories: kind === 'income' ? E.incomeCategories || [] : E.spendCategories || [], txns, now, usual: usual[kind] });
+    }
+    return out;
+  }, [smsReviewOpen, unreviewed, txns, data.expenses.categoryRules, data.expenses.incomeCategories, data.expenses.spendCategories]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const confidentPicks = useMemo(() => {
+    const out = {};
+    for (const x of unreviewed) { const p = confidentPick(x, reviewChoiceMap[x.id] || []); if (p && !isVpaParty(x.party)) out[x.id] = p; }
+    return out;
+  }, [unreviewed, reviewChoiceMap]);
+  const confidentCount = Object.keys(confidentPicks).length;
+  const [bulkUndo, setBulkUndo] = useState(null);   // { message, undo }: the Undo inside the review sheet after a bulk save
+  const bulkUndoTimer = useRef(null);
+  useEffect(() => () => clearTimeout(bulkUndoTimer.current), []);
+  // "Save N with a suggestion": only entries with a filled-in or sure category are saved; the rest stay for review. Undo puts them back.
+  const saveAllConfident = () => {
+    const picks = confidentPicks;
+    const n = Object.keys(picks).length;
+    let before = [];
+    update((db) => { const r = saveConfident(db, picks); before = r.before; return r.db; });
+    const message = trf(n === 1 ? 'Saved {n} entry' : 'Saved {n} entries', { n });
+    const undoIt = () => update((db) => restoreRows(db, before));
+    if (n < unreviewed.length) {
+      // Some stay, so the sheet stays open over the screen's Undo bar: the Undo shows inside the sheet for a few seconds instead.
+      clearTimeout(bulkUndoTimer.current);
+      setBulkUndo({ message, undo: undoIt });
+      bulkUndoTimer.current = setTimeout(() => setBulkUndo(null), 8000);
+      return;
+    }
+    // All saved: the sheet closes by itself and the screen's Undo bar shows.
+    setPendingUndo('Expenses', { message, undo: undoIt });
+    const u = takePendingUndo('Expenses');
+    if (u) setUndo(u);
+  };
   // Overview's "Recent": the newest three saved entries of the month.
   const recent = useMemo(() => month.filter((x) => !x.needsReview).sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 3), [month]);
   // Read messages that look like a loan being paid (the person's name, or exactly what is owed): one tap makes them that loan's payment.
@@ -2591,17 +2634,23 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
 
       <Sheet visible={smsReviewOpen && unreviewed.length > 0} onClose={() => setSmsReviewOpen(false)} title="Bank messages to review" full>
         <P dim style={{ marginBottom: 10 }}>{t.ios ? tr('Tap a suggested category to save it, or swipe left to save the best guess. Other… opens the full entry.') : tr('Read from your bank messages. Tap one to check its amount and category, then save it.')}</P>
-        {unreviewed.length > 1 && (
-          <Btn kind="ok" style={{ marginBottom: 10 }} title={`${tr('Save all')} ${unreviewed.length}`}
-            onPress={() => update((db) => ({ ...db, expenses: { ...db.expenses, txns: syncRefundCategories(db.expenses.txns.map((x) => (x.needsReview ? { ...x, needsReview: false } : x))) } }))} />
+        {/* No "save everything as it is" any more: that left entries with no category. Only entries with a filled-in or sure category are saved. */}
+        {!!bulkUndo && (
+          <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: K.text, borderRadius: 14, paddingLeft: 14, marginBottom: 10, minHeight: 46 }}>
+            <Text style={{ flex: 1, color: t.surface, fontSize: t.fs(14) }}>{bulkUndo.message}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel={tr('Undo')} hitSlop={6} onPress={() => { bulkUndo.undo(); clearTimeout(bulkUndoTimer.current); setBulkUndo(null); }}
+              style={{ minHeight: 46, paddingHorizontal: 16, justifyContent: 'center' }}>
+              <Text style={{ color: K.blue, fontSize: t.fs(14), fontWeight: '700' }}>{tr('Undo')}</Text>
+            </Pressable>
+          </View>
         )}
-        {unreviewed.some((x) => x.suggested) && (
-          <Btn kind="ok" style={{ marginBottom: 10 }}
-            title={`✓ Save the ${unreviewed.filter((x) => x.suggested).length} already filled in`}
-            onPress={() => {
-              // Rows the app filled in itself (a remembered payee, an ATM withdrawal, a linked refund) saved as they are.
-              update((db) => ({ ...db, expenses: { ...db.expenses, txns: syncRefundCategories(db.expenses.txns.map((x) => (x.needsReview && x.suggested ? { ...x, needsReview: false } : x))) } }));
-            }} />
+        {confidentCount > 0 && (
+          <Btn kind="ok" style={{ marginBottom: 6 }}
+            title={confidentCount === unreviewed.length ? trf(confidentCount === 1 ? 'Save {n} with its suggestion' : 'Save all {n} with their suggestions', { n: confidentCount }) : trf('Save {n} with a suggestion', { n: confidentCount })}
+            onPress={saveAllConfident} />
+        )}
+        {confidentCount > 0 && confidentCount < unreviewed.length && (
+          <Small style={{ marginBottom: 10 }}>{trf(unreviewed.length - confidentCount === 1 ? '{n} without a sure category stays here for you to check.' : '{n} without a sure category stay here for you to check.', { n: unreviewed.length - confidentCount })}</Small>
         )}
         {loanHits.length > 0 && (
           <IosGroup title="Loan payments found">
@@ -2617,8 +2666,7 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
         <View>
           {/* One card per message: tap a suggested category to save it, swipe left (or Save) for the best guess, Other… opens the full entry (src/QuickReviewCard.js). */}
           {reviewPage.shown.map((x) => {
-            const E = data.expenses;
-            const choices = reviewChoices(x, { rules: payeeRules, categoryRules: E.categoryRules || [], categories: x.type === 'income' ? E.incomeCategories || [] : E.spendCategories || [], txns });
+            const choices = reviewChoiceMap[x.id] || [];
             const open = () => { if (isVpaParty(x.party)) { setNameFor({ row: x, text: '' }); return; } setSmsReviewOpen(false); setTimeout(() => navigation.navigate('AddTransaction', { edit: x }), 0); };
             const hit = loanHits.find((h) => h.txn.id === x.id);
             return <QuickReviewCard key={x.id} row={x} choices={choices} loan={hit ? { label: `${hit.target.person}${hit.target.kind === 'multi' ? ` · ${hit.target.parts.length} ${tr('loans')}` : ''}`, onPress: () => matchLoan(hit) } : null} savable={!isVpaParty(x.party) && canQuickSave(x, choices)} onOpen={open} onSave={(c) => update((db) => saveWithChoice(db, x.id, c))} />;
