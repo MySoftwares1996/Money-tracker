@@ -25,7 +25,7 @@ import { tr, trf } from './i18n';
 import { inr } from './store';
 import { loansView, rowWords } from './loansView';
 import { groupByPerson, groupRowTitle } from './loanGroups';
-import { personTimeline } from './loanTimelineCore';
+import { personTimeline, removeStep, backToExpenses, cameFromExpenses } from './loanTimelineCore';
 import { ledger, makeLoan, rateText, reminderMessage, paymentsWithIds, dmy, REMIND_TONES, remindedAgo } from './loanCore';
 import { saveLoan, deleteLoan, addPayment, dropPayment, setClosed, markReminded, unlinkedLoanEntries, loansFromEntries } from './loanActions';
 import { dayKeyOf, parseKey } from './screenTimeCore';
@@ -116,7 +116,7 @@ const PersonGroup = ({ g, first, index = 0, open, onToggle, onOpen, onPay }) => 
 };
 
 /** The story with this person (all their loans the same way): each amount given and each payment on a line, with what was left after it. */
-const Timeline = ({ items, person, dir, accounts }) => {
+const Timeline = ({ items, person, dir, accounts, onRemove }) => {
   const t = useTheme();
   const k = t.iosTok;
   const tl = personTimeline(items, person, dir);
@@ -134,9 +134,16 @@ const Timeline = ({ items, person, dir, accounts }) => {
           const title = gave ? trf(lent ? 'You gave {amt}' : 'You took {amt}', { amt: inr(s.amount) }) : trf(lent ? 'Paid you {amt}' : 'You paid {amt}', { amt: inr(s.amount) });
           const meta = [s.date ? dmy(s.date) : tr('No date'), gave ? nameOf(s.account) : '', s.cleared > 1 ? trf('across {n} loans', { n: s.cleared }) : '', s.note].filter(Boolean).join(' · ');
           return (
-            <View key={s.key} accessible accessibilityLabel={`${title}. ${meta}. ${tr('Left')} ${inr(s.left)}`} style={{ marginBottom: 10 }}>
+            <View key={s.key} style={{ marginBottom: 10 }}>
               <View style={{ position: 'absolute', left: -21, top: 14, width: 14, height: 14, borderRadius: 7, backgroundColor: colour, borderWidth: 3, borderColor: k.bg }} />
-              <View style={{ ...panel(t), paddingHorizontal: 14, paddingVertical: 10, ...(gave ? null : { backgroundColor: blend(colour, k.dark ? 0.16 : 0.06, k.group) }) }}>
+              {/* × on each step: remove a wrong loan or payment (asks first; Undo after). */}
+              {!!onRemove && (
+                <Pressable accessibilityRole="button" accessibilityLabel={`${tr('Remove')} ${title}`} hitSlop={8} onPress={() => onRemove(s, title, meta)}
+                  style={{ position: 'absolute', right: 4, top: 4, zIndex: 2, width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
+                  <Text style={{ color: k.secondary, fontSize: t.fs(17) }}>✕</Text>
+                </Pressable>
+              )}
+              <View accessible accessibilityLabel={`${title}. ${meta}. ${tr('Left')} ${inr(s.left)}`} style={{ ...panel(t), paddingHorizontal: 14, paddingRight: 40, paddingVertical: 10, ...(gave ? null : { backgroundColor: blend(colour, k.dark ? 0.16 : 0.06, k.group) }) }}>
                 <Text style={{ color: gave ? k.label : colour, fontSize: t.fs(15), fontWeight: '700' }}>{title}</Text>
                 <Text numberOfLines={2} style={{ color: k.secondary, fontSize: t.fs(12.5), marginTop: 2 }}>{meta}</Text>
                 <Text style={{ color: k.secondary, fontSize: t.fs(12), marginTop: 4 }}>{trf('Left {amt}', { amt: inr(s.left) })}{i === tl.steps.length - 1 && s.left <= 0 ? ' ✓' : ''}</Text>
@@ -232,6 +239,7 @@ export default function LoansSheet({ visible, onClose, data, update, inline = fa
   const [filter, setFilter] = useState('all');
   const [form, setForm] = useState(null);       // add / edit a loan (text fields), or null
   const [openId, setOpenId] = useState(null);   // the loan whose details are open
+  const [wrong, setWrong] = useState(null);     // a step of the story to remove: { step, title, meta, dir, person }
   const [tone, setTone] = useState('polite');     // the wording of the reminder (polite / short / firm)
   const [payFor, setPayFor] = useState(null);   // { id, amount, date, account }
   const v = useMemo(() => loansView(data, now), [data]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -393,7 +401,7 @@ export default function LoansSheet({ visible, onClose, data, update, inline = fa
                 {remindedAgo(loan, now) != null ? <Text style={{ color: k.secondary, fontSize: t.fs(12), marginTop: 6 }}>{remindedAgo(loan, now) === 0 ? tr('Reminded today') : trf('Reminded {n} days ago', { n: remindedAgo(loan, now) })}</Text> : null}
               </View>
             )}
-            <Timeline items={data.loans?.items || []} person={loan.person} dir={loan.dir} accounts={data.expenses?.accounts || []} />
+            <Timeline items={data.loans?.items || []} person={loan.person} dir={loan.dir} accounts={data.expenses?.accounts || []} onRemove={(step, title, meta) => setWrong({ step, title, meta, dir: loan.dir, person: loan.person })} />
             <Head title="Payments" />
             <Card>
               {!paymentsWithIds(loan).length && <Text style={{ color: k.secondary, paddingVertical: 12 }}>{tr('No payments yet.')}</Text>}
@@ -411,6 +419,42 @@ export default function LoansSheet({ visible, onClose, data, update, inline = fa
             </Pressable>
           </View>
         )}
+      </Sheet>
+
+      {/* Remove a wrong step of the story (a loan or a payment), from the × on the step. */}
+      <Sheet visible={!!wrong} onClose={() => setWrong(null)} title="Remove this?">
+        {!!wrong && (() => {
+          const st = wrong.step;
+          const gave = st.kind === 'gave';
+          const fromEx = cameFromExpenses(st);
+          const done = (fn, msg) => {
+            const closing = gave && st.loanId === openId;
+            setWrong(null);
+            saveWithUndo(fn, msg);
+            if (closing) setOpenId(null);
+          };
+          return (
+            <View>
+              <View style={{ ...panel(t), paddingHorizontal: 14, paddingVertical: 10, marginBottom: 10 }}>
+                <Text style={{ color: k.label, fontSize: t.fs(15), fontWeight: '700' }}>{wrong.title}</Text>
+                <Text style={{ color: k.secondary, fontSize: t.fs(12.5), marginTop: 2 }}>{wrong.meta}</Text>
+              </View>
+              <Text style={{ color: k.secondary, fontSize: t.fs(13), marginBottom: 12, marginHorizontal: 4 }}>
+                {gave
+                  ? (st.paidCount ? trf('This removes the whole loan of {amt}, and its {n} payments go with it.', { amt: inr(st.amount), n: st.paidCount }) : trf('This removes the whole loan of {amt}.', { amt: inr(st.amount) }))
+                  : st.cleared > 1 ? trf('This payment was shared over {n} loans; it comes off all of them.', { n: st.cleared })
+                    : fromEx ? tr('This payment was matched from Daily Expenses. If it was not a loan payment, put it back there to pick its category.') : tr('This removes the payment from the loan.')}
+              </Text>
+              <ChipRow wrap>
+                {gave
+                  ? <Chip tone="bad" label="Remove the loan" onPress={() => done((db) => removeStep(db, st), trf('Deleted the loan with {name}', { name: wrong.person }))} />
+                  : <Chip tone="bad" label="Remove the payment" onPress={() => done((db) => removeStep(db, st), 'Payment removed')} />}
+                {fromEx && <Chip tone="blue" label="Back to Daily Expenses" onPress={() => done((db) => backToExpenses(db, st, wrong.dir), 'Moved back to Daily Expenses to review')} />}
+                <Chip label="Keep it" onPress={() => setWrong(null)} />
+              </ChipRow>
+            </View>
+          );
+        })()}
       </Sheet>
 
       {/* A payment */}
