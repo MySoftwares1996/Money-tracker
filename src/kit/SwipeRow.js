@@ -24,7 +24,7 @@ import { useKitPlan } from './useKitPlan';
 import { swipeX, swipeStarts, swipeEnd, swipeRest } from './kitCore';
 import { DUR, SPRING, SWIPE } from './tokens';
 
-export default function SwipeRow({ children, onCommit, label, actionLabel = 'Delete', tone = 'bad', disabled, last, separator = true, style, secondary }) {
+export default function SwipeRow({ children, onCommit, label, actionLabel = 'Delete', tone = 'bad', disabled, last, separator = true, style, secondary, radius }) {
   const t = useTheme();
   const k = t.iosTok;
   const plan = useKitPlan();
@@ -91,7 +91,7 @@ export default function SwipeRow({ children, onCommit, label, actionLabel = 'Del
   const runSec = (i) => { snap(0); const s = second.current[i]; s && s.onPress && s.onPress(); };
   return (
     <Animated.View onLayout={(e) => { if (!foldingRef.current) { const nh = e.nativeEvent.layout.height; setH((cur) => (cur === nh ? cur : nh)); } }}
-      style={[{ overflow: folding || !isGlassLook(t) ? 'hidden' : 'visible', opacity: fold }, folding && h != null && { height: fold.interpolate({ inputRange: [0, 1], outputRange: [0, h] }) }, style]}>
+      style={[{ overflow: folding || !isGlassLook(t) || radius ? 'hidden' : 'visible', opacity: fold }, radius ? { borderRadius: radius } : null, folding && h != null && { height: fold.interpolate({ inputRange: [0, 1], outputRange: [0, h] }) }, style]}>
       <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { opacity: shown }]}>
       <Pressable accessibilityRole="button" accessibilityLabel={word} onPress={() => commitRef.current()}
         style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: mainW, backgroundColor: fill, alignItems: 'center', justifyContent: 'center' }}>
@@ -107,7 +107,7 @@ export default function SwipeRow({ children, onCommit, label, actionLabel = 'Del
       <Animated.View {...pan.panHandlers} accessible={!!label} accessibilityLabel={label}
         accessibilityActions={[{ name: 'commit', label: word }, ...secs.map((s, i) => ({ name: i ? `secondary${i}` : 'secondary', label: secWordOf(s) }))]}
         onAccessibilityAction={(e) => { const n = e.nativeEvent.actionName; if (n === 'commit') commitRef.current(); else if (n.startsWith('secondary')) runSec(Number(n.slice(9)) || 0); }}
-        style={{ backgroundColor: isGlassLook(t) ? 'transparent' : k.group, transform: [{ translateX: x }], borderBottomWidth: last || !separator ? 0 : k.sepWidth, borderBottomColor: k.sep }}>
+        style={{ backgroundColor: isGlassLook(t) || radius ? 'transparent' : k.group, transform: [{ translateX: x }], borderBottomWidth: last || !separator ? 0 : k.sepWidth, borderBottomColor: k.sep }}>
         {children}
       </Animated.View>
     </Animated.View>

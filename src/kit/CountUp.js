@@ -20,6 +20,8 @@ export default function CountUp({ value, format, decimals = 0, style, ...rest })
   return <Text {...rest} style={style}>{format ? format(v) : String(v)}</Text>;
 }
 
+export const COUNT_MAX_CHARS = 11;
+
 /** Indian grouping (12,34,567) with `decimals` places, the way the app writes money. */
 export function groupIN(n, decimals = 0) {
   const neg = n < 0;
@@ -48,6 +50,7 @@ export function moneyParts(text) {
 export function CountText({ text, style, ...rest }) {
   const p = moneyParts(text);
   const v = useCountValue(p ? p.value : 0, { decimals: p ? Math.min(2, p.decimals) : 0 });
-  if (!p) return <Text {...rest} style={style}>{text}</Text>;
+  // A very long figure is shown as it is: while counting it would grow past the width and shrink mid-way (adjustsFontSizeToFit).
+  if (!p || String(text).length > COUNT_MAX_CHARS) return <Text {...rest} style={style}>{text}</Text>;
   return <Text {...rest} style={style}>{`${p.before}${groupIN(v, p.decimals)}${p.after}`}</Text>;
 }

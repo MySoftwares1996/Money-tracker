@@ -2,6 +2,7 @@
  * A bank SMS arrives from a sender id such as "AX-YESBNK-S" or "JD-HDFCBK-S". When such an id ends up as an entry's payee, the lists
  * show the bank's own name instead ("Yes Bank · UPI"). Pure; tested in tests/suites/expenses-clean.mjs.
  */
+import { idLikeParty, shortId } from './expenseSmart';
 const SENDER = /^[A-Z]{2}-[A-Z0-9]{3,}(-[A-Z])?$/;
 
 /** The id's bank code (the part after the two-letter prefix, without a trailing -S / -T / -P / -G), or ''. */
@@ -43,6 +44,7 @@ export function modeSuffix(mode) {
 /** The title a list shows for an entry: the payee as it is, unless it is a bank's sender id ("Yes Bank · UPI"). */
 export function friendlyPayee(x) {
   const party = String(x?.party || '').trim();
+  if (idLikeParty(party)) return `UPI payee ${shortId(party)}`;     // only a UPI code: readable in lists, the code kept for its remembered name
   if (!isSenderId(party)) return party;
   const bank = bankFromSender(party);
   return bank ? `${bank}${modeSuffix(x?.mode)}` : party;
