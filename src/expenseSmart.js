@@ -66,6 +66,22 @@ export function payeeRulesOf(txns) {
 const VPA_IN_TEXT = /\b([a-z0-9._-]{2,}@[a-z][a-z0-9]{1,})\b/i;
 export const vpaOf = (row) => { const m = String(row?.raw || '').match(VPA_IN_TEXT); return m ? m[1].toLowerCase() : null; };
 /** True when a payee is just a UPI id ("93-5@axl"): the message gave no name. */
+/**
+ * A payee that is only a machine id, not a name: a UPI id whose part before @ is a long code ("129b25e73f4a46eaba94d506d@ybl"), or a bare
+ * code of 16+ letters and digits. Shown as "Unnamed UPI payee" with the id shortened; the id itself is kept so the name you give it is remembered.
+ */
+export function idLikeParty(party) {
+  const s = String(party ?? '').trim();
+  const local = s.includes('@') ? s.split('@')[0] : s;
+  if (!/^[a-z0-9._-]+$/i.test(local)) return false;
+  const digits = (local.match(/\d/g) || []).length;
+  const letters = (local.match(/[a-z]/gi) || []).length;
+  if (s.includes('@')) return local.length >= 12 && digits >= 4 && letters >= 2;
+  return local.length >= 16 && digits >= 4 && letters >= 2;
+}
+/** "129b25…506d" */
+export const shortId = (party) => { const s = String(party ?? '').trim().split('@')[0]; return s.length > 12 ? `${s.slice(0, 6)}…${s.slice(-4)}` : s; };
+
 export const isVpaParty = (party) => /^[a-z0-9._-]{2,}@[a-z][a-z0-9]{1,}$/i.test(String(party ?? '').trim());
 
 /** { [upi id]: name } from saved entries made from bank messages, where the name was typed or fixed by you (newest wins). */
