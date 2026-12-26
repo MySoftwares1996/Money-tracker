@@ -16,6 +16,9 @@ import BankLogo from './BankLogo';
 import { IconPop } from './ExpensesMotion';
 import { IosButton } from './iosKit';
 import { Chip, ChipRow } from './kit/Chip';
+import SoftPress from './kit/SoftPress';
+import { CountText } from './kit/CountUp';
+import { StaggerItem } from './kit/StaggerList';
 import { panel } from './panelStyle';
 import { useTheme, blend } from './theme';
 import { useExpensesLook } from './expensesLook';
@@ -84,7 +87,7 @@ const PersonGroup = ({ g, first, index = 0, open, onToggle, onOpen, onPay }) => 
   const lent = g.dir !== 'borrowed';
   return (
     <View>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: !!open }} accessibilityLabel={`${g.person}, ${g.count} ${tr('loans')}, ${inr(g.amount)}`} onPress={onToggle}
+      <SoftPress scale={0.985} accessibilityRole="button" accessibilityState={{ expanded: !!open }} accessibilityLabel={`${g.person}, ${g.count} ${tr('loans')}, ${inr(g.amount)}`} onPress={onToggle}
         style={{ flexDirection: 'row', alignItems: 'center', minHeight: 68, paddingVertical: 10 }}>
         {!first && <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 52, right: 0, height: k.sepWidth || 1, backgroundColor: k.sep }} />}
         <IconPop enter={index} style={{ marginRight: 12 }}>
@@ -101,7 +104,7 @@ const PersonGroup = ({ g, first, index = 0, open, onToggle, onOpen, onPay }) => 
         <View style={{ marginLeft: 8, height: 26, minWidth: 26, borderRadius: 13, paddingHorizontal: 8, backgroundColor: k.fill, alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ color: k.secondary, fontSize: t.fs(12), fontWeight: '700' }}>{open ? '▴' : `${g.count} ▾`}</Text>
         </View>
-      </Pressable>
+      </SoftPress>
       {open && (
         <View style={{ marginLeft: 20, paddingLeft: 12, borderLeftWidth: 2, borderLeftColor: k.fill, marginBottom: 6 }}>
           {g.rows.map((r, i) => <Row key={`${r.id}${i}`} r={r} first={!i} index={i} onOpen={onOpen} onPay={onPay} inGroup />)}
@@ -176,9 +179,9 @@ const Hero = ({ big, bigColour, sub, cells }) => {
   const t = useTheme();
   const H = useExpensesLook().hero;
   return (
-  <View style={{ backgroundColor: H.bg, borderRadius: 22, paddingHorizontal: 18, paddingVertical: 16, marginBottom: 16 }}>
+  <View style={{ backgroundColor: H.bg, borderRadius: 24, paddingHorizontal: 18, paddingVertical: 16, marginBottom: 16 }}>
     <Text style={{ color: H.dim, fontSize: t.fs(10.5), fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase' }}>{tr(big.label)}</Text>
-    <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: bigColour || H.ink, fontSize: t.fs(34), fontWeight: '800', letterSpacing: -0.8, fontVariant: ['tabular-nums'], marginTop: 2 }}>{big.value}</Text>
+    <CountText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: bigColour || H.ink, fontSize: t.fs(34), fontWeight: '800', letterSpacing: -0.8, fontVariant: ['tabular-nums'], marginTop: 2 }} text={String(big.value)} />
     {!!sub && <Text style={{ color: H.dim, fontSize: t.fs(12.5), marginTop: 2 }}>{sub}</Text>}
     {!!cells && (
       <View style={{ flexDirection: 'row', marginTop: 10, paddingTop: 9, borderTopWidth: 1, borderTopColor: H.hair }}>
@@ -232,9 +235,10 @@ export default function LoansSheet({ visible, onClose, data, update, inline = fa
   const [tab, setTab] = useState('overview');
   const [openGroups, setOpenGroups] = useState({});   // the person groups that are open, by key
   const toggleGroup = (key) => setOpenGroups((m) => ({ ...m, [key]: !m[key] }));
+  // Soft pass: the rows fade up once, 45 ms apart, when the list first shows (src/kit/StaggerList.js).
   const groupedList = (rows) => groupByPerson(rows).map((it, i) => (it.type === 'group'
-    ? <PersonGroup key={it.key} g={it} first={!i} index={i} open={!!openGroups[it.key]} onToggle={() => toggleGroup(it.key)} onOpen={setOpenId} onPay={startPay} />
-    : <Row key={`${it.r.kind}${it.r.id || it.r.person}${i}`} r={it.r} first={!i} index={i} onOpen={setOpenId} onPay={startPay} />));
+    ? <StaggerItem key={it.key} index={i}><PersonGroup g={it} first={!i} index={i} open={!!openGroups[it.key]} onToggle={() => toggleGroup(it.key)} onOpen={setOpenId} onPay={startPay} /></StaggerItem>
+    : <StaggerItem key={`${it.r.kind}${it.r.id || it.r.person}${i}`} index={i}><Row r={it.r} first={!i} index={i} onOpen={setOpenId} onPay={startPay} /></StaggerItem>));
   const [addPick, setAddPick] = useState(false);   // the + in the bottom bar: money I gave, or money I took
   const [filter, setFilter] = useState('all');
   const [form, setForm] = useState(null);       // add / edit a loan (text fields), or null

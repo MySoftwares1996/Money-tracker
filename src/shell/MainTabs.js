@@ -11,7 +11,9 @@
  * are mounted the first time they are opened and then kept, so they come back as they were left.
  */
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { BackHandler, Platform, Pressable, Text, ToastAndroid, useWindowDimensions, View } from 'react-native';
+import { Animated, BackHandler, Easing, Platform, Pressable, Text, ToastAndroid, useWindowDimensions, View } from 'react-native';
+import { useReduceMotion } from '../iosMotion';
+import { PANE_IN } from '../kit/tokens';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Expenses from '../screens/Expenses';
 import LoansSheet from '../LoansSheet';
@@ -73,8 +75,29 @@ function LoansPage({ onHome }) {
   );
 }
 
-/** A pane of the shell: kept mounted when hidden, so its state stays. */
-const Pane = ({ on, children }) => <View style={{ flex: 1, display: on ? 'flex' : 'none' }} pointerEvents={on ? 'auto' : 'none'}>{children}</View>;
+/**
+ * A pane of the shell: kept mounted when hidden, so its state stays. When it comes to the front it fades in and glides up 8 points
+ * (Soft pass: PANE_IN in src/kit/tokens.js); with reduce motion it simply appears.
+ */
+const Pane = ({ on, children }) => {
+  const reduce = useReduceMotion();
+  const fade = useRef(new Animated.Value(1)).current;
+  const was = useRef(on);
+  useEffect(() => {
+    const show = on && !was.current;
+    was.current = on;
+    if (!show || reduce) { fade.setValue(1); return undefined; }
+    fade.setValue(0);
+    const a = Animated.timing(fade, { toValue: 1, duration: PANE_IN.ms, easing: Easing.out(Easing.cubic), useNativeDriver: true });
+    a.start();
+    return () => a.stop();
+  }, [on]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <Animated.View style={{ flex: 1, display: on ? 'flex' : 'none', opacity: fade, transform: [{ translateY: fade.interpolate({ inputRange: [0, 1], outputRange: [PANE_IN.rise, 0] }) }] }} pointerEvents={on ? 'auto' : 'none'}>
+      {children}
+    </Animated.View>
+  );
+};
 
 function MainTabsInner({ navigation, route }) {
   const t = useTheme();

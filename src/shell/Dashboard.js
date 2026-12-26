@@ -33,6 +33,8 @@ import { searchAll } from './searchAllCore';
 import { requestCategory } from './jump';
 import MonthRecapCard from '../MonthRecapCard';
 import PaydayCard from '../PaydayCard';
+import SoftPress from '../kit/SoftPress';
+import { StaggerItem } from '../kit/StaggerList';
 import { paydayPlan } from '../paydayCore';
 import { unusualAlerts, markOk } from '../unusualCore';
 import { deleteExpenseTxns, restoreExpenseTxns } from '../sms';
@@ -41,9 +43,9 @@ import { recapMonth, monthRecap, showRecap } from '../monthRecapCore';
 
 function Card({ onPress, label, children }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={tr(label)} onPress={onPress} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}>
+    <SoftPress accessibilityRole="button" accessibilityLabel={tr(label)} onPress={onPress}>
       {children}
-    </Pressable>
+    </SoftPress>
   );
 }
 
@@ -407,10 +409,11 @@ export default function Dashboard({ onGo }) {
         ) : null}
 
         {/* What is free until the next salary (src/PaydayCard.js): the first card. Not shown before there are any entries. */}
-        {(data.expenses?.txns || []).length > 0 && <PaydayCard plan={pay} onSettings={setPayday} onSetBalances={() => nav.navigate('Expenses', { tab: 'manage', at: Date.now() })} />}
+        {(data.expenses?.txns || []).length > 0 && <StaggerItem index={0}><PaydayCard plan={pay} onSettings={setPayday} onSetBalances={() => nav.navigate('Expenses', { tab: 'manage', at: Date.now() })} /></StaggerItem>}
         {/* Last month in one card, for the first week of the month (src/MonthRecapCard.js); Hide puts it away for that month. */}
         {!!recap && <MonthRecapCard recap={recap} onHide={() => update((db) => ({ ...db, settings: { ...db.settings, recapHidden: recap.mk } }))} />}
-        {cards.filter((c) => c.shown).map((c) => <React.Fragment key={c.key}>{blocks[c.key]}</React.Fragment>)}
+        {/* Soft pass: the cards fade up once, 45 ms apart, when the Dashboard first shows. */}
+        {cards.filter((c) => c.shown).map((c, i) => <StaggerItem key={c.key} index={i + 1}>{blocks[c.key]}</StaggerItem>)}
 
         <ChipRow style={{ justifyContent: 'center', marginTop: 4 }}><Chip label="Arrange cards" onPress={() => setArrange(true)} /></ChipRow>
       </ScrollView>

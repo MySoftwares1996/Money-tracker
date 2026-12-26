@@ -6,6 +6,7 @@ import { useExpensesLook } from './expensesLook';
 import { tr } from './i18n';
 import { bankMark } from './bankMarks';
 import BankLogo from './BankLogo';
+import { CountText } from './kit/CountUp';
 
 export function Card({ children, style }) {
   const k = useTheme().iosTok;
@@ -55,9 +56,11 @@ export function Hero({ label, value, colour, sub, cells, bar }) {
   const t = useTheme();
   const H = useExpensesLook().hero;
   return (
-    <View style={{ backgroundColor: H.bg, borderRadius: 22, paddingHorizontal: 18, paddingVertical: 16, marginBottom: 16 }}>
+    <View style={{ backgroundColor: H.bg, borderRadius: 24, paddingHorizontal: 18, paddingVertical: 16, marginBottom: 16 }}>
       <Text style={{ color: H.dim, fontSize: t.fs(10.5), fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase' }}>{tr(label)}</Text>
-      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: colour || H.ink, fontSize: t.fs(30), fontWeight: '800', letterSpacing: -0.6, fontVariant: ['tabular-nums'] }}>{value}</Text>
+      {typeof value === 'string'
+        ? <CountText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: colour || H.ink, fontSize: t.fs(30), fontWeight: '800', letterSpacing: -0.6, fontVariant: ['tabular-nums'] }} text={value} />
+        : <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: colour || H.ink, fontSize: t.fs(30), fontWeight: '800', letterSpacing: -0.6, fontVariant: ['tabular-nums'] }}>{value}</Text>}
       {bar ? <View accessibilityElementsHidden importantForAccessibility="no" style={{ height: 8, borderRadius: 4, backgroundColor: H.hair, marginTop: 6, marginBottom: 2, overflow: 'hidden' }}><View style={{ width: `${Math.round(Math.max(0, Math.min(1, bar.pct)) * 100)}%`, height: 8, borderRadius: 4, backgroundColor: bar.colour || H.live }} /></View> : null}
       {!!sub && <Text style={{ color: H.dim, fontSize: t.fs(12.5), marginTop: 2 }}>{sub}</Text>}
       {!!cells && (

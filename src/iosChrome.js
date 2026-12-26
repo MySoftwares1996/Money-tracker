@@ -26,6 +26,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { blend } from './colour';
 import { PressScale } from './iosMotion';
 import { panel } from './panelStyle';
+import SoftPress from './kit/SoftPress';
 
 /** The bottom tab bar in the iOS look. tabs: [{ key, label, icon }]; badges: { [key]: number }; same as BottomTabs. */
 export function IosTabBar({ tabs, value, onChange, badges = {}, look = null }) {
@@ -205,7 +206,7 @@ export function IosRowView({ title, subtitle, subtitleColor, value, valueColor, 
   const text = typeof title === 'string' ? tr(title) : title;
   const spoken = (a11y && a11y.label) || (typeof text === 'string' ? `${text}${value != null && value !== '' && typeof value === 'string' ? `, ${value}` : ''}${subtitle ? `, ${tr(subtitle)}` : ''}` : undefined);
   const body = (pressed) => (
-    <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: compact ? Math.min(k.rowMin, 42) : k.rowMin, paddingLeft: k.inset, paddingRight: k.inset, backgroundColor: pressed && tappable ? k.pressed : 'transparent' }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: compact ? Math.min(k.rowMin, 42) : k.rowMin, paddingLeft: k.inset, paddingRight: k.inset, backgroundColor: 'transparent' }}>
       {!!avatar && (
         <View style={{ width: 58, height: 58, borderRadius: 29, backgroundColor: iconBg || k.icons.gray, alignItems: 'center', justifyContent: 'center', marginRight: 14, marginVertical: 10, overflow: 'hidden' }}>
           {avatarImage ? <Image accessibilityIgnoresInvertColors source={{ uri: avatarImage }} style={{ width: 58, height: 58 }} /> : <Text style={{ color: k.onBlue, fontSize: t.fs(22), fontWeight: '600' }}>{avatar}</Text>}
@@ -231,9 +232,9 @@ export function IosRowView({ title, subtitle, subtitleColor, value, valueColor, 
   );
   if (!press) return <View>{body(false)}</View>;
   return (
-    <Pressable onPress={press} disabled={disabled} accessibilityRole={isSwitch ? 'switch' : 'button'} accessibilityLabel={spoken} accessibilityHint={a11y && a11y.hint}
+    <SoftPress onPress={press} disabled={disabled} scale={1} highlight={k.pressed} accessibilityRole={isSwitch ? 'switch' : 'button'} accessibilityLabel={spoken} accessibilityHint={a11y && a11y.hint}
       accessibilityState={isSwitch ? { checked: !!switchValue, disabled: !!disabled } : isTick ? { selected: !!tick, disabled: !!disabled } : { disabled: !!disabled }} hitSlop={{ top: 1, bottom: 1 }}>
       {({ pressed }) => body(pressed)}
-    </Pressable>
+    </SoftPress>
   );
 }

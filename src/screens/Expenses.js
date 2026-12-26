@@ -90,6 +90,7 @@ import { parseFinancialSms, isAlreadyImported, deleteExpenseTxns, restoreExpense
 import { prepareSmsRow, syncRefundCategories, isVpaParty, nameWaitingRows, waitingVpa, payeeRulesOf } from '../expenseSmart';
 import { reviewChoices, saveWithChoice, canQuickSave, usualCategories, confidentPick, saveConfident, restoreRows } from '../quickReviewCore';
 import QuickReviewCard from '../QuickReviewCard';
+import SoftPress from '../kit/SoftPress';
 import { unusualAlerts, unusualFlags } from '../unusualCore';
 import { tr, trf } from '../i18n';
 import { pageOf, nextLimit, sameProps } from '../pageCore';
@@ -282,7 +283,7 @@ const TxnRow = React.memo(function TxnRow({ x, first, onPress, onLongPress, show
     ].filter(Boolean).join(' · ');
     const openFlag = () => ROW_ACTIONS.openFlag && ROW_ACTIONS.openFlag(x);
     return (
-      <Pressable accessibilityRole="button" accessibilityLabel={rowSpeech(x, ROW_ACCOUNTS.list, { tr, amount: amountText })} onPress={onPress} onLongPress={onLongPress}
+      <SoftPress scale={0.985} accessibilityRole="button" accessibilityLabel={rowSpeech(x, ROW_ACCOUNTS.list, { tr, amount: amountText })} onPress={onPress} onLongPress={onLongPress}
         style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: led ? 9 : 7, minHeight: led ? k.rowMin + 6 : 54, borderTopWidth: first || led ? 0 : k.sepWidth, borderTopColor: L.hair, opacity: off ? 0.8 : 1 }}>
         {led && !first && <View style={{ position: 'absolute', top: 0, left: k.icon + 12, right: 0, height: 1, backgroundColor: L.hair }} />}
         <IconPop enter={enter} style={{ width: led ? k.icon : 32, height: led ? k.icon : 32, borderRadius: led ? k.iconRadius : 16, backgroundColor: tintBg, alignItems: 'center', justifyContent: 'center', marginRight: led ? 12 : 9 }}>
@@ -316,7 +317,7 @@ const TxnRow = React.memo(function TxnRow({ x, first, onPress, onLongPress, show
             <Text numberOfLines={1} style={{ color: bank ? L.blue : L.secondary, fontSize: t.fs(12), fontWeight: '500', flexShrink: 0, marginTop: 2 }}>{`${bank ? ' · ' : ''}${day}`}</Text>
           </View>
         </View>
-      </Pressable>
+      </SoftPress>
     );
   }
   return (

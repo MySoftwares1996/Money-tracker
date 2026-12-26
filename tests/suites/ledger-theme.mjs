@@ -24,7 +24,7 @@ export async function run({ ck, section }) {
   section('Ledger (Design 2.0): the tokens the screens draw with');
   const k = iosTokens(false);
   ck('the shared tokens take Ledger colours', k.ledger === true && k.bg === LEDGER_COLOURS.light.bg && k.group === LEDGER_COLOURS.light.card && k.blue === LEDGER_COLOURS.light.accent && k.green === LEDGER_MONEY.light.in && k.red === LEDGER_MONEY.light.out);
-  ck('roomy sizes: 18 corners, 54 rows, 34 icons, 16 margins', k.radius === 18 && k.rowMin === 54 && k.icon === 34 && k.inset === 16 && LEDGER_SIZES.gutter === 16);
+  ck('roomy sizes: 20 corners (Soft pass), 54 rows, 34 icons, 16 margins', k.radius === 20 && k.rowMin === 54 && k.icon === 34 && k.inset === 16 && LEDGER_SIZES.gutter === 16);
   ck('clear type: 16 pt rows, 13 pt notes and headings, 52 pt buttons, 30 pt page titles', k.rowText === 16 && k.subText === 13 && k.headerText === 13 && k.button === 52 && k.largeTitle === 30 && k.detailTitle === 24);
   ck('soft icons and a card shadow in light mode, none in dark', k.softIcons === true && k.cardShadow === LEDGER_SHADOW.light && iosTokens(true).cardShadow.elevation === 0);
   ck('separators start after the icon', k.sepInsetIcon === LEDGER_SIZES.gutter + LEDGER_SIZES.icon + 12);

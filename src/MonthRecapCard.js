@@ -31,7 +31,7 @@ export default function MonthRecapCard({ recap, onHide, onMore }) {
     <View style={{ marginBottom: 14 }}>
       <Text accessibilityRole="header" style={{ color: L.ink, fontSize: t.fs(15), fontWeight: '700', marginBottom: 8 }}>{trf('{month} recap', { month: label })}</Text>
       <View accessible accessibilityLabel={`${trf('{month} recap', { month: label })}. ${tr('You spent')} ${inr(recap.spent)}. ${tr(vsLine(recap))}`}
-        style={{ backgroundColor: H.bg || blend(k.blue, 0.85, '#000'), borderRadius: 22, paddingHorizontal: 18, paddingVertical: 16, marginBottom: 10 }}>
+        style={{ backgroundColor: H.bg || blend(k.blue, 0.85, '#000'), borderRadius: 24, paddingHorizontal: 18, paddingVertical: 16, marginBottom: 10 }}>
         <Text style={{ color: H.dim || 'rgba(255,255,255,0.7)', fontSize: t.fs(11), fontWeight: '700', letterSpacing: 0.6 }}>{tr('YOU SPENT')}</Text>
         <Text style={{ color: H.ink || '#fff', fontSize: t.fs(34), fontWeight: '800', letterSpacing: -0.8, marginTop: 2, fontVariant: ['tabular-nums'] }}>{inr(recap.spent)}</Text>
         {!!recap.vsLast && <Text style={{ color: better ? (H.live || k.green) : (H.dim || 'rgba(255,255,255,0.8)'), fontSize: t.fs(13.5), marginTop: 2 }}>{tr(vsLine(recap))}{better ? ` · ${tr('well done')}` : ''}</Text>}

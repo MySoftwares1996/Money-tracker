@@ -96,7 +96,8 @@ export function usePressScale(to = PRESS_SCALE) {
     else Animated.timing(scale, { toValue, duration: toValue < 1 ? 80 : 140, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
   };
   useEffect(() => () => scale.stopAnimation(), [scale]);
-  return { scale, onPressIn: () => run(pressTarget(!plan.spring, to)), onPressOut: () => run(1) };
+  // Soft pass: the dim follows the dip (eased), so a press never flashes; with no motion the old plain dim is kept.
+  return { scale, animates: !!plan.animate, onPressIn: () => run(pressTarget(!plan.spring, to)), onPressOut: () => run(1) };
 }
 
 /** A Pressable whose content dips under the finger. `style` is the touchable's own (layout); `innerStyle` the dipping view's. */
@@ -106,7 +107,7 @@ export function PressScale({ children, style, innerStyle, scaleTo, onPressIn, on
     <Pressable {...rest} accessibilityRole={rest.accessibilityRole || 'button'} style={style}
       onPressIn={(e) => { p.onPressIn(); if (onPressIn) onPressIn(e); }} onPressOut={(e) => { p.onPressOut(); if (onPressOut) onPressOut(e); }}>
       {(state) => (
-        <Animated.View style={[innerStyle, { transform: [{ scale: p.scale }], opacity: state.pressed ? 0.7 : 1 }]}>
+        <Animated.View style={[innerStyle, { transform: [{ scale: p.scale }], opacity: p.animates ? p.scale.interpolate({ inputRange: [Math.min(0.99, scaleTo || PRESS_SCALE), 1], outputRange: [0.82, 1], extrapolate: 'clamp' }) : (state.pressed ? 0.7 : 1) }]}>
           {typeof children === 'function' ? children(state) : children}
         </Animated.View>
       )}

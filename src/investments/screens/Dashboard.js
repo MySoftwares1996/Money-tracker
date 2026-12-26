@@ -9,6 +9,7 @@ import { gainsTotal } from '../gainsTotal';
 import { fmtDate, fmtTime, money, moneyShort, pct, signed, today } from '../format';
 import { FloatingAdd, Group, LargeTitle, ListRow, Muted, SectionLabel } from '../components/ui';
 import TargetCard from '../components/TargetCard';
+import { CountText } from '../../kit/CountUp';
 
 /** Home: net worth and one list of everything you own. */
 export default function Home({ onOpenCat, onAdd, onLoadSample, onRestore, onImport }) {
@@ -51,7 +52,7 @@ export default function Home({ onOpenCat, onAdd, onLoadSample, onRestore, onImpo
 
         <View style={[styles.hero, { backgroundColor: t.accent }]}>
           <Text style={{ color: t.accentInk, opacity: 0.85, fontSize: 13 }}>Net worth</Text>
-          <Text style={[styles.heroValue, { color: t.accentInk }]} accessibilityLabel={`Net worth ${money(all.net)}`}>{moneyShort(all.net)}</Text>
+          <CountText style={[styles.heroValue, { color: t.accentInk }]} accessibilityLabel={`Net worth ${money(all.net)}`} text={moneyShort(all.net)} />
           {empty ? (
             <Text style={{ color: t.accentInk, opacity: 0.9, fontSize: 14, marginTop: 2 }}>Add your first holding to see it grow here.</Text>
           ) : null}

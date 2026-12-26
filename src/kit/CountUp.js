@@ -19,3 +19,35 @@ export default function CountUp({ value, format, decimals = 0, style, ...rest })
   const v = useCountValue(value, { decimals });
   return <Text {...rest} style={style}>{format ? format(v) : String(v)}</Text>;
 }
+
+/** Indian grouping (12,34,567) with `decimals` places, the way the app writes money. */
+export function groupIN(n, decimals = 0) {
+  const neg = n < 0;
+  const fixed = Math.abs(n).toFixed(decimals);
+  const [int, frac] = fixed.split('.');
+  const last3 = int.slice(-3);
+  const rest = int.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ',');
+  return `${neg ? '-' : ''}${rest ? `${rest},${last3}` : last3}${frac ? `.${frac}` : ''}`;
+}
+
+/** The parts of a written amount ("−₹1,23,456.50 left"): { before, value, decimals, after }, or null when there is no number in it. */
+export function moneyParts(text) {
+  const m = /^([^\d]*?)(\d[\d,]*(?:\.\d+)?)(.*)$/.exec(String(text == null ? '' : text));
+  if (!m || !/^[−+-]?\s*₹?\s*$/.test(m[1])) return null;     // only an amount: "₹1,234", "−₹500", "1,234" (not "v1.2.8")
+  const digits = m[2].replace(/,/g, '');
+  const value = Number(digits);
+  if (!Number.isFinite(value)) return null;
+  const dot = digits.indexOf('.');
+  return { before: m[1], value, decimals: dot < 0 ? 0 : digits.length - dot - 1, after: m[3] };
+}
+
+/**
+ * A written amount that counts up to itself when it first shows and glides to each new value (Soft pass): the hero figures
+ * (Spent this month, Free until salary, You owe, the portfolio). Text without a number is shown as it is. Reduce motion: no counting.
+ */
+export function CountText({ text, style, ...rest }) {
+  const p = moneyParts(text);
+  const v = useCountValue(p ? p.value : 0, { decimals: p ? Math.min(2, p.decimals) : 0 });
+  if (!p) return <Text {...rest} style={style}>{text}</Text>;
+  return <Text {...rest} style={style}>{`${p.before}${groupIN(v, p.decimals)}${p.after}`}</Text>;
+}

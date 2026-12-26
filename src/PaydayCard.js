@@ -9,6 +9,8 @@ import Svg, { Path, Circle, Line } from 'react-native-svg';
 import { useTheme, blend } from './theme';
 import { useExpensesLook, cardBox } from './expensesLook';
 import { Chip, ChipRow } from './kit/Chip';
+import SoftPress from './kit/SoftPress';
+import { CountText } from './kit/CountUp';
 import { Sheet } from './ui';
 import { inr } from './store';
 import { tr, trf } from './i18n';
@@ -88,17 +90,17 @@ export default function PaydayCard({ plan, onSettings, onSetBalances }) {
   );
   return (
     <>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${tr('Free until salary')} ${inr(plan.free)}. ${pillText}. ${when}. ${tr('Open')}`} onPress={() => setOpen(true)}
-        style={{ backgroundColor: H.bg, borderRadius: 22, paddingHorizontal: 18, paddingVertical: 16, marginBottom: 14 }}>
+      <SoftPress accessibilityRole="button" accessibilityLabel={`${tr('Free until salary')} ${inr(plan.free)}. ${pillText}. ${when}. ${tr('Open')}`} onPress={() => setOpen(true)}
+        style={{ backgroundColor: H.bg, borderRadius: 24, paddingHorizontal: 18, paddingVertical: 16, marginBottom: 14 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Text style={{ color: H.dim, fontSize: t.fs(11), fontWeight: '700', letterSpacing: 0.6 }}>{tr('FREE UNTIL SALARY')}</Text>
           <View style={{ height: 24, borderRadius: 12, paddingHorizontal: 10, justifyContent: 'center', backgroundColor: pill[0] }}><Text style={{ color: pill[1], fontSize: t.fs(12), fontWeight: '600' }}>{pillText}</Text></View>
         </View>
-        <Text style={{ color: figure, fontSize: t.fs(34), fontWeight: '800', letterSpacing: -0.8, marginTop: 2, fontVariant: ['tabular-nums'] }}>{plan.free < 0 ? `−${inr(-plan.free)}` : inr(plan.free)}</Text>
+        <CountText style={{ color: figure, fontSize: t.fs(34), fontWeight: '800', letterSpacing: -0.8, marginTop: 2, fontVariant: ['tabular-nums'] }} text={plan.free < 0 ? `−${inr(-plan.free)}` : inr(plan.free)} />
         <Text style={{ color: H.dim, fontSize: t.fs(13), marginTop: 2 }}>{sub}</Text>
         {plan.days > 0 && <Chart plan={plan} colour={H.bar} mark={H.ahead} salary={H.live} grid={H.track} />}
         {!!advice && <Text style={{ color: H.ink, fontSize: t.fs(13), lineHeight: t.fs(18), marginTop: 10, opacity: 0.9 }}>{advice}</Text>}
-      </Pressable>
+      </SoftPress>
 
       <Sheet visible={open} onClose={() => setOpen(false)} title="Until salary" full>
         <View style={{ ...cardBox(L), paddingHorizontal: 16, paddingBottom: 4, marginBottom: 16 }}>

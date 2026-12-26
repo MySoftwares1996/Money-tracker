@@ -30,5 +30,10 @@ export const BACKDROP_IN_MS = 220;
 export const TOOL_ENTER_MS = 240;               // a tool's content fades in and grows from this scale
 export const TOOL_ENTER_FROM = 0.96;
 export const SWIPE = { reveal: 84, commit: 150, max: 220, start: 10 };   // swipe-left rows: the action's width, the commit distance, the limit, the dead zone
+export const CHIP_FADE_MS = 180;                // Soft pass: a chosen chip's colour fades in over this long
 export const CHIP = { height: 30, text: 13, textSmall: 12, padX: 12, hit: 6 };
 export const COUNT_MS = 800;
+// Soft pass: the numbers behind the smoother feel.
+export const PANE_IN = { ms: 240, rise: 8 };                 // a section (Dashboard, Expenses, Loans...) fades in and glides up this far
+export const SOFT_PRESS = { scale: 0.98, dim: 0.9, inMs: 140 };   // a card or row eases down this far while pressed, then springs back
+export const FULL_SHEET = { radius: 20, gap: 10, swipeClose: 110 };   // a full page: rounded top, the gap above it, how far a swipe down closes it

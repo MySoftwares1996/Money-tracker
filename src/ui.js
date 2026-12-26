@@ -23,6 +23,7 @@ export { UiGlyph, UiIcon, hasUiIcon };
 import { isSmooth, fadeParams, pressParams } from './smoothMode';
 import { effectiveReduce } from './motionMode';
 import { useSheetMotion } from './kit/sheetMotion';
+import { FULL_SHEET, SOFT_PRESS } from './kit/tokens';
 import { settle } from './motion';
 import { blurSupported, BlurScopeCtx, BlurTarget, BlurFill, useBlurScope, useBlurOn } from './blurSafe';
 import { isGlassLook, glassBox, glassField, glassPill, chipGlass, tintGlass, Sheen, GlassCard, ColourGlass, colourGlassBox, Wallpaper, WallpaperCtx, Backdrop, usePageBg, GlassSwitch, rimStyle, segTrack, segPill, dockMetrics, CHIP_ROW } from './glass';
@@ -631,14 +632,45 @@ function useKeyboardHeight() {
  * `dismissable = false` locks the sheet: no X button, the backdrop no longer
  * closes it, and the Android back button is swallowed.
  */
+/**
+ * Swipe down to close a full page (Soft pass): the card follows the finger down (never up); let go past 110 points or with a quick
+ * flick and it closes, otherwise it springs back. With typed changes the card springs back and the "Discard changes?" question shows.
+ */
+function useSwipeDown(visible, close, dirty) {
+  const y = React.useRef(new Animated.Value(0)).current;
+  React.useEffect(() => { if (visible) y.setValue(0); }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ref = React.useRef({ close, dirty });
+  ref.current = { close, dirty };
+  const pan = React.useMemo(() => PanResponder.create({
+    onMoveShouldSetPanResponder: (e, g) => g.dy > 8 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5,
+    onPanResponderMove: (e, g) => y.setValue(Math.max(0, g.dy)),
+    onPanResponderRelease: (e, g) => {
+      const go = g.dy > FULL_SHEET.swipeClose || (g.vy > 0.9 && g.dy > 30);
+      if (go && !ref.current.dirty) { ref.current.close(); return; }
+      Animated.spring(y, { toValue: 0, speed: 18, bounciness: 4, useNativeDriver: true }).start();
+      if (go) ref.current.close();
+    },
+    onPanResponderTerminate: () => Animated.spring(y, { toValue: 0, speed: 18, bounciness: 4, useNativeDriver: true }).start(),
+  }), []); // eslint-disable-line react-hooks/exhaustive-deps
+  return { y, handlers: pan.panHandlers };
+}
+
 export function Sheet({ visible, onClose: closeNow, title: rawTitle, children, full, dismissable = true, footer, dirty = false, inline = false }) {
   const t = useTheme();
   // A form with typed changes asks before it closes (the backdrop, the Close button, the phone's Back): "Discard changes?"
   const onClose = dirty ? () => alertTr('Discard changes?', 'What you typed has not been saved.', [{ text: 'Keep editing', style: 'cancel' }, { text: 'Discard', style: 'destructive', onPress: closeNow }]) : closeNow;
-  const title = tr(rawTitle);
+  const lastTitle = React.useRef(rawTitle);
+  if (visible) lastTitle.current = rawTitle;
+  const title = tr(visible ? rawTitle : lastTitle.current);
   const { height } = useWindowDimensions();
   const kb = useKeyboardHeight();
   const sheetMotion = useSheetMotion(visible);     // iOS bottom sheets: the backdrop fades in and the sheet springs up (src/kit/sheetMotion.js)
+  const insets = useSafeAreaInsets();
+  const fullDrag = useSwipeDown(visible, () => { if (dismissable) onClose(); }, dirty);
+  // While a sheet glides out, it keeps showing what it showed (the caller has usually cleared it already), so it never empties mid-exit.
+  const lastKids = React.useRef(children);
+  if (visible) lastKids.current = children;
+  const kids = visible ? children : lastKids.current;
   const margin = 20;
   const available = height - kb - margin * 2 - (Platform.OS === 'android' ? 24 : 44);
   const maxH = Math.max(220, Math.min(available, height * 0.82));
@@ -673,7 +705,7 @@ export function Sheet({ visible, onClose: closeNow, title: rawTitle, children, f
       </View>
     );
     const foot = !!footer && <View style={{ backgroundColor: k.sheet || k.bg, borderTopWidth: k.sepWidth, borderTopColor: k.sep, paddingHorizontal: 16, paddingVertical: 12 }}>{footer}</View>;
-    const body = <SheetCtx.Provider value={null}><WallpaperCtx.Provider value>{children}</WallpaperCtx.Provider></SheetCtx.Provider>;
+    const body = <SheetCtx.Provider value={null}><WallpaperCtx.Provider value>{kids}</WallpaperCtx.Provider></SheetCtx.Provider>;
     // inline: the same page drawn as a tab of the app (title bar, scrolling body, footer bar) instead of a sheet over it.
     if (inline) {
       return (
@@ -688,18 +720,29 @@ export function Sheet({ visible, onClose: closeNow, title: rawTitle, children, f
       );
     }
     if (full) {
+      // A full page rises as a soft card (Soft pass): the page dims behind it, the card springs up with rounded top corners and a grabber,
+      // and a swipe down on the grabber or title bar closes it (a form with typed changes still asks first). Reduce motion: no movement.
+      const topGap = insets.top + FULL_SHEET.gap;
       return (
-        <Modal visible={visible} animationType="slide" onRequestClose={requestClose} statusBarTranslucent>
-          <SafeAreaView style={{ flex: 1, backgroundColor: k.sheet || k.bg }} edges={['top', 'bottom']}>
-            <View style={{ flex: 1, paddingBottom: footer ? kb : 0 }}>
-              {bar}
-              <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} automaticallyAdjustKeyboardInsets={!!footer}
-                contentContainerStyle={{ paddingHorizontal: k.inset, paddingTop: 8, paddingBottom: footer ? 16 : 24 + kb }}>
-                {body}
-              </ScrollView>
-              {foot}
-            </View>
-          </SafeAreaView>
+        <Modal visible={sheetMotion.mounted} animationType="none" transparent onRequestClose={requestClose} statusBarTranslucent>
+          <Animated.View pointerEvents="box-none" style={[StyleSheet.absoluteFill, sheetMotion.settled ? null : { opacity: sheetMotion.backdrop }]}>
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: t.glass.scrim }]} />
+          </Animated.View>
+          <Animated.View style={{ flex: 1, marginTop: topGap, transform: [{ translateY: sheetMotion.settled ? fullDrag.y : Animated.add(fullDrag.y, sheetMotion.y.interpolate({ inputRange: [0, 1], outputRange: [0, height] })) }] }}>
+            <SafeAreaView style={{ flex: 1, backgroundColor: k.sheet || k.bg, borderTopLeftRadius: FULL_SHEET.radius, borderTopRightRadius: FULL_SHEET.radius, overflow: 'hidden' }} edges={['bottom']}>
+              <View style={{ flex: 1, paddingBottom: footer ? kb : 0 }}>
+                <View {...(dismissable ? fullDrag.handlers : null)}>
+                  <View style={{ alignSelf: 'center', width: 36, height: 5, borderRadius: 3, backgroundColor: k.chevron, marginTop: 6, marginBottom: 2 }} />
+                  {bar}
+                </View>
+                <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} automaticallyAdjustKeyboardInsets={!!footer}
+                  contentContainerStyle={{ paddingHorizontal: k.inset, paddingTop: 8, paddingBottom: footer ? 16 : 24 + kb }}>
+                  {body}
+                </ScrollView>
+                {foot}
+              </View>
+            </SafeAreaView>
+          </Animated.View>
         </Modal>
       );
     }

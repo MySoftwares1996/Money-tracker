@@ -9,12 +9,12 @@
 /** The page, card, text and accent colours. */
 export const LEDGER_COLOURS = {
   light: {
-    bg: '#F1F3F8', card: '#FFFFFF', hair: '#E9ECF2', ink: '#0E1116', dim: '#5D6470', chevron: '#A3A9B4',
+    bg: '#F1F3F8', card: '#FFFFFF', hair: '#EEF0F4', ink: '#0E1116', dim: '#5D6470', chevron: '#A3A9B4',
     accent: '#3D5AFE', onAccent: '#FFFFFF', chip: '#ECEEF2', track: '#E3E6EB', switchOff: '#D9DCE2', bar: '#FFFFFF',
     tagBg: '#E6EAFF', tagInk: '#2A3FCC', weekBar: '#C9D1FF',
   },
   dark: {
-    bg: '#0A0C0F', card: '#14171C', hair: '#232830', ink: '#ECEEF2', dim: '#9AA1AD', chevron: '#5C636E',
+    bg: '#0A0C0F', card: '#14171C', hair: '#1F242B', ink: '#ECEEF2', dim: '#9AA1AD', chevron: '#5C636E',
     accent: '#8EA2FF', onAccent: '#0A0F2E', chip: '#1E232A', track: '#262B33', switchOff: '#353B45', bar: '#101318',
     tagBg: '#1F2650', tagInk: '#B3C0FF', weekBar: '#3A4378',
   },
@@ -45,14 +45,15 @@ export const LEDGER_HERO = {
 };
 
 /** Sizes in dp (Design 2.0): 16 side margins, 18 corners, 54 rows, 34 icons - room to breathe, thumb-sized targets. */
-export const LEDGER_SIZES = { gutter: 16, radius: 18, row: 54, icon: 34, iconRadius: 11, hero: 22, chip: 30 };
+// Soft pass: corners 18 -> 20 (icons 11 -> 12, the summary card 22 -> 24) for a softer card.
+export const LEDGER_SIZES = { gutter: 16, radius: 20, row: 54, icon: 34, iconRadius: 12, hero: 24, chip: 30 };
 
 /**
  * Design 2.0: cards float on the page with a soft shadow instead of a hairline (light mode; dark mode keeps the card colour alone),
  * icons sit on a soft tint of their colour, headings are sentence case. One place for the shadow so every card matches.
  */
 export const LEDGER_SHADOW = {
-  light: { shadowColor: '#0B1220', shadowOpacity: 0.07, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 2 },
+  light: { shadowColor: '#0B1220', shadowOpacity: 0.055, shadowRadius: 22, shadowOffset: { width: 0, height: 6 }, elevation: 2 },   // Soft pass: wider, lighter
   dark: { shadowOpacity: 0, elevation: 0 },
 };
 
