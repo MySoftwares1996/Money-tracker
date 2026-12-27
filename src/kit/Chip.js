@@ -44,6 +44,8 @@ export function Chip({ label, selected, onPress, tone = 'plain', small, icon, ac
       accessibilityLabel={accessibilityLabel || (typeof label === 'string' ? tr(label) : undefined)} accessibilityState={{ selected: !!selected }}
       innerStyle={[{ height: small ? CHIP.height - 4 : CHIP.height, paddingHorizontal: small ? CHIP.padX - 2 : CHIP.padX, borderRadius: 99, backgroundColor: fades ? 'transparent' : pal.bg, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 4 }, skin, style]}>
       {fades && <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 99, backgroundColor: sel.interpolate({ inputRange: [0, 1], outputRange: [offPal.bg, onPal.bg] }) }]} />}
+      {/* iOS 27 glass: the chosen chip gets a shine on its top half, faded in with the fill. */}
+      {fades && t.ios && !t.chat && !!k.sheen && <Animated.View pointerEvents="none" style={{ position: 'absolute', left: '12%', right: '12%', top: 2, height: '42%', borderRadius: 99, backgroundColor: k.sheen, opacity: sel }} />}
       {!!icon && <Text style={{ color: pal.fg, fontSize: t.fs(size) }}>{icon}</Text>}
       {fades ? (
         <Animated.Text numberOfLines={1} style={{ color: sel.interpolate({ inputRange: [0, 1], outputRange: [offPal.fg, onPal.fg] }), fontSize: t.fs(size), fontWeight: selected || tone === 'blue' ? '600' : '500' }}>{typeof label === 'string' ? tr(label) : label}</Animated.Text>

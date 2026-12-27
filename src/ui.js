@@ -17,6 +17,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { SheetCtx, SheetScrollCtx, SheetButtons, useSheetHeader, useSheetTabBar } from './sheetCtx';
 import { UiGlyph, UiIcon, hasUiIcon } from './uiIcons';
 import { IosTabBar, IosCard, IosRowView, tintFor } from './iosChrome';
+import { GlassButton } from './kit/Glass';
 import { iosTone, iosTint } from './iosGlass';
 
 export { UiGlyph, UiIcon, hasUiIcon };
@@ -407,6 +408,11 @@ export function Btn({ title: rawTitle, onPress, kind = 'primary', style, disable
   // An icon is one of the drawn line icons (src/uiIcons.js) by name; anything else is shown as text before the title.
   const drawn = hasUiIcon(icon);
   // The iOS style: primary a filled blue pill, ok a filled green one, ghost / soft plain blue text, danger red text; 48 high, no gradient, shadow or border.
+  // iOS 27: a glass capsule. primary the blue glass, ok the green glass, ghost / soft clear glass, danger clear glass with red text.
+  if (t.ios && !t.bento && !StyleSheet.flatten(style)?.backgroundColor) {
+    return <GlassButton title={drawn || !icon ? rawTitle : `${icon}  ${title}`} onPress={onPress} disabled={disabled} style={style} icon={drawn ? icon : undefined}
+      kind={kind === 'primary' || kind === 'ok' ? 'prominent' : kind === 'danger' ? 'destructive' : 'glass'} colour={kind === 'ok' ? t.iosTok.green : undefined} />;
+  }
   if (t.ios) {
     const k = t.iosTok;
     const filled = kind !== 'ghost' && kind !== 'soft' && kind !== 'danger';

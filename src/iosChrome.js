@@ -27,6 +27,8 @@ import { blend } from './colour';
 import { PressScale } from './iosMotion';
 import { panel } from './panelStyle';
 import SoftPress from './kit/SoftPress';
+import { SWITCH } from './kit/glassMotionCore';
+import { GlassCircle } from './kit/Glass';
 
 /** The bottom tab bar in the iOS look. tabs: [{ key, label, icon }]; badges: { [key]: number }; same as BottomTabs. */
 export function IosTabBar({ tabs, value, onChange, badges = {}, look = null }) {
@@ -125,13 +127,16 @@ export function IosNavBar({ title, onBack, backLabel, right = [], panHandlers, s
   return (
     <View {...(panHandlers || null)} style={[{ flexDirection: 'row', alignItems: 'center', minHeight: k.navHeight, paddingHorizontal: 8, gap: 8 }, style]}>
       <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center' }}>
-        {!!onBack && (
+        {!!onBack && (t.bento ? (
           <Pressable accessibilityRole="button" accessibilityLabel={tr('Back')} accessibilityHint={back === tr('Back') ? undefined : back} onPress={onBack} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
             style={({ pressed }) => ({ minHeight: k.navHeight, flexDirection: 'row', alignItems: 'center', maxWidth: '100%', opacity: pressed ? 0.5 : 1 })}>
             <UiGlyph name="chevronLeft" size={24} color={k.blue} />
             <Text numberOfLines={1} style={{ flexShrink: 1, color: k.blue, fontSize: t.fs(k.navTitle), marginLeft: 2 }}>{back}</Text>
           </Pressable>
-        )}
+        ) : (
+          // iOS 27: a round glass back button; where it goes back to is spoken as the hint.
+          <View style={{ paddingLeft: 4 }}><GlassCircle glyph="chevronLeft" onPress={onBack} accessibilityLabel={tr('Back')} accessibilityHint={back === tr('Back') ? undefined : back} /></View>
+        ))}
       </View>
       {!!title && <Text accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 1, maxWidth: '46%', color: k.label, fontSize: t.fs(k.navTitle), fontWeight: '600', textAlign: 'center' }}>{title}</Text>}
       <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 14 }}>
@@ -151,22 +156,46 @@ export function tintFor(t, colour) {
   return hit ? k.icons[hit[1]] : colour;
 }
 
-/** The iOS switch: 51 x 31, green when on, a white knob; accessible as a switch. `decorative` when the whole row is the control. */
-export function IosSwitch({ value, onValueChange, accessibilityLabel, disabled, decorative }) {
+/**
+ * The iOS 27 switch: a wide flat track (64 x 28) with a pill-shaped knob (38 x 24), green when on. While a finger is on it the knob
+ * grows into a clear glass lens and springs back on release (motion numbers in src/kit/glassMotionCore.js SWITCH).
+ * `decorative` when the whole row is the control: the row then passes `pressed` so the lens shows under the finger anywhere on the row.
+ */
+export function IosSwitch({ value, onValueChange, accessibilityLabel, disabled, decorative, pressed }) {
   const t = useTheme();
   const k = t.iosTok;
+  const still = isSmooth();
   const x = React.useRef(new Animated.Value(value ? 1 : 0)).current;
+  const lens = React.useRef(new Animated.Value(0)).current;
+  const [held, setHeld] = React.useState(false);
+  const on = !!(pressed || held);
   React.useEffect(() => {
-    Animated.timing(x, { toValue: value ? 1 : 0, duration: isSmooth() ? 0 : 160, useNativeDriver: true }).start();
-  }, [value, x]);
+    if (still) { x.setValue(value ? 1 : 0); return undefined; }
+    const a = Animated.spring(x, { toValue: value ? 1 : 0, tension: SWITCH.tension, friction: SWITCH.friction, useNativeDriver: true });
+    a.start();
+    return () => a.stop();
+  }, [value, x, still]);
+  React.useEffect(() => {
+    if (still) { lens.setValue(0); return undefined; }
+    const a = on ? Animated.timing(lens, { toValue: 1, duration: SWITCH.lensMs, useNativeDriver: true }) : Animated.spring(lens, { toValue: 0, tension: SWITCH.tension, friction: SWITCH.friction, useNativeDriver: true });
+    a.start();
+    return () => a.stop();
+  }, [on, lens, still]);
+  const kw = k.knobW || k.knob;
+  const travel = k.switchW - kw - 4;
   const track = (
     <View style={{ width: k.switchW, height: k.switchH, borderRadius: k.switchH / 2, padding: 2, backgroundColor: value ? k.green : k.switchOff, opacity: disabled ? 0.5 : 1 }}>
-      <Animated.View style={{ width: k.knob, height: k.knob, borderRadius: k.knob / 2, backgroundColor: k.knobColor, transform: [{ translateX: x.interpolate({ inputRange: [0, 1], outputRange: [0, k.switchW - k.knob - 4] }) }] }} />
+      <Animated.View style={{ width: kw, height: k.knob, borderRadius: k.knob / 2, transform: [{ translateX: x.interpolate({ inputRange: [0, 1], outputRange: [0, travel] }) }, { scaleX: lens.interpolate({ inputRange: [0, 1], outputRange: [1, SWITCH.LENS_X] }) }, { scaleY: lens.interpolate({ inputRange: [0, 1], outputRange: [1, SWITCH.LENS_Y] }) }],
+        shadowColor: k.glassShadow, shadowOpacity: 0.18, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 2 }}>
+        <Animated.View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: k.knob / 2, backgroundColor: k.knobColor, opacity: lens.interpolate({ inputRange: [0, 1], outputRange: [1, SWITCH.LENS_FILL] }) }} />
+        <Animated.View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: k.knob / 2, borderWidth: 1, borderColor: k.glassRim || k.knobColor, backgroundColor: k.lens || 'transparent', opacity: lens }} />
+      </Animated.View>
     </View>
   );
   if (decorative) return <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>{track}</View>;
   return (
     <Pressable accessibilityRole="switch" accessibilityLabel={accessibilityLabel} accessibilityState={{ checked: !!value, disabled: !!disabled }} disabled={disabled}
+      onPressIn={() => setHeld(true)} onPressOut={() => setHeld(false)}
       onPress={() => onValueChange && onValueChange(!value)} hitSlop={{ top: 9, bottom: 9, left: 6, right: 6 }}>
       {track}
     </Pressable>
@@ -195,9 +224,10 @@ export function IosCard({ title, footer, children, style }) {
  * a choice row, `destructive` for a red title. `icon` (a name from src/uiIcons.js, or an emoji) on a 30 x 30 square of `iconBg`
  * with a white glyph; the separator then starts after the icon (58), else at 16. `avatar` (initials) puts a 58 dp circle first and a larger title (a profile row). `last` hides the separator. `a11y` { label, hint }.
  */
-export function IosRowView({ title, subtitle, subtitleColor, value, valueColor, icon, iconBg, avatar, avatarImage, onPress, chevron, switchValue, onSwitch, tick, destructive, right, last, disabled, a11y, switchLabel, compact }) {
+export function IosRowView({ title, subtitle, subtitleColor, value, valueColor, icon, iconBg, avatar, avatarImage, onPress, chevron, switchValue, onSwitch, tick, destructive, right, last, disabled, a11y, switchLabel, compact, solidIcon }) {
   const t = useTheme();
-  const k = t.iosTok;
+  const k0 = t.iosTok;
+  const k = solidIcon && k0.softIcons ? { ...k0, softIcons: false } : k0;   // solidIcon: the iOS Settings look, a white symbol on a coloured square
   const isSwitch = switchValue !== undefined;
   const isTick = tick !== undefined;
   const press = isSwitch ? (disabled ? undefined : () => onSwitch && onSwitch(!switchValue)) : onPress;
@@ -223,7 +253,7 @@ export function IosRowView({ title, subtitle, subtitleColor, value, valueColor, 
         {!!subtitle && <Text numberOfLines={3} style={{ color: subtitleColor || k.secondary, fontSize: t.fs(k.subText), marginTop: 2, lineHeight: t.fs(k.subText + 5) }}>{tr(subtitle)}</Text>}
       </View>
       {value != null && value !== '' && <Text numberOfLines={1} style={{ color: valueColor || k.secondary, fontSize: t.fs(k.valueText), flexShrink: 1, maxWidth: '50%', textAlign: 'right' }}>{value}</Text>}
-      {isSwitch && <View style={{ marginLeft: 10 }}><IosSwitch decorative value={!!switchValue} /></View>}
+      {isSwitch && <View style={{ marginLeft: 10 }}><IosSwitch decorative pressed={pressed} value={!!switchValue} /></View>}
       {right}
       {isTick && tick && <Text style={{ color: k.blue, fontSize: t.fs(20), fontWeight: '700' }}>✓</Text>}
       {showChevron && <Text style={{ color: k.chevron, fontSize: t.fs(22), fontWeight: '600', marginLeft: 6, marginTop: -2 }}>›</Text>}

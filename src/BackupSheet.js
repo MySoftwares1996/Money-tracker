@@ -8,7 +8,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { Sheet } from './ui';
-import { IosGroup, IosRow, IosButton } from './iosKit';
+import { IosGroup, IosRow } from './iosKit';
+import { GlassButton, MenuRow } from './kit/Glass';
 import { Chip, ChipRow } from './kit/Chip';
 import { useTheme } from './theme';
 import { alertTr } from './alertTr';
@@ -32,7 +33,7 @@ export default function BackupSheet({ visible, onClose, data, onRestore }) {
   const [plan, setPlan] = useState(null);
   const [busy, setBusy] = useState('');
   const [keepText, setKeepText] = useState(null);
-  const [panel, setPanel] = useState(null);           // 'settings' (folders and schedule) | 'restore' (restore, copy, share)      // what is being typed in the "keep" box, until it is left
+  const [panel, setPanel] = useState(null);           // 'settings' (folders, the schedule as chips, a typed number to keep)      // what is being typed in the "keep" box, until it is left
   const [cardsInfo, setCardsInfo] = useState(null);   // { count, hasPass }: are the saved cards going into the backups?
   const refresh = useCallback(() => {
     (async () => {
@@ -85,11 +86,22 @@ export default function BackupSheet({ visible, onClose, data, onRestore }) {
   return (
     <Sheet visible={visible} onClose={onClose} title="Backup & restore" full>
       <View>
-        <View accessible accessibilityLabel={banner} style={{ backgroundColor: bannerBg, borderRadius: 14, paddingVertical: 14, paddingHorizontal: 14, marginBottom: 10, alignItems: 'center' }}>
-          <Text style={{ color: k.onBlue, fontSize: t.fs(16), fontWeight: '800', textAlign: 'center' }}>{banner}</Text>
-          {placeOn && <Text style={{ color: k.onBlue, fontSize: t.fs(12.5), marginTop: 3 }}>{`${counts.txns} ${tr('entries')} · ${[pl.phone ? tr('this phone') : '', pl.drive ? 'Google Drive' : ''].filter(Boolean).join(` ${tr('and')} `)}`}</Text>}
-        </View>
-        <IosButton title={busy === 'now' ? 'Backing up…' : 'Back up now'} disabled={!placeOn || !!busy} onPress={run} />
+        {/* iOS 27: the last backup in large type, then one blue glass button and two clear ones. */}
+        <IosGroup>
+          <View accessible accessibilityLabel={banner} style={{ alignItems: 'center', paddingTop: 20, paddingHorizontal: 16 }}>
+            <Text style={{ color: k.secondary, fontSize: t.fs(13), letterSpacing: 0.4 }}>{tr('LAST BACKUP')}</Text>
+            <Text style={{ color: tone === 'bad' ? k.red : k.label, fontSize: t.fs(26), fontWeight: '700', marginTop: 4, textAlign: 'center' }}>{plan.lastOkAt ? w.last : tr('Not yet')}</Text>
+            {placeOn && <Text style={{ color: k.secondary, fontSize: t.fs(13), marginTop: 3, textAlign: 'center' }}>{`${counts.txns} ${tr('entries')} · ${[pl.phone ? tr('this phone') : '', pl.drive ? 'Google Drive' : ''].filter(Boolean).join(` ${tr('and')} `)}`}</Text>}
+            {tone !== 'ok' && <Text style={{ color: tone === 'bad' ? k.red : bannerBg, fontSize: t.fs(13), marginTop: 6, textAlign: 'center' }}>{banner}</Text>}
+          </View>
+          <View style={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 14 }}>
+            <GlassButton title={busy === 'now' ? 'Backing up…' : 'Back up now'} disabled={!placeOn || !!busy} onPress={run} />
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <GlassButton style={{ flex: 1 }} small kind="glass" title="Save a copy" onPress={copy} />
+              <GlassButton style={{ flex: 1 }} small kind="glass" title="Share" onPress={share} />
+            </View>
+          </View>
+        </IosGroup>
 
         {/* The saved cards go in sealed with the cards backup password; without one they are left out, and this says so. */}
         {!!cardsInfo && cardsInfo.count > 0 && (
@@ -99,13 +111,21 @@ export default function BackupSheet({ visible, onClose, data, onRestore }) {
           </IosGroup>
         )}
 
-        <IosGroup title="Where">
+        <IosGroup title="Automatic">
+          <IosRow title="Auto backup" switchValue={plan.enabled} onSwitch={(v) => set({ enabled: v })} />
+          {plan.enabled && <MenuRow title="How often" options={EVERY_CHOICES.map((f) => ({ key: f.days, label: f.label }))} value={plan.everyDays} onPick={(d) => set({ everyDays: d })} />}
+          {plan.enabled && <MenuRow title="Time" options={TIME_CHOICES.map((h) => ({ key: h, label: clockLabel(h) }))} value={plan.at} valueLabel={clockLabel(plan.at)} onPick={(h) => set({ at: h })} />}
+          <MenuRow title="Keep" options={[...KEEP_CHOICES.map((n) => ({ key: n, label: trf('{n} backups', { n }) })), { key: 'other', label: 'Other number…' }]} value={plan.keep} valueLabel={trf('{n} backups', { n: plan.keep })} onPick={(n) => (n === 'other' ? setPanel('settings') : set({ keep: n }))} />
+          {plan.enabled && <IosRow title="Next backup" value={w.next} />}
+          <IosRow title="Folders and details" onPress={() => setPanel('settings')} />
+        </IosGroup>
+
+        <IosGroup title="Save to">
           <IosRow compact icon="📱" tint="blue" title="This phone" subtitle={w.status ? w.status : plan.folderName ? plan.folderName : 'Tap to choose a folder'} subtitleColor={w.status ? k.red : undefined} switchValue={pl.phone} onSwitch={(on) => toggle('phone', on)} />
           <IosRow compact icon="☁️" tint="blue" title="Google Drive" subtitle={w.driveStatus ? w.driveStatus : !canDrive ? NEEDS_NEW_BUILD : plan.driveFolderName ? plan.driveFolderName : 'Tap to choose a Drive folder'} subtitleColor={w.driveStatus || !canDrive ? k.red : undefined} switchValue={pl.drive} onSwitch={(on) => toggle('drive', on)} />
         </IosGroup>
-        <IosGroup>
-          <IosRow compact icon="🕒" tint="blue" title="Schedule and folders" subtitle={placeOn ? `${plan.enabled ? `${tr('Every')} ${plan.everyDays === 1 ? tr('day') : `${plan.everyDays} ${tr('days')}`} ${tr('at')} ${clockLabel(plan.at)}` : tr('Automatic backup is off')} · ${trf('keep {n}', { n: plan.keep })}` : 'Folders, how often, how many to keep'} onPress={() => setPanel('settings')} />
-          <IosRow compact icon="♻️" tint="blue" title="Restore, copy and share" subtitle="Restore from a file or from Drive; send a copy" onPress={() => setPanel('restore')} />
+        <IosGroup footer={tr('Every backup is the whole app in one file. It is read back and checked before older copies are removed.')}>
+          <IosRow title="Restore from file…" subtitle="Pick a backup file from the phone or from Google Drive" onPress={onRestore} />
         </IosGroup>
       </View>
 
@@ -140,17 +160,6 @@ export default function BackupSheet({ visible, onClose, data, onRestore }) {
         </View>
       </Sheet>
 
-      <Sheet visible={panel === 'restore'} onClose={() => setPanel(null)} title="Restore, copy and share" full>
-        <View>
-          <IosGroup title="Restore">
-            <IosRow compact icon="♻️" tint="blue" title="Restore from file…" subtitle="Pick a backup file from the phone or from Google Drive" onPress={() => { setPanel(null); onRestore(); }} />
-          </IosGroup>
-          <IosGroup title="One-off copy">
-            <IosRow compact icon="📥" tint="blue" title="Save a copy…" subtitle="One file into any folder, on the phone or in Drive" onPress={copy} />
-            <IosRow compact icon="📤" tint="blue" title="Share backup…" subtitle="Send the file anywhere, for example Save to Drive" onPress={share} />
-          </IosGroup>
-        </View>
-      </Sheet>
     </Sheet>
   );
 }

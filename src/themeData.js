@@ -354,19 +354,22 @@ const IOS_SIZES = {
   radius: 12, inset: 16, sepWidth: 0.5, sepInset: 16, sepInsetIcon: 58, rowMin: 46,
   icon: 30, iconRadius: 7, glyph: 18, headerText: 13, rowText: 17, subText: 13, valueText: 17,
   largeTitle: 34, detailTitle: 28, navTitle: 17, navHeight: 44, tabLabel: 10, tabIcon: 24,
-  switchW: 51, switchH: 31, knob: 27, segHeight: 32, searchHeight: 36, searchRadius: 10, button: 50,
+  switchW: 64, switchH: 28, knob: 24, knobW: 38, segHeight: 32, searchHeight: 36, searchRadius: 10, button: 50,
 };
 const IOS_COLOURS = {
   light: {
     bg: '#F2F2F7', group: '#FFFFFF', sep: '#C6C6C8', label: '#000000', secondary: '#6D6D72', chevron: '#C4C4C7',
     blue: '#007AFF', green: '#34C759', red: '#FF3B30', knobColor: '#FFFFFF', switchOff: '#E9E9EA',
     pressed: '#D1D1D6', fill: 'rgba(118,118,128,0.12)', segThumb: '#FFFFFF', bar: 'rgba(255,255,255,0.94)', onBlue: '#FFFFFF',
+    // iOS 27 Liquid Glass: the clear button, its rim and shine, the blue button's lighter top, the pop-up menu.
+    glassFill: 'rgba(255,255,255,0.62)', glassRim: 'rgba(255,255,255,0.95)', glassEdge: 'rgba(0,0,0,0.06)', sheen: 'rgba(255,255,255,0.2)', blueTop: '#3B9BFF', menuBg: 'rgba(250,250,252,0.97)', menuPick: 'rgba(118,118,128,0.14)', glassShadow: '#000000', lens: 'rgba(255,255,255,0.32)',
     icons: { blue: '#007AFF', green: '#34C759', orange: '#FF9500', red: '#FF3B30', purple: '#AF52DE', pink: '#FF2D55', teal: '#30B0C7', indigo: '#5856D6', gray: '#8E8E93', yellow: '#FFCC00' },
   },
   dark: {
     bg: '#000000', group: '#1C1C1E', sep: '#38383A', label: '#FFFFFF', secondary: '#8E8E93', chevron: '#5A5A5E',
     blue: '#0A84FF', green: '#30D158', red: '#FF453A', knobColor: '#FFFFFF', switchOff: '#39393D',
     pressed: '#2C2C2E', fill: 'rgba(118,118,128,0.24)', segThumb: '#636366', bar: 'rgba(0,0,0,0.94)', onBlue: '#FFFFFF',
+    glassFill: 'rgba(120,120,128,0.26)', glassRim: 'rgba(255,255,255,0.18)', glassEdge: 'rgba(255,255,255,0.08)', sheen: 'rgba(255,255,255,0.16)', blueTop: '#4AA3FF', menuBg: 'rgba(44,44,48,0.97)', menuPick: 'rgba(255,255,255,0.12)', glassShadow: '#000000', lens: 'rgba(255,255,255,0.26)',
     icons: { blue: '#0A84FF', green: '#30D158', orange: '#FF9F0A', red: '#FF453A', purple: '#BF5AF2', pink: '#FF375F', teal: '#40CBE0', indigo: '#5E5CE6', gray: '#98989D', yellow: '#FFD60A' },
   },
 };

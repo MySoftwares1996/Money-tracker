@@ -1297,6 +1297,7 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
           case 'loans': onSection ? onSection('loans') : setLoansOpen(true); break;
           case 'milk': setMilkOpen(true); break;
           case 'backup': close(); setBackupOpen(true); break;
+          case 'cards': close(); navigation.navigate('Cards'); break;
           case 'split': close(); setSplitOpen(true); break;
           case 'remind': close(); setRemindOpen(true); break;
           case 'ring': close(); setRingOpen(true); break;

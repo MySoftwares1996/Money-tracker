@@ -32,7 +32,7 @@
  *               blue ✓ when true), destructive, right (node), disabled, a11y { label, hint }. Rows are at least 46 dp tall.
  * IosSwitch     props: value, onValueChange, accessibilityLabel (required), disabled. role "switch", green when on, white knob.
  * IosSegmented  props: options [[key, label]] or [{ key, label }] (2 to 4), value, onChange, accessibilityLabel. role radiogroup / radio.
- * IosButton     props: title, onPress, kind 'filled' (blue pill, default) | 'plain' (blue text) | 'destructive' (red text), icon,
+ * IosButton     props: title, onPress, kind 'filled' (blue glass capsule, default) | 'plain' (clear glass) | 'destructive' (clear glass, red text), icon,
  *               disabled, style, accessibilityLabel. At least 48 dp tall.
  * IosSearchBar  props: value, onChange, count, placeholder. A rounded grey field with a magnifier and a clear button.
  * IosBadge      props: label (or count), tone 'red' (default) | 'blue' | 'gray'. A small pill, e.g. for a count.
@@ -49,6 +49,7 @@ import { GlassSwitch } from './glass';
 import { SheetCtx } from './sheetCtx';
 import { UiGlyph } from './uiIcons';
 import { Chip as KitChip } from './kit/Chip';
+import { GlassButton } from './kit/Glass';
 import { IosCard, IosRowView, IosSwitch as IosSwitchView, tintFor } from './iosChrome';
 
 export { IosSwitchView };
@@ -123,7 +124,7 @@ export function IosGroup({ title, footer, children, style }) {
 }
 
 /** One row of a group. See the header comment for the props. */
-export function IosRow({ title, subtitle, subtitleColor, value, valueColor, icon, avatar, avatarImage, tint = 'blue', onPress, chevron, switchValue, onSwitch, tick, destructive, right, disabled, a11y, compact }) {
+export function IosRow({ title, subtitle, subtitleColor, value, valueColor, icon, avatar, avatarImage, tint = 'blue', onPress, chevron, switchValue, onSwitch, tick, destructive, right, disabled, a11y, compact, solidIcon }) {
   const t = useTheme();
   const last = React.useContext(LastCtx);
   const isSwitch = switchValue !== undefined;
@@ -140,7 +141,7 @@ export function IosRow({ title, subtitle, subtitleColor, value, valueColor, icon
   }
   return (
     <IosRowView title={title} subtitle={subtitle} subtitleColor={subtitleColor} value={value} valueColor={valueColor} icon={icon} avatar={avatar} avatarImage={avatarImage} iconBg={tintFor(t, tint)}
-      onPress={onPress} chevron={chevron} switchValue={switchValue} onSwitch={onSwitch} tick={tick} destructive={destructive} right={right} last={last} disabled={disabled} a11y={a11y} compact={compact} />
+      onPress={onPress} chevron={chevron} switchValue={switchValue} onSwitch={onSwitch} tick={tick} destructive={destructive} right={right} last={last} disabled={disabled} a11y={a11y} compact={compact} solidIcon={solidIcon} />
   );
 }
 
@@ -171,11 +172,13 @@ export function IosButton({ title, onPress, kind = 'filled', icon, disabled, sty
   const t = useTheme();
   const k = t.iosTok;
   if (!t.ios) return <Btn title={title} onPress={onPress} kind={kind === 'filled' ? 'primary' : kind === 'destructive' ? 'danger' : 'ghost'} icon={icon} disabled={disabled} style={style} />;
+  // iOS 27: every button is a glass capsule. filled = the blue glass, plain = clear glass, destructive = clear glass with red text.
+  if (!t.bento) return <GlassButton title={title} onPress={onPress} kind={kind === 'filled' ? 'prominent' : kind === 'destructive' ? 'destructive' : 'glass'} icon={icon} disabled={disabled} style={style} accessibilityLabel={accessibilityLabel} />;
   const filled = kind === 'filled';
   const colour = filled ? k.onBlue : kind === 'destructive' ? k.red : k.blue;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel || tr(title)} accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onPress}
-      style={({ pressed }) => [{ minHeight: k.button || 44, paddingHorizontal: 20, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: filled ? (t.bento ? BENTO.pill.bg : k.blue) : 'transparent', opacity: disabled ? 0.4 : pressed ? 0.6 : 1 }, style]}>
+      style={({ pressed }) => [{ minHeight: k.button || 44, paddingHorizontal: 20, borderRadius: 999, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: filled ? BENTO.pill.bg : 'transparent', opacity: disabled ? 0.4 : pressed ? 0.6 : 1 }, style]}>
       {!!icon && <UiGlyph name={icon} size={t.fs(18)} color={colour} />}
       <Text numberOfLines={1} style={{ color: colour, fontSize: t.fs(k.rowText), fontWeight: filled ? '600' : '400', flexShrink: 1 }}>{tr(title)}</Text>
     </Pressable>

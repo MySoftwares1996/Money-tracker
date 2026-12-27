@@ -1,255 +1,302 @@
 /**
- * The Settings tab, laid out for finding things quickly:
- *   - a summary on top (the app and its version, when the last backup was, how much data it holds);
- *   - three quick switches (Daily review, Bank SMS, Auto backup) and six cards (Money, Organise, Bank messages, Backup & data, Look, About) that open a page each;
- *   - a search box that finds any setting by name and shows where it lives, with the last few opened as chips under it;
- *   - short groups (Money, Organise, Bank messages, Data, Look) where every row is the same: a symbol, a name, a line under it and an arrow or a switch.
- * Choices (theme, motion, the daily review time) and the import / export tools live one tap inside their row, so no row wraps or carries loose chips.
- * Delete and Reset are alone at the bottom, in red. The figures and actions come from the Expenses screen as props.
+ * The Settings tab, built like the iPhone's own Settings (iOS 27):
+ *   - a search field on top that finds any setting by name and shows where it lives (the last few opened as chips under it);
+ *   - the Money Hub card (when the last backup was), then one list of rounded groups where every row is the same: a white symbol
+ *     on a coloured square, the name, the current value in grey and an arrow, or a switch right on the row;
+ *   - quick switches first (Daily review and its time, Bank SMS, Auto backup), then Backup, Money, Organise, Bank messages,
+ *     Look and data, About, and Delete / Reset alone at the bottom in red;
+ *   - a few rows open a page inside Settings (Unusual charge alerts, Bank messages, Appearance, Import & export, About): it slides
+ *     in with a round glass back button and a large title; the phone's Back returns to the list.
+ * Every other row opens the same screen it always did (through `go`, from the Expenses screen). Choices are small chips, times and
+ * counts are pop-up menus, buttons are glass capsules (src/kit/Glass.js).
  */
-import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, Pressable, TextInput, BackHandler } from 'react-native';
-import { Sheet } from './ui';
-import { IosGroup, IosRow, IosSwitch } from './iosKit';
-import { SettingTile } from './widgetKit/Tiles';
-import { dataGlance, cardsGlance, remindersGlance } from './settingsGlanceCore';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { View, Text, Animated, BackHandler } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { IosGroup, IosRow, IosBadge, IosSearchBar } from './iosKit';
 import { Chip, ChipRow } from './kit/Chip';
-import { useTheme } from './theme';
-import { panel } from './panelStyle';
-import { useExpensesLook } from './expensesLook';
+import { GlassButton, GlassCircle, MenuRow } from './kit/Glass';
+import { useTheme, BRAND } from './theme';
+import { blend } from './colour';
 import { tr, trf } from './i18n';
-import { inr, useStore } from './store';
-import { Hero } from './detailKit';
+import { inr } from './store';
 import AppUpdate from './AppUpdate';
 import Constants from 'expo-constants';
 import { loadPlan, savePlan } from './autoBackup';
 import { planWords, placesOf } from './backupSchedule';
-import { duesBreakdown } from './duesBreakdown';
 import { loanLine } from './loanCore';
 import { normaliseAppearance, SHORT_APPEARANCES } from './nightModeCore';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { searchSettings, pushRecent, recentEntries } from './settingsSearchCore';
 import { UNUSUAL_LEVELS, unusualLevel } from './unusualCore';
-
-/** Settings › Money › Smart alerts: how unusual charges are flagged (chips) and whether they also notify (a switch). src/unusualCore.js. */
-function SmartAlerts() {
-  const { data, update } = useStore();
-  const t = useTheme();
-  const k = t.iosTok;
-  const level = unusualLevel(data?.settings);
-  const set = (patch) => update((db) => ({ ...db, settings: { ...db.settings, ...patch } }));
-  return (
-    <IosGroup title="Smart alerts" footer={tr(level === 'all' ? 'All: at least 2× the usual for that shop and ₹200 more, and the same charge twice within 10 minutes.' : level === 'big' ? 'Big ones only: at least 3× the usual for that shop and ₹500 more, and the same charge twice within 10 minutes.' : 'No unusual charges are flagged.')}>
-      <View style={{ paddingHorizontal: 16, paddingVertical: 12 }}>
-        <Text style={{ color: k.label, fontSize: t.fs(16), marginBottom: 8 }}>{tr('Unusual charge alerts')}</Text>
-        <ChipRow wrap>{UNUSUAL_LEVELS.map(([key, label]) => <Chip key={key} label={label} selected={level === key} onPress={() => set({ unusual: key })} />)}</ChipRow>
-      </View>
-      {level !== 'off' && <IosRow compact icon="🔔" tint="red" title="Notify me" subtitle="Once for each unusual charge" switchValue={!!data?.settings?.unusualNotify} onSwitch={(v) => set({ unusualNotify: v })} />}
-    </IosGroup>
-  );
-}
+import { dataGlance } from './settingsGlanceCore';
+import { isSmooth } from './smoothMode';
+import SoftPress from './kit/SoftPress';
+import { quiet } from './errorLog';
+import { SETTINGS_PAGE, unusualWords, everyWords } from './settingsListCore';
 
 const RECENT_KEY = 'settings.recent.v1';
-
 const REVIEW_TIMES = ['19:00', '20:00', '21:00', '22:00', '23:00'];
 
-/** A quick on/off switch at the top: a name, a short line and the switch. */
-function Quick({ title, sub, on, onToggle }) {
+/** A page inside Settings: slides in from the right, a round glass back button, a large title. */
+function Page({ title, onBack, children }) {
   const t = useTheme();
   const k = t.iosTok;
-  // The name gets the whole width (two lines at most), the line under it, then the switch: nothing is cut short beside a wide switch.
+  const x = useRef(new Animated.Value(isSmooth() ? 0 : 1)).current;
+  useEffect(() => { if (!isSmooth()) Animated.spring(x, { toValue: 0, tension: SETTINGS_PAGE.tension, friction: SETTINGS_PAGE.friction, useNativeDriver: true }).start(); }, [x]);
   return (
-    <View style={{ flex: 1, ...panel(t), padding: 14 }}>
-      <Text numberOfLines={2} style={{ color: k.label, fontSize: t.fs(13), fontWeight: '700' }}>{tr(title)}</Text>
-      <Text numberOfLines={1} style={{ color: k.secondary, fontSize: t.fs(11.5), marginTop: 2, marginBottom: 8 }}>{sub}</Text>
-      <View style={{ alignItems: 'flex-start' }}><IosSwitch value={!!on} onValueChange={onToggle} accessibilityLabel={tr(title)} /></View>
-    </View>
+    <Animated.View style={{ opacity: x.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), transform: [{ translateX: x.interpolate({ inputRange: [0, 1], outputRange: [0, SETTINGS_PAGE.from] }) }] }}>
+      <View style={{ flexDirection: 'row', marginBottom: 6 }}><GlassCircle glyph="chevronLeft" onPress={onBack} accessibilityLabel={tr('Back')} accessibilityHint={tr('Settings')} /></View>
+      <Text accessibilityRole="header" style={{ color: k.label, fontSize: t.fs(k.detailTitle || 28), fontWeight: '700', marginBottom: 14, marginLeft: 2 }}>{tr(title)}</Text>
+      {children}
+    </Animated.View>
   );
 }
 
-/** One of the six cards, as a pastel tile of the Widgets look: a name, what is inside, a faint symbol. Tapping opens its page. */
-const TILE_OF = { pink: 'pink', orange: 'orange', indigo: 'indigo', green: 'green', blue: 'blue', purple: 'purple', gray: 'slate' };
-function Card({ icon, tint, title, value, sub, onPress, wide }) {
+/** The card at the top: the app's icon, its name and when it was last backed up. Tapping opens Backup & restore. */
+function AppCard({ backedUp, last, onPress }) {
   const t = useTheme();
-  return <SettingTile style={{ width: wide ? '100%' : '48.5%' }} grad={TILE_OF[tint] || 'violet'} title={tr(title)} value={value} sub={sub} mark={icon} onPress={onPress} fs={t.fs} />;
-}
-
-/** A group of rows. `rows`: [{ key, icon, title, sub, value, onPress, switchValue, onSwitch, warn }]. */
-function Group({ title, tint, rows }) {
-  if (!rows.length) return null;
+  const k = t.iosTok;
+  const line = backedUp ? `${tr('Backed up')} ${last}` : tr('Not backed up yet');
   return (
-    <IosGroup title={title}>
-      {rows.map((r) => (
-        <IosRow key={r.key} compact icon={r.icon} tint={tint} title={r.title} subtitle={r.sub} value={r.value} valueColor={r.valueColor}
-          switchValue={r.switchValue} onSwitch={r.onSwitch} onPress={r.onPress} destructive={r.destructive} />
-      ))}
+    <IosGroup>
+      <SoftPress onPress={onPress} scale={1} highlight={k.pressed} accessibilityRole="button" accessibilityLabel={`Money Hub, ${line}`} accessibilityHint={tr('Opens Backup & restore')}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: k.inset, paddingVertical: 12 }}>
+          <View style={{ width: 58, height: 58, borderRadius: 15, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', marginRight: 14 }}>
+            <LinearGradient colors={[blend(BRAND.white, 0.2, k.icons.blue), k.icons.indigo]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
+            <Text style={{ color: k.onBlue, fontSize: t.fs(28), fontWeight: '800' }}>₹</Text>
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ color: k.label, fontSize: t.fs(20), fontWeight: '600' }}>Money Hub</Text>
+            <Text numberOfLines={1} style={{ color: backedUp ? k.secondary : k.red, fontSize: t.fs(14), marginTop: 2 }}>{line}</Text>
+          </View>
+          <Text style={{ color: k.chevron, fontSize: t.fs(22), fontWeight: '600', marginLeft: 6 }}>›</Text>
+        </View>
+      </SoftPress>
     </IosGroup>
   );
 }
 
-export default function SettingsHome({ data, mk, isAll, monthName, budget, review, setReview, setLook, hasSample, onSample, dupCount, canReadSms, smsCfg, smsFromText, toggleSms, go, tools }) {
+/** One row of the list: a solid icon square, the name, a value or a red badge, an arrow or a switch. */
+function Row({ r }) {
+  return (
+    <IosRow solidIcon icon={r.icon} tint={r.tint} title={r.title} subtitle={r.sub} subtitleColor={r.subColor} value={r.value} valueColor={r.valueColor}
+      switchValue={r.switchValue} onSwitch={r.onSwitch} onPress={r.onPress} destructive={r.destructive}
+      right={r.badge ? <View style={{ marginLeft: 8 }}><IosBadge count={r.badge} /></View> : undefined} chevron={r.badge ? true : undefined} />
+  );
+}
+
+export default function SettingsHome({ data, isAll, budget, review, setReview, setLook, hasSample, onSample, dupCount, canReadSms, smsCfg, smsFromText, toggleSms, go, tools }) {
   const t = useTheme();
   const k = t.iosTok;
-  const L = useExpensesLook();
   const [q, setQ] = useState('');
-  const [sheet, setSheet] = useState(null);       // 'look' | 'review' | 'transfer'
   const [plan, setPlan] = useState(null);
-  const [page, setPage] = useState(null);   // null = the cards; else one card's page: money | organise | sms | data | look | about
-  // The phone's Back goes from a page to the cards before it leaves Settings.
+  const [cardsInfo, setCardsInfo] = useState(null);   // { count, hasPass }: the saved cards and whether they go into backups
+  const [page, setPage] = useState(null);             // null = the list; else alerts | sms | look | transfer | about
   useEffect(() => {
     if (!page) return undefined;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => { setPage(null); return true; });
     return () => sub.remove();
   }, [page]);
-  useEffect(() => { loadPlan().then(setPlan).catch(() => {}); }, [sheet]);
-  const words = plan ? planWords(plan, new Date()) : null;
-  const milk = useMemo(() => duesBreakdown(data), [data.expenses, data.deliveries]); // eslint-disable-line react-hooks/exhaustive-deps
-  const hasMilk = (data.deliveries?.items || []).length > 0;
-  const backedUp = !!(plan && plan.lastOkAt);
-  const appearance = SHORT_APPEARANCES[normaliseAppearance(data.settings?.appearance)] || 'Auto';
-  const motion = data.settings?.motionMode === 'follow' ? 'Follow phone' : 'Always';
-  const entries = (data.expenses?.txns || []).filter((x) => !x.needsReview).length;
-  const accounts = (data.expenses?.accounts || []).length;
+  useEffect(() => { loadPlan().then(setPlan).catch(() => {}); }, [page]);
+  useEffect(() => {
+    (async () => {
+      try { const { loadCards } = require('./cards'); const { getCardsBackupPass } = require('./cardsBackup'); setCardsInfo({ count: (await loadCards()).length, hasPass: !!(await getCardsBackupPass()) }); } catch (e) { quiet('SettingsHome')(e); }
+    })();
+  }, [page]);
 
+  const words = plan ? planWords(plan, new Date()) : null;
+  const places = plan ? placesOf(plan) : { phone: false, drive: false };
+  const backedUp = !!(plan && plan.lastOkAt);
+  const appearanceKey = normaliseAppearance(data.settings?.appearance);
+  const appearance = SHORT_APPEARANCES[appearanceKey] || 'Auto';
+  const level = unusualLevel(data?.settings);
+  const glance = useMemo(() => dataGlance(data), [data]);
+  const version = Constants.expoConfig?.version || '';
+  const cardsLeftOut = !!(cardsInfo && cardsInfo.count > 0 && !cardsInfo.hasPass);
+  const setSetting = (patch) => setLook(patch);
+  const toggleAuto = (v) => {
+    if (v && !(places.phone || places.drive)) return go('backup');   // choose where to back up first
+    savePlan({ enabled: v }).then(setPlan).catch(() => {});
+  };
+
+  // Every row of the list, in its group. `words` help the search find it.
   const groups = [
-    { key: 'money', title: 'Money', tint: 'orange', rows: [
-      { key: 'review', icon: '🌙', title: 'Daily review', sub: review.enabled ? `${tr('Every evening at')} ${review.time}` : tr('A nightly check of the day'), switchValue: !!review.enabled, onSwitch: (v) => setReview({ enabled: v }), words: 'reminder night evening' },
-      ...(review.enabled ? [{ key: 'reviewtime', icon: '🕙', title: 'Review time', value: review.time, onPress: () => setSheet('review'), words: 'daily review time' }] : []),
-      { key: 'ring', icon: '🎯', title: 'Home ring', sub: 'What the ring on Home counts', onPress: () => go('ring'), words: 'ring budget circle' },
-      { key: 'repeat', icon: '🔁', title: 'Repeating expenses', sub: 'Rent, fees, subscriptions on their day', onPress: () => go('repeat'), words: 'recurring monthly' },
-      { key: 'goals', icon: '🪙', title: 'Savings goals', sub: 'Gold, emergency fund, annuity plan', onPress: () => go('goals'), words: 'gold emergency annuity sip saving target' },
-      { key: 'subs', icon: '🔔', title: 'Subscriptions', sub: 'Payments that repeat, found for you', onPress: () => go('subs'), words: 'netflix recurring yearly cost' },
-      { key: 'remind', icon: '⏰', title: 'Reminders', sub: 'Bills and dues to remember', onPress: () => go('remind'), words: 'alerts notifications' },
-      { key: 'split', icon: '👥', title: 'Split with people', sub: 'Shared bills and who owes whom', onPress: () => go('split'), words: 'friends share' },
+    { key: 'quick', title: '', rows: [
+      { key: 'review', icon: 'moon', tint: 'indigo', title: 'Daily review', value: review.enabled ? review.time : '', switchValue: !!review.enabled, onSwitch: (v) => setReview({ enabled: v }), words: 'reminder night evening' },
+      ...(canReadSms ? [{ key: 'smsquick', icon: 'chat', tint: 'green', title: 'Bank SMS', switchValue: !!smsCfg.capture, onSwitch: toggleSms, words: 'sms read capture' }] : []),
+      { key: 'auto', icon: 'refresh', tint: 'blue', title: 'Auto backup', value: plan && plan.enabled ? tr(everyWords(plan.everyDays)) : '', switchValue: !!(plan && plan.enabled), onSwitch: toggleAuto, words: 'schedule daily drive' },
     ] },
-    { key: 'organise', title: 'Organise', tint: 'indigo', rows: [
-      { key: 'lists', icon: '🏷️', title: 'Categories & tags', sub: 'Categories, main categories, sub-categories, payment modes', onPress: () => go('lists'), words: 'category subcategory tag mode' },
-      { key: 'rules', icon: '🔎', title: 'Merchant rules', sub: 'A shop name sets the category', onPress: () => go('rules'), words: 'payee automatic' },
-      { key: 'dups', icon: '🧬', title: 'Duplicate entries', sub: dupCount ? trf('{n} possible duplicates', { n: dupCount }) : 'None found', onPress: () => go('dups'), words: 'twice same' },
-      { key: 'reconcile', icon: '🧾', title: 'Reconcile a statement', sub: 'Check a PhonePe statement PDF against your entries', onPress: () => go('reconcile'), words: 'phonepe upi statement pdf match missing compare' },
+    { key: 'backup', title: '', rows: [
+      { key: 'backup', icon: 'cloud', tint: 'blue', title: 'Backup & restore', value: backedUp ? words.last : tr('Not set up'), onPress: () => go('backup'), words: 'google drive phone folder save restore' },
+      { key: 'cards', icon: 'card', tint: 'orange', title: 'Cards in backups', value: cardsInfo && !cardsLeftOut && cardsInfo.count ? tr('Included') : '', badge: cardsLeftOut ? cardsInfo.count : 0, onPress: () => go('cards'), words: 'card password locked' },
+      { key: 'accounts', icon: 'bank', tint: 'teal', title: 'Accounts & credit cards', value: String(glance.accounts), onPress: () => go('accounts'), words: 'bank wallet cash credit card limit' },
     ] },
-    { key: 'sms', title: 'Bank messages', tint: 'green', rows: [
-      ...(canReadSms ? [{ key: 'smson', icon: '✉️', title: 'Add expenses from bank SMS', sub: 'Reads bank messages and lists them to check', switchValue: smsCfg.capture, onSwitch: toggleSms, words: 'sms read capture' }] : []),
-      ...(canReadSms ? [{ key: 'smsfrom', icon: '📅', title: 'Start reading from', value: smsFromText, onPress: () => go('smsFrom'), words: 'date' }] : []),
-      ...(canReadSms && smsCfg.capture ? [{ key: 'smsnow', icon: '📥', title: 'Read messages now', onPress: () => go('smsNow'), words: 'fetch' }] : []),
-      { key: 'paste', icon: '📋', title: 'Paste a message', sub: canReadSms ? 'Add one from text you copied' : 'This build cannot read messages by itself', onPress: () => go('paste'), words: 'copy sms' },
+    { key: 'money', title: '', rows: [
+      { key: 'budget', icon: 'money', tint: 'orange', title: 'Budget', value: isAll ? '' : budget ? inr(budget) : tr('Not set'), onPress: () => go('budget'), words: 'monthly limit spend' },
+      { key: 'loans', icon: 'handshake', tint: 'red', title: 'Loans', value: loanLine(data.loans), onPress: () => go('loans'), words: 'lent borrowed emi' },
+      { key: 'goals', icon: 'flag', tint: 'yellow', title: 'Savings goals', onPress: () => go('goals'), words: 'gold emergency annuity sip saving target' },
+      { key: 'repeat', icon: 'repeat', tint: 'blue', title: 'Repeating expenses', value: String((data.expenses?.recurring || []).length || ''), onPress: () => go('repeat'), words: 'recurring monthly rent fees' },
+      { key: 'subs', icon: 'bell', tint: 'purple', title: 'Subscriptions', onPress: () => go('subs'), words: 'netflix recurring yearly cost' },
+      { key: 'remind', icon: 'alarm', tint: 'red', title: 'Reminders', onPress: () => go('remind'), words: 'alerts notifications bills dues' },
+      { key: 'split', icon: 'person', tint: 'teal', title: 'Split with people', onPress: () => go('split'), words: 'friends share' },
+      { key: 'alerts', icon: 'warning', tint: 'pink', title: 'Unusual charge alerts', value: tr(unusualWords(level)), onPress: () => setPage('alerts'), words: 'smart odd charge notify' },
     ] },
-    { key: 'data', title: 'Data', tint: 'blue', rows: [
-      { key: 'backup', icon: '☁️', title: 'Backup & restore', sub: words ? (plan && (placesOf(plan).phone || placesOf(plan).drive) ? `${[placesOf(plan).phone ? tr('This phone') : '', placesOf(plan).drive ? 'Google Drive' : ''].filter(Boolean).join(' + ')} · ${tr('Last backup')}: ${words.last}` : tr('Choose where to back up: this phone, Google Drive, or both')) : undefined, onPress: () => go('backup'), words: 'google drive phone folder save automatic' },
-      { key: 'transfer', icon: '🔄', title: 'Import & export', sub: 'Older backup file, CSV and sample data', onPress: () => setSheet('transfer'), words: 'csv json file sample restore' },
+    { key: 'organise', title: '', rows: [
+      { key: 'lists', icon: 'layers', tint: 'indigo', title: 'Categories & tags', onPress: () => go('lists'), words: 'category subcategory tag mode' },
+      { key: 'rules', icon: 'tools', tint: 'gray', title: 'Merchant rules', onPress: () => go('rules'), words: 'payee automatic shop' },
+      { key: 'dups', icon: 'doc', tint: 'red', title: 'Duplicate entries', badge: dupCount || 0, value: dupCount ? '' : tr('None'), onPress: () => go('dups'), words: 'twice same' },
+      { key: 'reconcile', icon: 'receipt', tint: 'green', title: 'Reconcile a statement', onPress: () => go('reconcile'), words: 'phonepe upi statement pdf match missing compare' },
+      { key: 'ring', icon: 'activity', tint: 'green', title: 'Home ring', onPress: () => go('ring'), words: 'ring budget circle' },
     ] },
-    { key: 'look', title: 'Look', tint: 'purple', rows: [
-      { key: 'appearance', icon: '🎨', title: 'Appearance', value: `${tr(appearance)} · ${tr(motion)}`, onPress: () => setSheet('look'), words: 'theme dark light motion animation' },
+    { key: 'sms', title: '', rows: [
+      { key: 'smspage', icon: 'mail', tint: 'green', title: 'Bank messages', value: canReadSms ? (smsCfg.capture ? tr('Reading') : tr('Off')) : '', onPress: () => setPage('sms'), words: 'sms read start date' },
+      { key: 'paste', icon: 'note', tint: 'gray', title: 'Paste a message', onPress: () => go('paste'), words: 'copy sms' },
+    ] },
+    { key: 'look', title: '', rows: [
+      { key: 'appearance', icon: 'contrast', tint: 'blue', title: 'Appearance', value: tr(appearance), onPress: () => setPage('look'), words: 'theme dark light motion animation night' },
+      { key: 'transfer', icon: 'download', tint: 'indigo', title: 'Import & export', onPress: () => setPage('transfer'), words: 'csv json file sample restore older excel' },
+    ] },
+    { key: 'about', title: '', rows: [
+      { key: 'about', icon: 'info', tint: 'gray', title: 'About', value: version, onPress: () => setPage('about'), words: 'ota update version' },
     ] },
   ];
-  const topRows = [
-    { key: 'top-budget', icon: '💰', title: 'Budget', value: isAll ? '' : budget ? inr(budget) : tr('not set'), onPress: () => go('budget') },
-    { key: 'top-goals', icon: '🪙', title: 'Savings goals', onPress: () => go('goals') },
-    { key: 'top-loans', icon: '🤝', title: 'Loans', value: loanLine(data.loans), onPress: () => go('loans') },
-    { key: 'top-backup', icon: '☁️', title: 'Backup & restore', value: backedUp ? words.last : tr('Not set up yet'), onPress: () => go('backup') },
-    { key: 'top-cats', icon: '🏷️', title: 'Categories & tags', onPress: () => go('lists') },
-    { key: 'top-look', icon: '🎨', title: 'Appearance', value: `${tr(appearance)}`, onPress: () => setSheet('look') },
+  const careful = [
+    { key: 'delete', title: 'Delete entries…', destructive: true, onPress: () => go('delete'), words: 'remove clear' },
+    { key: 'reset', title: 'Reset Money Hub…', destructive: true, onPress: () => go('reset'), words: 'factory start over' },
+  ];
+
+  // Search: every row plus the settings that live one tap inside a page.
+  const WHERE = { quick: 'Settings', backup: 'Settings', money: 'Settings', organise: 'Settings', sms: 'Settings', look: 'Settings', about: 'Settings' };
+  const extra = [
+    { key: 'x-theme', icon: 'contrast', tint: 'blue', title: 'Theme: light, dark or auto', where: 'Appearance', words: 'dark mode night colour', onPress: () => setPage('look') },
+    { key: 'x-motion', icon: 'sparkle', tint: 'purple', title: "Follow the phone's reduced motion", where: 'Appearance', words: 'animation motion', onPress: () => setPage('look') },
+    { key: 'x-restore', icon: 'refresh', tint: 'blue', title: 'Restore from a backup file', where: 'Import & export', words: 'json older', onPress: () => setPage('transfer') },
+    { key: 'x-csvout', icon: 'share', tint: 'green', title: 'Export entries (CSV)', where: 'Import & export', words: 'excel sheets spreadsheet', onPress: () => setPage('transfer') },
+    { key: 'x-csvin', icon: 'download', tint: 'green', title: 'Import entries (CSV)', where: 'Import & export', words: 'excel sheets spreadsheet', onPress: () => setPage('transfer') },
+    { key: 'x-sample', icon: 'sparkle', tint: 'orange', title: hasSample ? 'Remove sample data' : 'Add sample data', where: 'Import & export', words: 'example demo', onPress: () => setPage('transfer') },
+    ...(canReadSms ? [
+      { key: 'x-smsfrom', icon: 'calendar', tint: 'blue', title: 'Start reading from', where: 'Bank messages', words: 'date sms', onPress: () => go('smsFrom') },
+      { key: 'x-smsnow', icon: 'download', tint: 'green', title: 'Read messages now', where: 'Bank messages', words: 'fetch sms', onPress: () => go('smsNow') },
+    ] : []),
+  ];
+  const index = [
+    ...groups.flatMap((g) => g.rows.map((r) => ({ ...r, where: WHERE[g.key] }))),
+    ...careful.map((r) => ({ ...r, where: 'Settings', icon: 'warning', tint: 'red' })),
+    ...extra,
   ];
   const query = q.trim().toLowerCase();
-  // One index of every setting, each with where it lives; tapping a result also remembers it for the "Recent" chips.
-  const extra = [
-    { key: 'x-budget', icon: '💰', title: 'Budget', where: 'Money', words: 'monthly limit spend', onPress: () => go('budget') },
-    { key: 'x-loans', icon: '🤝', title: 'Loans', where: 'Money', words: 'lent borrowed emi', onPress: () => go('loans') },
-    { key: 'x-cards', icon: '💳', title: 'Credit cards', where: 'Settings', words: 'card limit bill accounts', onPress: () => go('accounts') },
-    { key: 'x-accounts', icon: '🏦', title: 'Accounts', where: 'Settings › Credit cards', words: 'bank wallet cash', onPress: () => go('accounts') },
-    { key: 'x-autobackup', icon: '🗓️', title: 'Auto backup', where: 'Settings › Quick switches', words: 'schedule daily drive', onPress: () => go('backup') },
-    { key: 'x-theme', icon: '🌗', title: 'Theme: light, dark or auto', where: 'Look › Appearance', words: 'dark mode night colour', onPress: () => setSheet('look') },
-    { key: 'x-motion', icon: '🎞️', title: "Follow the phone's reduced motion", where: 'Look › Appearance', words: 'animation motion', onPress: () => setSheet('look') },
-    { key: 'x-restore', icon: '♻️', title: 'Restore from a backup file', where: 'Data › Import & export', words: 'json older', onPress: () => setSheet('transfer') },
-    { key: 'x-csvout', icon: '📤', title: 'Export entries (CSV)', where: 'Data › Import & export', words: 'excel sheets spreadsheet', onPress: () => setSheet('transfer') },
-    { key: 'x-csvin', icon: '📥', title: 'Import entries (CSV)', where: 'Data › Import & export', words: 'excel sheets spreadsheet', onPress: () => setSheet('transfer') },
-    { key: 'x-sample', icon: '🧪', title: hasSample ? 'Remove sample data' : 'Add sample data', where: 'Data › Import & export', words: 'example demo', onPress: () => setSheet('transfer') },
-    { key: 'x-delete', icon: '🗑️', title: 'Delete entries…', where: 'Data › Careful', words: 'remove clear', destructive: true, onPress: () => go('delete') },
-    { key: 'x-reset', icon: '⚠️', title: 'Reset the app…', where: 'Data › Careful', words: 'factory start over', destructive: true, onPress: () => go('reset') },
-    { key: 'x-update', icon: 'ℹ️', title: 'App version and updates', where: 'About', words: 'ota update version', onPress: () => setPage('about') },
-  ];
-  const index = [...groups.flatMap((g) => g.rows.map((r) => ({ ...r, where: g.title, tint: g.tint }))), ...extra];
   const [recent, setRecent] = useState([]);
   useEffect(() => { AsyncStorage.getItem(RECENT_KEY).then((v) => { try { const a = JSON.parse(v || '[]'); if (Array.isArray(a)) setRecent(a.filter((x) => typeof x === 'string')); } catch (e) { /* none */ } }).catch(() => {}); }, []);
   const remember = (key) => setRecent((cur) => { const next = pushRecent(cur, key); AsyncStorage.setItem(RECENT_KEY, JSON.stringify(next)).catch(() => {}); return next; });
   const openEntry = (e) => { remember(e.key); setQ(''); if (e.onPress) e.onPress(); };
   const found = query ? searchSettings(index.map((e) => ({ ...e, title: tr(e.title) })), query) : [];
-  const recentShown = recentEntries(index, recent).filter((e) => !!e.onPress);   // a chip opens its setting: on/off rows are switched in their own place
+  const recentShown = recentEntries(index, recent).filter((e) => !!e.onPress);
 
-  const rowsOf = (key) => groups.find((g) => g.key === key)?.rows || [];
-  const places = plan ? placesOf(plan) : { phone: false, drive: false };
-  const glance = dataGlance(data); const cardsInfo = cardsGlance(data); const remInfo = remindersGlance(data, review);
-  const toggleAuto = (v) => {
-    if (v && !(places.phone || places.drive)) return go('backup');   // choose where to back up first
-    savePlan({ enabled: v }).then(setPlan).catch(() => {});
-  };
-  const PAGES = {
-    money: { title: 'Money', icon: '💰', tint: 'orange', sub: 'Budget, goals, repeats, reminders', body: (
-      <>
-        <Group title="" tint="orange" rows={[topRows[0], topRows[2]]} />
-        <Group title="" tint="orange" rows={rowsOf('money')} />
-        <SmartAlerts />
-      </>) },
-    organise: { title: 'Organise', icon: '🏷️', tint: 'indigo', sub: 'Categories, rules, duplicates', body: <Group title="" tint="indigo" rows={rowsOf('organise')} /> },
-    sms: { title: 'Bank messages', icon: '✉️', tint: 'green', sub: canReadSms ? 'SMS reading, paste' : 'Paste a message', body: <Group title="" tint="green" rows={rowsOf('sms')} /> },
-    data: { title: 'Backup & data', icon: '☁️', tint: 'blue', sub: 'One file for everything', body: (
-      <>
-        <Group title="" tint="blue" rows={rowsOf('data')} />
-        <IosGroup title="Careful" footer={tr('Delete entries removes saved entries of the month or all of them. Reset puts the app back to how it was on day one. Make a backup first.')}>
-          <IosRow compact icon="🗑️" tint="red" title="Delete entries…" destructive onPress={() => go('delete')} />
-          <IosRow compact icon="⚠️" tint="red" title="Reset the app…" destructive onPress={() => go('reset')} />
+  const back = () => setPage(null);
+
+  if (page === 'alerts') {
+    return (
+      <Page title="Unusual charge alerts" onBack={back}>
+        <IosGroup footer={tr(level === 'all' ? 'All: at least 2× the usual for that shop and ₹200 more, and the same charge twice within 10 minutes.' : level === 'big' ? 'Big ones only: at least 3× the usual for that shop and ₹500 more, and the same charge twice within 10 minutes.' : 'No unusual charges are flagged.')}>
+          <View style={{ paddingHorizontal: k.inset, paddingVertical: 12 }}>
+            <Text style={{ color: k.label, fontSize: t.fs(k.rowText), marginBottom: 10 }}>{tr('Warn me about')}</Text>
+            <ChipRow wrap>{UNUSUAL_LEVELS.map(([key, label]) => <Chip key={key} label={label} selected={level === key} onPress={() => setSetting({ unusual: key })} />)}</ChipRow>
+          </View>
         </IosGroup>
-      </>) },
-    look: { title: 'Look', icon: '🎨', tint: 'purple', sub: 'Theme and motion', body: <Group title="" tint="purple" rows={rowsOf('look')} /> },
-    about: { title: 'About', icon: 'ⓘ', tint: 'gray', sub: `v${Constants.expoConfig?.version || ''}, updates`, body: (
-      <>
-        <Hero label="Money Hub" value={`v${Constants.expoConfig?.version || ''}`}
-          sub={backedUp ? `${tr('Last backup')} ${words.last}` : tr('No backup yet. Set one up so nothing is ever lost.')}
-          cells={[{ label: tr('Entries'), value: String(entries) }, { label: tr('Accounts'), value: String(accounts) }, { label: tr('Backup'), value: backedUp ? '✓' : '—', colour: backedUp ? k.green : k.red }]} />
-        <IosGroup title="About"><AppUpdate /></IosGroup>
-      </>) },
-  };
-  const open = page && !query ? PAGES[page] : null;
+        {level !== 'off' && (
+          <IosGroup>
+            <IosRow title="Notify me" subtitle="Once for each unusual charge" switchValue={!!data?.settings?.unusualNotify} onSwitch={(v) => setSetting({ unusualNotify: v })} />
+          </IosGroup>
+        )}
+      </Page>
+    );
+  }
+
+  if (page === 'sms') {
+    return (
+      <Page title="Bank messages" onBack={back}>
+        {canReadSms ? (
+          <>
+            <IosGroup footer={tr('Reads bank messages and lists each one for you to check before it is saved.')}>
+              <IosRow title="Add expenses from bank SMS" switchValue={!!smsCfg.capture} onSwitch={toggleSms} />
+            </IosGroup>
+            <IosGroup>
+              <IosRow title="Start reading from" value={smsFromText} onPress={() => go('smsFrom')} />
+            </IosGroup>
+            <View style={{ flexDirection: 'row', gap: 10, marginBottom: 16 }}>
+              {smsCfg.capture && <GlassButton style={{ flex: 1 }} small title="Read now" onPress={() => go('smsNow')} />}
+              <GlassButton style={{ flex: 1 }} small kind="glass" title="Paste a message" onPress={() => go('paste')} />
+            </View>
+          </>
+        ) : (
+          <>
+            <IosGroup footer={tr('This build cannot read messages by itself. Copy a bank message and paste it here.')}>
+              <IosRow title="Paste a message" onPress={() => go('paste')} />
+            </IosGroup>
+          </>
+        )}
+      </Page>
+    );
+  }
+
+  if (page === 'look') {
+    return (
+      <Page title="Appearance" onBack={back}>
+        <IosGroup title="Theme">
+          <View style={{ paddingHorizontal: k.inset, paddingVertical: 12 }}>
+            <ChipRow wrap>{['system', 'light', 'dark'].map((key) => <Chip key={key} label={SHORT_APPEARANCES[key]} selected={appearanceKey === key} onPress={() => setLook({ appearance: key })} />)}</ChipRow>
+          </View>
+        </IosGroup>
+        <IosGroup footer={tr('On: the animations turn off when the phone asks for less motion. Off: they always play.')}>
+          <IosRow title="Follow reduced motion" switchValue={data.settings?.motionMode === 'follow'} onSwitch={(v) => setLook({ motionMode: v ? 'follow' : 'always' })} />
+        </IosGroup>
+      </Page>
+    );
+  }
+
+  if (page === 'transfer') {
+    return (
+      <Page title="Import & export" onBack={back}>
+        <IosGroup title="Older backup file">
+          <IosRow title="Restore from a backup file" subtitle="A JSON file from your older app or an earlier backup" onPress={tools.restoreBackupFile} />
+        </IosGroup>
+        <IosGroup title="Spreadsheet (CSV)">
+          <IosRow title="Export entries" subtitle="Open in Excel or Sheets" onPress={tools.exportCsv} />
+          <IosRow title="Import entries" subtitle="Add entries from a CSV file" onPress={tools.importCsv} />
+        </IosGroup>
+        <IosGroup title="Examples" footer={tr(hasSample ? '25 months of example entries are on.' : 'Fills 25 months with example entries so you can look around.')}>
+          <IosRow title={hasSample ? 'Remove sample data' : 'Add sample data'} destructive={hasSample} onPress={onSample} />
+        </IosGroup>
+      </Page>
+    );
+  }
+
+  if (page === 'about') {
+    return (
+      <Page title="About" onBack={back}>
+        <IosGroup>
+          <IosRow title="Name" value="Money Hub" />
+          <IosRow title="Version" value={version} />
+          <IosRow title="Entries" value={String(glance.entries)} />
+          <IosRow title="Accounts" value={String(glance.accounts)} />
+          <IosRow title="Loans" value={String(glance.loans)} />
+          <IosRow title="Last backup" value={backedUp ? words.last : tr('Never')} valueColor={backedUp ? undefined : k.red} />
+        </IosGroup>
+        <IosGroup title="Updates"><AppUpdate /></IosGroup>
+      </Page>
+    );
+  }
 
   return (
     <View>
-      {open && (
-        <>
-          <ChipRow style={{ marginBottom: 8 }}><Chip label="‹ Settings" onPress={() => setPage(null)} /></ChipRow>
-          <Text accessibilityRole="header" style={{ color: k.label, fontSize: t.fs(28), fontWeight: '800', marginBottom: 10 }}>{tr(open.title)}</Text>
-          {open.body}
-        </>
-      )}
+      <View style={{ marginBottom: 16 }}>
+        <IosSearchBar value={q} onChange={setQ} count={found.length} placeholder="Search" />
+      </View>
 
-      {!open && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: k.fill, borderRadius: 12, paddingHorizontal: 12, minHeight: 40, marginBottom: 10 }}>
-          <Text style={{ fontSize: t.fs(15), marginRight: 8 }}>🔍</Text>
-          <TextInput accessibilityLabel={tr('Search settings')} value={q} onChangeText={setQ} placeholder={tr('Search settings')} placeholderTextColor={k.secondary} autoCorrect={false}
-            style={{ flex: 1, color: k.label, fontSize: t.fs(14.5), paddingVertical: 8 }} />
-          {!!q && <Pressable accessibilityRole="button" accessibilityLabel={tr('Clear')} hitSlop={8} onPress={() => setQ('')}><Text style={{ color: k.secondary, fontSize: t.fs(16) }}>✕</Text></Pressable>}
-        </View>
-      )}
-
-      {!open && !query && (
-        <>
-          <View style={{ flexDirection: 'row', gap: 10, marginBottom: 12 }}>
-            <Quick title="Daily review" sub={review.enabled ? review.time : tr('Off')} on={review.enabled} onToggle={(v) => setReview({ enabled: v })} />
-            {canReadSms ? <Quick title="Bank SMS" sub={smsCfg.capture ? tr('Reading') : tr('Off')} on={smsCfg.capture} onToggle={toggleSms} /> : null}
-            <Quick title="Auto backup" sub={plan && plan.enabled ? (plan.everyDays === 1 ? tr('Daily') : `${plan.everyDays} ${tr('days')}`) : tr('Off')} on={plan && plan.enabled} onToggle={toggleAuto} />
-          </View>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, marginBottom: 12 }}>
-            <Card icon="☁️" tint="blue" title="Backup" value={backedUp ? words.last : tr('Never')} sub={places.phone || places.drive ? [places.phone ? tr('This phone') : '', places.drive ? 'Google Drive' : ''].filter(Boolean).join(' · ') : tr('No place chosen yet')} onPress={() => go('backup')} />
-            <Card icon="🗂️" tint="indigo" title="My data" value={`${glance.entries} ${tr('entries')}`} sub={`${glance.accounts} ${tr('accounts')} · ${glance.loans} ${tr('loans')}`} onPress={() => setPage('data')} />
-            <Card icon="💳" tint="orange" title="Credit cards" value={String(cardsInfo.count)} sub={cardsInfo.count ? trf('{n} with a limit set', { n: cardsInfo.withLimit }) : tr('None added yet')} onPress={() => go('accounts')} />
-            <Card icon="⏰" tint="green" title="Reminders" value={remInfo.review ? remInfo.review : tr('Off')} sub={`${tr('Daily review')} · ${trf('{n} repeating', { n: remInfo.repeating })}`} onPress={() => go('remind')} />
-            {Object.entries(PAGES).map(([key, p]) => <Card key={key} icon={p.icon} tint={p.tint} title={p.title} sub={p.sub} onPress={() => setPage(key)} />)}
-          </View>
-        </>
-      )}
-
-      {!open && !query && recentShown.length > 0 && (
-        <View style={{ marginBottom: 10 }}>
-          <Text style={{ color: k.secondary, fontSize: t.fs(12), marginBottom: 4 }}>{tr('Recent')}</Text>
+      {!query && recentShown.length > 0 && (
+        <View style={{ marginBottom: 14 }}>
+          <Text style={{ color: k.secondary, fontSize: t.fs(12), marginBottom: 4, marginLeft: 4 }}>{tr('Recent')}</Text>
           <ChipRow wrap>{recentShown.map((e) => <Chip key={e.key} label={tr(e.title)} onPress={() => openEntry(e)} />)}</ChipRow>
         </View>
       )}
@@ -257,46 +304,31 @@ export default function SettingsHome({ data, mk, isAll, monthName, budget, revie
       {!!query && found.length > 0 && (
         <IosGroup title={trf('{n} found', { n: found.length })}>
           {found.map((r) => (
-            <IosRow key={r.key} compact icon={r.icon} tint={r.tint || 'blue'} title={r.title} subtitle={`${tr('In')} ${r.where.split(' › ').map(tr).join(' › ')}`}
-              value={r.value} valueColor={r.valueColor} destructive={r.destructive}
-              switchValue={r.switchValue} onSwitch={r.onSwitch}
+            <IosRow key={r.key} solidIcon icon={r.icon} tint={r.tint || 'blue'} title={r.title} subtitle={`${tr('In')} ${r.where.split(' › ').map(tr).join(' › ')}`}
+              value={r.value} destructive={r.destructive} switchValue={r.switchValue} onSwitch={r.onSwitch}
               onPress={r.onPress ? () => openEntry(r) : undefined} />
           ))}
         </IosGroup>
       )}
       {!!query && !found.length && <Text style={{ color: k.secondary, textAlign: 'center', marginVertical: 24 }}>{tr('No setting matches.')}</Text>}
 
-      <Sheet visible={sheet === 'look'} onClose={() => setSheet(null)} title="Appearance">
-        <View>
-          <Text style={{ color: k.secondary, fontSize: t.fs(12.5), marginBottom: 6 }}>{tr('Theme')}</Text>
-          <ChipRow wrap style={{ marginBottom: 12 }}>{['system', 'light', 'dark'].map((key) => <Chip key={key} label={SHORT_APPEARANCES[key]} selected={normaliseAppearance(data.settings?.appearance) === key} onPress={() => setLook({ appearance: key })} />)}</ChipRow>
-          <IosGroup footer={tr('On: the animations turn off when the phone asks for less motion. Off: they always play.')}>
-            <IosRow compact icon="🎞️" tint="purple" title="Follow the phone's reduced motion" switchValue={data.settings?.motionMode === 'follow'} onSwitch={(v) => setLook({ motionMode: v ? 'follow' : 'always' })} />
+      {!query && (
+        <>
+          <AppCard backedUp={backedUp} last={words ? words.last : ''} onPress={() => go('backup')} />
+          {groups.map((g) => (
+            <IosGroup key={g.key}>
+              {g.rows.flatMap((r) => [
+                <Row key={r.key} r={r} />,
+                // The daily review's time sits right under its switch, as a pop-up menu.
+                r.key === 'review' && review.enabled ? <MenuRow key="reviewtime" title="Review time" options={REVIEW_TIMES.map((tm) => ({ key: tm, label: tm }))} value={review.time} onPick={(tm) => setReview({ time: tm })} /> : null,
+              ]).filter(Boolean)}
+            </IosGroup>
+          ))}
+          <IosGroup footer={tr('Delete entries removes saved entries of the month or all of them. Reset puts the app back to how it was on day one. Make a backup first.')}>
+            {careful.map((r) => <IosRow key={r.key} title={r.title} destructive onPress={r.onPress} />)}
           </IosGroup>
-        </View>
-      </Sheet>
-
-      <Sheet visible={sheet === 'review'} onClose={() => setSheet(null)} title="Daily review time">
-        <View>
-          <ChipRow wrap>{REVIEW_TIMES.map((tm) => <Chip key={tm} label={tm} selected={review.time === tm} onPress={() => setReview({ time: tm })} />)}</ChipRow>
-          <Text style={{ color: k.secondary, fontSize: t.fs(12), marginTop: 10 }}>{tr('You get a short evening note to check the day\'s entries.')}</Text>
-        </View>
-      </Sheet>
-
-      <Sheet visible={sheet === 'transfer'} onClose={() => setSheet(null)} title="Import & export">
-        <View>
-          <IosGroup title="Older backup file">
-            <IosRow compact icon="♻️" tint="blue" title="Restore from a backup file" subtitle="A JSON file from your older app or an earlier backup" onPress={tools.restoreBackupFile} />
-          </IosGroup>
-          <IosGroup title="Spreadsheet (CSV)">
-            <IosRow compact icon="📤" tint="green" title="Export entries" subtitle="Open in Excel or Sheets" onPress={tools.exportCsv} />
-            <IosRow compact icon="📥" tint="green" title="Import entries" subtitle="Add entries from a CSV file" onPress={tools.importCsv} />
-          </IosGroup>
-          <IosGroup title="Examples" footer={tr(hasSample ? '25 months of example entries are on.' : 'Fills 25 months with example entries so you can look around.')}>
-            <IosRow compact icon="🧪" tint="orange" title={hasSample ? 'Remove sample data' : 'Add sample data'} destructive={hasSample} onPress={onSample} />
-          </IosGroup>
-        </View>
-      </Sheet>
+        </>
+      )}
     </View>
   );
 }
