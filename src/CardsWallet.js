@@ -131,26 +131,30 @@ const Face = React.memo(function Face({
   const body = (
     <Pressable onPress={() => onPress(card.id)} onPressIn={press.onPressIn} onPressOut={press.onPressOut} accessibilityRole="button"
       accessibilityLabel={faceSpeech(card, tr)} accessibilityState={{ expanded: !!expanded }} accessibilityHint={tr(expanded ? 'Opens the card' : 'Shows this card')}
-      style={{ height: WALLET.faceH, borderRadius: 18, overflow: 'hidden', paddingHorizontal: 20, paddingVertical: 18, justifyContent: 'space-between' }}>
+      style={{ height: WALLET.faceH, borderRadius: 18, overflow: 'hidden', paddingHorizontal: 18, paddingTop: 15, paddingBottom: 16, justifyContent: 'space-between' }}>
       {t.smooth
         ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: from }} />
         : <LinearGradient pointerEvents="none" colors={[from, deep]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />}
-      <View pointerEvents="none" style={{ position: 'absolute', right: -40, top: -50, width: 170, height: 170, borderRadius: 85, backgroundColor: blend(BRAND.white, 0.1, base) }} />
+      {/* No big circle (it drew an arc on every strip of the stack): a thin bright top edge so each card reads as its own layer. */}
+      <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 1, backgroundColor: withAlpha(BRAND.white, '59') }} />
       <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'transparent' }}>
         <LinearGradient colors={[withAlpha(BRAND.white, '40'), withAlpha(BRAND.white, '00'), withAlpha(TILE.ink, '22')]} locations={[0, 0.4, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }} />
       </View>
-      <View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Text numberOfLines={1} style={{ flex: 1, color: ink, fontWeight: '800', fontSize: t.fs(18) }}>{lines.title}</Text>
+      {/* The strip that shows in the stack: the name (shrinks a little before it is cut), the days pill and the last four digits. */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 28 }}>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={{ flex: 1, color: ink, fontWeight: '800', fontSize: t.fs(18) }}>{lines.title}</Text>
           {expiryState(card.expiry) === 'expired' && <Text style={{ color: ink, fontWeight: '800', fontSize: t.fs(11), letterSpacing: 0.5 }}>{tr('Expired').toUpperCase()}</Text>}
           {!!pill && <Text numberOfLines={1} style={{ color: pill.best ? CARD_FACE.best : ink, backgroundColor: pill.best ? withAlpha(BRAND.white, 'E6') : withAlpha(BRAND.white, '38'), fontWeight: pill.best ? '700' : '600', fontSize: t.fs(12), paddingHorizontal: 10, height: 26, lineHeight: 26, borderRadius: 13, overflow: 'hidden' }}>{pill.text}</Text>}
-          <Text style={{ color: ink, fontSize: t.fs(16), opacity: 0.9 }}>)))</Text>
-        </View>
-        <Text numberOfLines={1} style={{ color: dim, fontWeight: '600', fontSize: t.fs(11), letterSpacing: 1.2, marginTop: 1 }}>{lines.kind.toUpperCase()}</Text>
+        {!!lines.last4 && <Text numberOfLines={1} style={{ color: ink, fontWeight: '700', fontSize: t.fs(13.5), letterSpacing: 0.5, opacity: 0.92 }}>{`•• ${lines.last4}`}</Text>}
       </View>
-      <View pointerEvents="none" style={{ width: 44, height: 34, borderRadius: 7, backgroundColor: CARD_FACE.chip, borderWidth: 1, borderColor: 'rgba(0,0,0,0.18)', marginTop: 6, overflow: 'hidden' }}>
-        <View style={{ position: 'absolute', left: 0, right: 0, top: 10, height: 13, borderTopWidth: 1, borderBottomWidth: 1, borderColor: 'rgba(0,0,0,0.28)' }} />
-        <View style={{ position: 'absolute', top: 0, bottom: 0, left: 15, width: 13, borderLeftWidth: 1, borderRightWidth: 1, borderColor: 'rgba(0,0,0,0.28)' }} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 4 }}>
+        <View pointerEvents="none" style={{ width: 44, height: 34, borderRadius: 7, backgroundColor: CARD_FACE.chip, borderWidth: 1, borderColor: 'rgba(0,0,0,0.18)', overflow: 'hidden' }}>
+          <View style={{ position: 'absolute', left: 0, right: 0, top: 10, height: 13, borderTopWidth: 1, borderBottomWidth: 1, borderColor: 'rgba(0,0,0,0.28)' }} />
+          <View style={{ position: 'absolute', top: 0, bottom: 0, left: 15, width: 13, borderLeftWidth: 1, borderRightWidth: 1, borderColor: 'rgba(0,0,0,0.28)' }} />
+        </View>
+        <Text numberOfLines={1} style={{ color: dim, fontWeight: '700', fontSize: t.fs(11), letterSpacing: 1.4 }}>{lines.kind.toUpperCase()}</Text>
+        <View style={{ flex: 1 }} />
+        <Text style={{ color: ink, fontSize: t.fs(16), opacity: 0.9 }}>)))</Text>
       </View>
       <View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -190,6 +194,8 @@ const Face = React.memo(function Face({
   return (
     <Animated.View pointerEvents={leaving || ghost ? 'none' : 'auto'}
       style={{ position: 'absolute', left: 0, right: 0, top: 0, height: WALLET.faceH, zIndex: index + 1, opacity: alpha, transform: [{ translateY: Animated.add(Animated.add(pos, flyY), breathY) }, { rotate: flyRot }, { scale }] }}>
+      {/* A soft shadow just above the face, falling on the card behind it, so the layers of the stack stay apart. */}
+      {index > 0 && <LinearGradient pointerEvents="none" colors={[withAlpha(TILE.ink, '00'), withAlpha(TILE.ink, '2E')]} style={{ position: 'absolute', left: 6, right: 6, top: -10, height: 10, borderTopLeftRadius: 18, borderTopRightRadius: 18 }} />}
       {tilt ? <Animated.View style={{ transform: [{ perspective: 700 }, { rotateX: tilt }] }}>{body}</Animated.View> : body}
     </Animated.View>
   );

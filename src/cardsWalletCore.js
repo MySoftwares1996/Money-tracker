@@ -11,7 +11,7 @@ import { last4Of, typeWord } from './cardsCore';
 
 export const WALLET = Object.freeze({
   faceH: 226,          // a card face: a real card's shape (85.6 x 54 mm) at the list's width
-  peek: 54,            // how much of a face shows when another lies over it (the title row)
+  peek: 58,            // how much of a face shows when another lies over it: one clean title row (name, days, last four), nothing cut
   peekAbove: 40,       // the faces above the tapped one squeeze to this
   datesH: 88,          // the two date tiles (next statement, next due date) under an open credit card that has its bill days
   actionH: 56,         // room under the tapped face for Show / Copy / Open
