@@ -7,7 +7,8 @@
  *   { count, locked: false }  cards exist but no password is set yet: the file says so (no card details), and the screens warn.
  * A restore opens them with the password saved on this phone, or keeps them waiting until it is typed on the Cards page.
  */
-import { checkPassphrase } from './vaultCrypto';
+/** The shortest cards backup password (the owner's choice: 8; the sealing itself refuses anything shorter). */
+export const CARDS_PASS_MIN = 8;
 
 /** What a backup's local part holds about cards: 'none' | 'sealed' | 'missing' (cards were on the phone but no password was set). */
 export function cardsInBackup(local) {
@@ -26,8 +27,7 @@ export async function cardsEntry(cards, pass, seal) {
 
 /** A new cards backup password is long enough and typed the same twice; '' when fine, else the problem in words. */
 export function passwordProblem(pass, confirm) {
-  const p = checkPassphrase(pass);
-  if (p) return p.replace('the passphrase', 'the password');
+  if (String(pass ?? '').length < CARDS_PASS_MIN) return `Use at least ${CARDS_PASS_MIN} characters for the password`;
   if (pass !== confirm) return 'The two passwords are different';
   return '';
 }

@@ -33,7 +33,7 @@ import { vaultGraceMin, locksOnLeaving, locksAfterAbsence } from '../vaultCore';
 import { checkPassphrase, MIN_PASSPHRASE } from '../vaultCrypto';
 import { exportCards, pickCardsFile, openCardsFile } from '../cardsFile';
 import { getCardsBackupPass, setCardsBackupPass, clearCardsBackupPass, pendingCards, openPendingCards, dropPendingCards } from '../cardsBackup';
-import { cardsBackupLine, passwordProblem } from '../cardsBackupCore';
+import { cardsBackupLine, passwordProblem, CARDS_PASS_MIN } from '../cardsBackupCore';
 import { usePal, Btn, OptionChips as Chips } from '../iosMoney';
 import { NETWORKS, detectNetwork, cardLabel, typeWord, maskNumber, groupNumber, expiryState, cardWarnings, checkCard, findSameNumber, filterCards } from '../cardsCore';
 
@@ -523,7 +523,7 @@ export default function Cards({ navigation, route }) {
       <Sheet visible={!!bpass} onClose={() => setBpass(null)} title="Cards in backups" full>
         {!!bpass && (
           <View>
-            <Small style={{ marginBottom: 12 }}>{trf('Your app backups go to a folder or Google Drive as a normal file, so card numbers and CVVs never go in readable. They go in locked with this password (at least {n} characters). This phone remembers it, so every backup includes your cards without asking. A new phone asks for it once.', { n: MIN_PASSPHRASE })}</Small>
+            <Small style={{ marginBottom: 12 }}>{trf('Your app backups go to a folder or Google Drive as a normal file, so card numbers and CVVs never go in readable. They go in locked with this password (at least {n} characters). This phone remembers it, so every backup includes your cards without asking. A new phone asks for it once.', { n: CARDS_PASS_MIN })}</Small>
             {hasBackupPass && <Small style={{ marginBottom: 12, fontWeight: '600' }}>{tr('A password is set. Type a new one to change it: backups made from now on use the new one.')}</Small>}
             <Field label="Cards backup password" value={bpass.pass} onChangeText={(v) => setBpass({ ...bpass, pass: v })} secureTextEntry={!bpass.show} autoCapitalize="none" autoCorrect={false} />
             <Field label="Password again" value={bpass.confirm} onChangeText={(v) => setBpass({ ...bpass, confirm: v })} secureTextEntry={!bpass.show} autoCapitalize="none" autoCorrect={false} />

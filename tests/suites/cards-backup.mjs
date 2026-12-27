@@ -36,7 +36,8 @@ export async function run({ ck, section }) {
   ck('a backup with no cards part is "none"', cardsInBackup({}) === 'none' && cardsInBackup(null) === 'none');
 
   section('The words and the password rule');
-  ck('a short password is refused', /at least 12 characters for the password/.test(passwordProblem('short', 'short')));
+  ck('under 8 characters is refused, 8 is fine', /at least 8 characters for the password/.test(passwordProblem('1234567', '1234567')) && passwordProblem('12345678', '12345678') === '');
+  ck('an 8-character password seals and opens', (await openCards(await sealCards([card], 'abcd1234', deps), 'abcd1234', deps)).length === 1);
   ck('two different passwords are refused', passwordProblem('a long enough one', 'a long enough two') === 'The two passwords are different');
   ck('a good password passes', passwordProblem('a long enough one', 'a long enough one') === '');
   ck('Cards page line: on / off', /^On: your 2 cards go/.test(cardsBackupLine(true, 2)) && /^Off: these 3 cards are not in your backups/.test(cardsBackupLine(false, 3)));
