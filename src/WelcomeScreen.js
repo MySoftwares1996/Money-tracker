@@ -15,7 +15,8 @@ import { quiet } from './errorLog';
 import { pickJsonBackupText, withPhotosRestored } from './jsonBackup';
 import { parseBackupText, backupSummary, restoreBackup } from './jsonBackupCore';
 import { checkIntegrity } from './backupSchedule';
-import { restorePhoneLocal } from './autoBackup';
+import { restorePhoneLocal, cardsRestoreResult } from './autoBackup';
+import { restoreCardsWords } from './cardsBackupCore';
 import { restoreLine } from './welcomeCore';
 
 function Choice({ icon, title, text, onPress, disabled }) {
@@ -67,8 +68,9 @@ export default function WelcomeScreen() {
             const restored = await withPhotosRestored(parsed.backup);
             update((db) => restoreBackup(db, restored, 'replace'));
             if (restored.full) await restorePhoneLocal(restored.local, 'replace');
+            const cardWords = restored.full ? restoreCardsWords(cardsRestoreResult()) : '';
             done();
-            alertTr('Restored', `${restoreLine(sum)}\n\n${tr('Allow SMS reading and notifications again in Settings: Android never restores permissions from a backup.')}`);
+            alertTr('Restored', `${restoreLine(sum)}${cardWords ? `\n\n${tr(cardWords)}` : ''}\n\n${tr('Allow SMS reading and notifications again in Settings: Android never restores permissions from a backup.')}`);
           } catch (e) { quiet('Welcome')(e); alertTr('Restore failed', e?.message || 'Try again.'); } finally { setBusy(false); }
         },
       },

@@ -33,7 +33,13 @@ export default function BackupSheet({ visible, onClose, data, onRestore }) {
   const [busy, setBusy] = useState('');
   const [keepText, setKeepText] = useState(null);
   const [panel, setPanel] = useState(null);           // 'settings' (folders and schedule) | 'restore' (restore, copy, share)      // what is being typed in the "keep" box, until it is left
-  const refresh = useCallback(() => loadPlan().then(setPlan), []);
+  const [cardsInfo, setCardsInfo] = useState(null);   // { count, hasPass }: are the saved cards going into the backups?
+  const refresh = useCallback(() => {
+    (async () => {
+      try { const { loadCards } = require('./cards'); const { getCardsBackupPass } = require('./cardsBackup'); setCardsInfo({ count: (await loadCards()).length, hasPass: !!(await getCardsBackupPass()) }); } catch (e) { quiet('BackupSheet')(e); }
+    })();
+    return loadPlan().then(setPlan);
+  }, []);
   useEffect(() => { if (visible) refresh(); }, [visible, refresh]);
   if (!plan) return <Sheet visible={visible} onClose={onClose} title="Backup & restore" full><View /></Sheet>;
   const pl = placesOf(plan);
@@ -84,6 +90,14 @@ export default function BackupSheet({ visible, onClose, data, onRestore }) {
           {placeOn && <Text style={{ color: k.onBlue, fontSize: t.fs(12.5), marginTop: 3 }}>{`${counts.txns} ${tr('entries')} · ${[pl.phone ? tr('this phone') : '', pl.drive ? 'Google Drive' : ''].filter(Boolean).join(` ${tr('and')} `)}`}</Text>}
         </View>
         <IosButton title={busy === 'now' ? 'Backing up…' : 'Back up now'} disabled={!placeOn || !!busy} onPress={run} />
+
+        {/* The saved cards go in sealed with the cards backup password; without one they are left out, and this says so. */}
+        {!!cardsInfo && cardsInfo.count > 0 && (
+          <IosGroup title="Cards">
+            <IosRow compact icon="💳" tint="blue" title={cardsInfo.hasPass ? trf(cardsInfo.count === 1 ? '{n} card is in every backup' : '{n} cards are in every backup', { n: cardsInfo.count }) : trf(cardsInfo.count === 1 ? '{n} card is NOT in your backups' : '{n} cards are NOT in your backups', { n: cardsInfo.count })}
+              subtitle={cardsInfo.hasPass ? 'Locked with your cards backup password' : 'Set a cards backup password: Cards > Cards in backups'} subtitleColor={cardsInfo.hasPass ? undefined : k.red} />
+          </IosGroup>
+        )}
 
         <IosGroup title="Where">
           <IosRow compact icon="📱" tint="blue" title="This phone" subtitle={w.status ? w.status : plan.folderName ? plan.folderName : 'Tap to choose a folder'} subtitleColor={w.status ? k.red : undefined} switchValue={pl.phone} onSwitch={(on) => toggle('phone', on)} />

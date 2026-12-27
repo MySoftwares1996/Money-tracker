@@ -23,7 +23,8 @@ import { loanSuggestions } from '../loanSms';
 import { accountEmoji } from '../bankMarks';
 import BackupSheet from '../BackupSheet';
 import SettingsHome from '../SettingsHome';
-import { restorePhoneLocal, loadPlan } from '../autoBackup';
+import { restorePhoneLocal, loadPlan, cardsRestoreResult } from '../autoBackup';
+import { restoreCardsWords } from '../cardsBackupCore';
 import { holdingCount } from '../portfolioCore';
 import { checkIntegrity } from '../backupSchedule';
 import { CategoryDetailBody, MonthDetailSheet, PayDetailSheet } from '../MonthDetailSheets';
@@ -1134,7 +1135,8 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
           const restored = await withPhotosRestored(parsed.backup);
           update((db) => restoreBackup(db, restored, mode));
           if (restored.full) await restorePhoneLocal(restored.local, mode);
-          alertTr('Restored', trf('{n} entries and {a} accounts are in this backup.', { n: sum.entries, a: sum.accounts }));
+          const cardWords = restored.full ? restoreCardsWords(cardsRestoreResult()) : '';
+          alertTr('Restored', `${trf('{n} entries and {a} accounts are in this backup.', { n: sum.entries, a: sum.accounts })}${cardWords ? `\n\n${tr(cardWords)}` : ''}`);
         } catch (e) { alertTr('Restore failed', e.message); }
       };
       alertTr(
