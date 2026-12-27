@@ -380,7 +380,7 @@ export default function LoansSheet({ visible, onClose, data, update, inline = fa
           const P = payablesShown(v.payable, v.cards, payShow, paySort, todayKey);
           const E = emisThisMonth(v.payable, todayKey);
           const shortD = (key) => parseKey(key).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-          const emiLine = E.next ? `${trf('EMIs this month: {amt}', { amt: inr(E.amount) })} · ${trf('next {d}', { d: shortD(E.next) })}` : '';
+          const emiLine = E.next ? `${E.amount > 0 ? trf('EMIs this month: {amt}', { amt: inr(E.amount) }) : tr('No EMIs left this month')} · ${trf('next {d}', { d: shortD(E.next) })}` : '';
           const anything = v.payable.length || v.cards.length;
           return (
           <>
