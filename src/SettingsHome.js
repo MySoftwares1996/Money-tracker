@@ -39,15 +39,16 @@ const RECENT_KEY = 'settings.recent.v1';
 const REVIEW_TIMES = ['19:00', '20:00', '21:00', '22:00', '23:00'];
 
 /** A page inside Settings: slides in from the right, a round glass back button, a large title. */
-function Page({ title, onBack, children }) {
+function Page({ title, onBack, inHeader, children }) {
   const t = useTheme();
   const k = t.iosTok;
   const x = useRef(new Animated.Value(isSmooth() ? 0 : 1)).current;
   useEffect(() => { if (!isSmooth()) Animated.spring(x, { toValue: 0, tension: SETTINGS_PAGE.tension, friction: SETTINGS_PAGE.friction, useNativeDriver: true }).start(); }, [x]);
   return (
     <Animated.View style={{ opacity: x.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }), transform: [{ translateX: x.interpolate({ inputRange: [0, 1], outputRange: [0, SETTINGS_PAGE.from] }) }] }}>
-      <View style={{ flexDirection: 'row', marginBottom: 6 }}><GlassCircle glyph="chevronLeft" onPress={onBack} accessibilityLabel={tr('Back')} accessibilityHint={tr('Settings')} /></View>
-      <Text accessibilityRole="header" style={{ color: k.label, fontSize: t.fs(k.detailTitle || 28), fontWeight: '700', marginBottom: 14, marginLeft: 2 }}>{tr(title)}</Text>
+      {!inHeader && <View style={{ flexDirection: 'row', marginBottom: 6 }}><GlassCircle glyph="chevronLeft" onPress={onBack} accessibilityLabel={tr('Back')} accessibilityHint={tr('Settings')} /></View>}
+      {!inHeader && <Text accessibilityRole="header" style={{ color: k.label, fontSize: t.fs(k.detailTitle || 28), fontWeight: '700', marginBottom: 14, marginLeft: 2 }}>{tr(title)}</Text>}
+      {inHeader && <View style={{ height: 6 }} />}
       {children}
     </Animated.View>
   );
@@ -86,13 +87,16 @@ function Row({ r }) {
   );
 }
 
-export default function SettingsHome({ data, isAll, budget, review, setReview, setLook, hasSample, onSample, dupCount, canReadSms, smsCfg, smsFromText, toggleSms, go, tools }) {
+export default function SettingsHome({ page: pageProp, setPage: setPageProp, data, isAll, budget, review, setReview, setLook, hasSample, onSample, dupCount, canReadSms, smsCfg, smsFromText, toggleSms, go, tools }) {
   const t = useTheme();
   const k = t.iosTok;
   const [q, setQ] = useState('');
   const [plan, setPlan] = useState(null);
   const [cardsInfo, setCardsInfo] = useState(null);   // { count, hasPass }: the saved cards and whether they go into backups
-  const [page, setPage] = useState(null);             // null = the list; else alerts | sms | look | transfer | about
+  const [pageOwn, setPageOwn] = useState(null);       // null = the list; else alerts | sms | look | transfer | about
+  // The Expenses screen keeps the page, so its header shows the round back button and the page's name in place of "Settings".
+  const page = setPageProp ? pageProp : pageOwn;
+  const setPage = setPageProp || setPageOwn;
   useEffect(() => {
     if (!page) return undefined;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => { setPage(null); return true; });
@@ -197,7 +201,7 @@ export default function SettingsHome({ data, isAll, budget, review, setReview, s
 
   if (page === 'alerts') {
     return (
-      <Page title="Unusual charge alerts" onBack={back}>
+      <Page title="Unusual charge alerts" onBack={back} inHeader={!!setPageProp}>
         <IosGroup footer={tr(level === 'all' ? 'All: at least 2× the usual for that shop and ₹200 more, and the same charge twice within 10 minutes.' : level === 'big' ? 'Big ones only: at least 3× the usual for that shop and ₹500 more, and the same charge twice within 10 minutes.' : 'No unusual charges are flagged.')}>
           <View style={{ paddingHorizontal: k.inset, paddingVertical: 12 }}>
             <Text style={{ color: k.label, fontSize: t.fs(k.rowText), marginBottom: 10 }}>{tr('Warn me about')}</Text>
@@ -215,7 +219,7 @@ export default function SettingsHome({ data, isAll, budget, review, setReview, s
 
   if (page === 'sms') {
     return (
-      <Page title="Bank messages" onBack={back}>
+      <Page title="Bank messages" onBack={back} inHeader={!!setPageProp}>
         {canReadSms ? (
           <>
             <IosGroup footer={tr('Reads bank messages and lists each one for you to check before it is saved.')}>
@@ -242,7 +246,7 @@ export default function SettingsHome({ data, isAll, budget, review, setReview, s
 
   if (page === 'look') {
     return (
-      <Page title="Appearance" onBack={back}>
+      <Page title="Appearance" onBack={back} inHeader={!!setPageProp}>
         <IosGroup title="Theme">
           <View style={{ paddingHorizontal: k.inset, paddingVertical: 12 }}>
             <ChipRow wrap>{['system', 'light', 'dark'].map((key) => <Chip key={key} label={SHORT_APPEARANCES[key]} selected={appearanceKey === key} onPress={() => setLook({ appearance: key })} />)}</ChipRow>
@@ -257,7 +261,7 @@ export default function SettingsHome({ data, isAll, budget, review, setReview, s
 
   if (page === 'transfer') {
     return (
-      <Page title="Import & export" onBack={back}>
+      <Page title="Import & export" onBack={back} inHeader={!!setPageProp}>
         <IosGroup title="Older backup file">
           <IosRow title="Restore from a backup file" subtitle="A JSON file from your older app or an earlier backup" onPress={tools.restoreBackupFile} />
         </IosGroup>
@@ -274,7 +278,7 @@ export default function SettingsHome({ data, isAll, budget, review, setReview, s
 
   if (page === 'about') {
     return (
-      <Page title="About" onBack={back}>
+      <Page title="About" onBack={back} inHeader={!!setPageProp}>
         <IosGroup>
           <IosRow title="Name" value="Money Hub" />
           <IosRow title="Version" value={version} />

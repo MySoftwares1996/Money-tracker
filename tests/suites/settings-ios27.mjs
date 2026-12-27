@@ -45,6 +45,10 @@ export async function run({ ck, section }) {
   const chrome = src('src/iosChrome.js');
   ck('round glass back button on pages', chrome.includes('<GlassCircle glyph="chevronLeft" onPress={onBack}'));
   ck('the row passes the finger to its switch so the lens shows', chrome.includes('<IosSwitch decorative pressed={pressed}'));
+  const glass = src('src/kit/Glass.js');
+  ck('no see-through fill with a raised shadow (Android draws a grey square through it)', !/rgba|glassFill/.test(glass.slice(glass.indexOf('export function glassFace'), glass.indexOf('export function GlassButton'))));
+  ck('no shine band on buttons or chips', !glass.includes('<Sheen') && !src('src/kit/Chip.js').includes('k.sheen'));
+  ck('a page shows its name beside the round back button in the header', exp.includes('SETTINGS_PAGE_TITLES[settingsSub]') && exp.includes('onPress={() => setSettingsSub(null)}'));
   const ui = src('src/ui.js');
   ck('every button is a glass capsule in the iOS look', ui.includes('<GlassButton title={drawn || !icon ? rawTitle'));
 }

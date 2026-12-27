@@ -11,3 +11,6 @@ export const unusualWords = (level) => UNUSUAL[level] || UNUSUAL.off;
 
 const EVERY = { 1: 'Daily', 3: 'Every 3 days', 7: 'Weekly', 14: 'Every 2 weeks', 30: 'Monthly' };
 export const everyWords = (days) => EVERY[Number(days)] || (Number(days) > 0 ? `Every ${Number(days)} days` : '');
+
+/** The name of each page inside Settings, shown in the screen's header beside the round back button. */
+export const SETTINGS_PAGE_TITLES = { alerts: 'Unusual charge alerts', sms: 'Bank messages', look: 'Appearance', transfer: 'Import & export', about: 'About' };

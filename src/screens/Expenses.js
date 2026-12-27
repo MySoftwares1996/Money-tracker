@@ -22,6 +22,8 @@ import { findDuplicateGroups } from '../dupEntries';
 import { loanSuggestions } from '../loanSms';
 import { accountEmoji } from '../bankMarks';
 import BackupSheet from '../BackupSheet';
+import { GlassCircle } from '../kit/Glass';
+import { SETTINGS_PAGE_TITLES } from '../settingsListCore';
 import SettingsHome from '../SettingsHome';
 import { restorePhoneLocal, loadPlan, cardsRestoreResult } from '../autoBackup';
 import { restoreCardsWords } from '../cardsBackupCore';
@@ -622,6 +624,7 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
   const [backupOpen, setBackupOpen] = useState(false);          // Settings > Data > Backup & restore
   const [dupOpen, setDupOpen] = useState(false);                // Settings > Data > Duplicate entries
   const [reconcileOpen, setReconcileOpen] = useState(false);    // Settings > Organise > Reconcile a statement (PhonePe PDF)
+  const [settingsSub, setSettingsSub] = useState(null);       // a page inside Settings (src/settingsListCore.js SETTINGS_PAGE_TITLES), or null for the list
   const [loansOpen, setLoansOpen] = useState(false);              // Loans: money given and taken, what is owed on cards and shared bills
   const [milkOpen, setMilkOpen] = useState(false);               // Milk & Water: the daily deliveries kept as a bill to pay
   const [txnMoreOpen, setTxnMoreOpen] = useState(false);       // Transactions: the ⋯ menu (bank messages, paste, export)
@@ -1285,8 +1288,10 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
   );
 
   // Settings is the last tab of the bottom bar (no longer a sheet behind a gear). Other sheets it opens leave it where it is.
+  // Leaving the Settings tab closes the page that was open in it.
+  useEffect(() => { if (activeTab !== 'settings') setSettingsSub(null); }, [activeTab]);
   const settingsPage = (
-    <SettingsHome data={data} mk={mk} isAll={isAll} monthName={monthLabel(mk)} budget={budget} review={review} setReview={setReview} setLook={setLook}
+    <SettingsHome page={settingsSub} setPage={setSettingsSub} data={data} mk={mk} isAll={isAll} monthName={monthLabel(mk)} budget={budget} review={review} setReview={setReview} setLook={setLook}
       hasSample={hasSampleData(data)} onSample={() => update((db) => (hasSampleData(db) ? removeSampleData(db) : addSampleData(db, new Date())))}
       dupCount={dupCount} canReadSms={canReadSms} smsCfg={smsCfg} smsFromText={smsFromText(smsFrom)} toggleSms={toggleSmsCapture}
       tools={{ restoreBackupFile: () => restoreBackupFile(), exportCsv, importCsv }}
@@ -1342,7 +1347,8 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
         {t.ledger ? (
           // Ledger: one 44 dp row: the tab's title, the month as a small chip, search and settings. No back arrow (Expenses is the app's first screen).
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}>
-            <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ flexShrink: 1, color: t.iosTok.label, fontSize: t.fs(20), fontWeight: '800', letterSpacing: -0.2 }}>{tr(LEDGER_TITLES[activeTab] || 'Expenses')}</Text>
+            {activeTab === 'settings' && settingsSub && <GlassCircle glyph="chevronLeft" size={40} onPress={() => setSettingsSub(null)} accessibilityLabel={tr('Back')} accessibilityHint={tr('Settings')} />}
+            <Text accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ flexShrink: 1, color: t.iosTok.label, fontSize: t.fs(20), fontWeight: '800', letterSpacing: -0.2 }}>{tr(activeTab === 'settings' && settingsSub ? SETTINGS_PAGE_TITLES[settingsSub] : LEDGER_TITLES[activeTab] || 'Expenses')}</Text>
             {activeTab !== 'settings' && <KitChip label={`${shortPeriod(mk)} ▾`} accessibilityLabel={`${tr('Choose month')}: ${shortPeriod(mk)}`} onPress={() => setMonthPickerOpen(true)} />}
             <View style={{ flex: 1 }} />
             {activeTab !== 'all' && activeTab !== 'settings' && (

@@ -32,15 +32,15 @@ function useGrow() {
   return { scale: s, onPressIn: () => to(BUTTON.PRESS_GROW), onPressOut: () => to(1) };
 }
 
-/** The shine on the top half of a piece of glass. */
-function Sheen({ radius, k }) {
-  return <View pointerEvents="none" style={{ position: 'absolute', left: '10%', right: '10%', top: 2, height: '42%', borderRadius: radius, backgroundColor: k.sheen, opacity: 0.9 }} />;
-}
-
-/** The look of glass of a kind: the fill, the rim, the shadow. */
+/**
+ * The look of glass of a kind. Android draws a raised shadow THROUGH a see-through fill (a grey square inside a round button, a dark
+ * band under a capsule), so every fill here is solid: prominent = the blue with a soft blue shadow; glass = a light tint of the blue,
+ * flat, with a hairline rim; circle = the card colour, lifted with a soft shadow.
+ */
 export function glassFace(k, kind, colour) {
-  if (kind === 'prominent') return { backgroundColor: colour || k.blue, shadowColor: colour || k.blue, shadowOpacity: 0.28, shadowRadius: 10, shadowOffset: { width: 0, height: 6 }, elevation: 4 };
-  return { backgroundColor: k.glassFill, borderWidth: 1, borderColor: k.dark ? k.glassRim : k.glassEdge, shadowColor: k.glassShadow, shadowOpacity: k.dark ? 0.35 : 0.08, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 2 };
+  if (kind === 'prominent') return { backgroundColor: colour || k.blue, shadowColor: colour || k.blue, shadowOpacity: 0.25, shadowRadius: 8, shadowOffset: { width: 0, height: 4 }, elevation: 3 };
+  if (kind === 'circle') return { backgroundColor: k.group, borderWidth: k.dark ? 1 : 0, borderColor: k.glassRim, shadowColor: k.glassShadow, shadowOpacity: k.dark ? 0.4 : 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 3 };
+  return { backgroundColor: blend(kind === 'destructive' ? k.red : k.blue, k.dark ? 0.2 : 0.1, k.group), borderWidth: 1, borderColor: blend(kind === 'destructive' ? k.red : k.blue, k.dark ? 0.3 : 0.16, k.group) };
 }
 
 export function GlassButton({ title, onPress, kind = 'prominent', colour: fill, icon, small, disabled, style, accessibilityLabel }) {
@@ -54,8 +54,7 @@ export function GlassButton({ title, onPress, kind = 'prominent', colour: fill, 
     <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel || tr(title)} accessibilityState={{ disabled: !!disabled }} disabled={disabled} onPress={onPress}
       onPressIn={g.onPressIn} onPressOut={g.onPressOut} style={[{ minHeight: 48, justifyContent: 'center' }, style]}>
       <Animated.View style={[{ height: h, borderRadius: h / 2, paddingHorizontal: small ? 14 : 22, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, opacity: disabled ? 0.45 : 1, transform: [{ scale: g.scale }] }, glassFace(k, kind, fill)]}>
-        {prominent && <LinearGradient pointerEvents="none" colors={[blend(BRAND.white, 0.24, fill || k.blue), fill || k.blue]} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: h / 2 }} />}
-        <Sheen radius={h / 2} k={k} />
+        {prominent && <LinearGradient pointerEvents="none" colors={[blend(BRAND.white, 0.14, fill || k.blue), fill || k.blue]} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: h / 2 }} />}
         {!!icon && <UiGlyph name={icon} size={t.fs(18)} color={colour} />}
         <Text numberOfLines={1} style={{ color: colour, fontSize: t.fs(small ? 15 : 17), fontWeight: '600', flexShrink: 1 }}>{tr(title)}</Text>
       </Animated.View>
@@ -69,8 +68,7 @@ export function GlassCircle({ glyph = 'chevronLeft', onPress, accessibilityLabel
   const g = useGrow();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityHint={accessibilityHint} onPress={onPress} onPressIn={g.onPressIn} onPressOut={g.onPressOut} hitSlop={4}>
-      <Animated.View style={[{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', transform: [{ scale: g.scale }] }, glassFace(k, 'glass')]}>
-        <Sheen radius={size / 2} k={k} />
+      <Animated.View style={[{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', transform: [{ scale: g.scale }] }, glassFace(k, 'circle')]}>
         <UiGlyph name={glyph} size={22} color={k.label} />
       </Animated.View>
     </Pressable>
