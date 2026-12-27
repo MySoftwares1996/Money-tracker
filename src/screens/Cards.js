@@ -32,6 +32,8 @@ import { loadCards, saveCard, deleteCard, importCards } from '../cards';
 import { vaultGraceMin, locksOnLeaving, locksAfterAbsence } from '../vaultCore';
 import { checkPassphrase, MIN_PASSPHRASE } from '../vaultCrypto';
 import { exportCards, pickCardsFile, openCardsFile } from '../cardsFile';
+import { getCardsBackupPass, setCardsBackupPass, clearCardsBackupPass, pendingCards, openPendingCards, dropPendingCards } from '../cardsBackup';
+import { cardsBackupLine, passwordProblem } from '../cardsBackupCore';
 import { usePal, Btn, OptionChips as Chips } from '../iosMoney';
 import { NETWORKS, detectNetwork, cardLabel, typeWord, maskNumber, groupNumber, expiryState, cardWarnings, checkCard, findSameNumber, filterCards } from '../cardsCore';
 
@@ -103,6 +105,13 @@ export default function Cards({ navigation, route }) {
   const [exp, setExp] = useState(null);
   const [imp, setImp] = useState(null);
   const [busy, setBusy] = useState(null);
+  // Cards in the app backups (src/cardsBackup.js): is a cards backup password set, cards from a restored backup waiting, the sheets.
+  const [hasBackupPass, setHasBackupPass] = useState(false);
+  const [waitingCards, setWaitingCards] = useState(null);
+  const [bpass, setBpass] = useState(null);    // { pass, confirm, show }: set or change the cards backup password
+  const [rpass, setRpass] = useState(null);    // { pass, show }: open the cards waiting from a backup
+  const refreshBackup = useCallback(async () => { setHasBackupPass(!!(await getCardsBackupPass())); setWaitingCards(await pendingCards()); }, []);
+  useEffect(() => { refreshBackup(); }, [refreshBackup]);
   const copiedTimer = useRef(null);
   // (no secure-screen call: Cards open without a lock)   // screenshots, recordings and the recent-apps picture are blank here (Security can switch it off)
   const wanted = useRef(null);
@@ -287,6 +296,33 @@ export default function Cards({ navigation, route }) {
     else alertTr('Imported', trf(stats.skipped ? '{n} added, {old} already saved (left as they are).' : '{n} added.', { n: stats.saved, old: stats.skipped }));
   };
 
+  const saveBackupPass = async () => {
+    const problem = passwordProblem(bpass.pass, bpass.confirm);
+    if (problem) return alertTr(problem);
+    try { await setCardsBackupPass(bpass.pass); } catch (e) { return alertTr('Could not save', e?.message || 'Try again'); }
+    setBpass(null);
+    await refreshBackup();
+    return alertTr('Cards will be in your backups', 'From the next backup on, your cards go in it, locked with this password. Write the password down somewhere safe: a new phone needs it to bring the cards back, and nobody can recover it for you.');
+  };
+  const turnOffBackup = () => alertTr('Stop putting cards in backups?', 'New backups will not have your cards. Backups made before keep them, locked with the old password.', [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Stop', style: 'destructive', onPress: async () => { await clearCardsBackupPass().catch(() => {}); setBpass(null); await refreshBackup(); } },
+  ]);
+  const restoreWaiting = async () => {
+    if (busy || !rpass.pass) return;
+    setBusy({ what: 'Opening', pct: 0 });
+    try {
+      const r = await openPendingCards(rpass.pass);
+      setRpass(null);
+      await reload(); await refreshBackup();
+      alertTr('Cards restored', trf(r.skipped ? '{n} added, {old} already saved (left as they are).' : '{n} added.', { n: r.added, old: r.skipped }));
+    } catch (e) { alertTr('Could not open them', /Wrong passphrase/.test(String(e?.message)) ? tr('That is not the cards backup password, or the backup is damaged.') : (e?.message || tr('Try again'))); } finally { setBusy(null); }
+  };
+  const skipWaiting = () => alertTr('Leave these cards out?', 'They will not be added. The backup file still has them if you restore it again.', [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Leave out', style: 'destructive', onPress: async () => { await dropPendingCards().catch(() => {}); setRpass(null); await refreshBackup(); } },
+  ]);
+
   useScreenActions({ primary: unlocked ? { label: '＋ Add card', onPress: startAdd } : null });
 
   /* ---------- the locked page ---------- */
@@ -395,8 +431,15 @@ export default function Cards({ navigation, route }) {
           )}
         </>
       )}
+      {!!waitingCards && (
+        <IosGroup style={{ marginBottom: 12 }}>
+          <IosRow title={trf(waitingCards.count === 1 ? '{n} card from your backup is waiting' : '{n} cards from your backup are waiting', { n: waitingCards.count })}
+            subtitle="Enter your cards backup password to bring them back" onPress={() => setRpass({ pass: '', show: false })} chevron />
+        </IosGroup>
+      )}
       <IosGroup>
         <IosRow title="Security" subtitle="Lock, protection and backup" onPress={() => setSecOpen(true)} chevron />
+        <IosRow title="Cards in backups" subtitle={cardsBackupLine(hasBackupPass, cards.length)} onPress={() => setBpass({ pass: '', confirm: '', show: false })} chevron />
       </IosGroup>
       <Small style={{ marginHorizontal: 6, marginBottom: 12 }}>{tr('🔒 Locked when you leave the app. Numbers never show in this list.')}</Small>
 
@@ -477,6 +520,30 @@ export default function Cards({ navigation, route }) {
           </View>
         )}
       </Sheet>
+      <Sheet visible={!!bpass} onClose={() => setBpass(null)} title="Cards in backups" full>
+        {!!bpass && (
+          <View>
+            <Small style={{ marginBottom: 12 }}>{trf('Your app backups go to a folder or Google Drive as a normal file, so card numbers and CVVs never go in readable. They go in locked with this password (at least {n} characters). This phone remembers it, so every backup includes your cards without asking. A new phone asks for it once.', { n: MIN_PASSPHRASE })}</Small>
+            {hasBackupPass && <Small style={{ marginBottom: 12, fontWeight: '600' }}>{tr('A password is set. Type a new one to change it: backups made from now on use the new one.')}</Small>}
+            <Field label="Cards backup password" value={bpass.pass} onChangeText={(v) => setBpass({ ...bpass, pass: v })} secureTextEntry={!bpass.show} autoCapitalize="none" autoCorrect={false} />
+            <Field label="Password again" value={bpass.confirm} onChangeText={(v) => setBpass({ ...bpass, confirm: v })} secureTextEntry={!bpass.show} autoCapitalize="none" autoCorrect={false} />
+            <Btn title={bpass.show ? 'Hide password' : 'Show password'} kind="soft" onPress={() => setBpass({ ...bpass, show: !bpass.show })} style={{ marginBottom: 14 }} />
+            <Btn title={hasBackupPass ? 'Change password' : 'Save password'} onPress={saveBackupPass} disabled={!bpass.pass} />
+            {hasBackupPass && <Btn title="Stop putting cards in backups" kind="soft" onPress={turnOffBackup} style={{ marginTop: 10 }} />}
+          </View>
+        )}
+      </Sheet>
+      <Sheet visible={!!rpass} onClose={() => !busy && setRpass(null)} title="Cards from your backup" dismissable={!busy} full>
+        {!!rpass && (
+          <View>
+            <Small style={{ marginBottom: 12 }}>{tr('Enter the cards backup password you set on your old phone. Cards you already have (same number) are left as they are; the rest are added, and this phone keeps the password for its own backups.')}</Small>
+            <Field label="Cards backup password" value={rpass.pass} onChangeText={(v) => setRpass({ ...rpass, pass: v })} secureTextEntry={!rpass.show} autoCapitalize="none" autoCorrect={false} />
+            <Btn title={rpass.show ? 'Hide password' : 'Show password'} kind="soft" onPress={() => setRpass({ ...rpass, show: !rpass.show })} style={{ marginBottom: 14 }} />
+            <Btn title={busy ? `${tr(busy.what)}… ${busy.pct}%` : 'Restore cards'} onPress={restoreWaiting} disabled={!!busy || !rpass.pass} />
+            <Btn title="Leave them out" kind="soft" onPress={skipWaiting} disabled={!!busy} style={{ marginTop: 10 }} />
+          </View>
+        )}
+      </Sheet>
       <SecurityPage visible={secOpen} onClose={() => setSecOpen(false)} tool="cards" getPassphrase={getPassphrase}
         extra={(
           <>
@@ -487,7 +554,7 @@ export default function Cards({ navigation, route }) {
       <View style={{ height: 84 }} />
     </IosPage>
     {/* The round + that adds a card (the bottom bar a tool sheet draws is not on this page, so the button is on the page itself). */}
-    {!form && !detail && !exp && !imp && !secOpen && (
+    {!form && !detail && !exp && !imp && !secOpen && !bpass && !rpass && (
       <Pressable accessibilityRole="button" accessibilityLabel={tr('Add card')} onPress={startAdd} hitSlop={6}
         style={({ pressed }) => ({ position: 'absolute', right: 20, bottom: 28, width: 58, height: 58, borderRadius: 29, backgroundColor: t.iosTok.blue, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1, boxShadow: '0 6px 16px rgba(0,0,0,0.25)' })}>
         <Text style={{ color: t.iosTok.onBlue || '#fff', fontSize: t.fs(32), lineHeight: t.fs(34), fontWeight: '400' }}>+</Text>

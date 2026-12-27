@@ -30,11 +30,13 @@ export async function savePlan(patch) {
   return next;
 }
 
-/** The small things the phone keeps outside the data (answers waiting from a Milk & Water notice). */
+/** The things the phone keeps outside the data: answers waiting from a Milk & Water notice, the Investments portfolio and the saved cards (sealed). */
 export async function packPhoneLocal() {
   const out = {};
   try { const deliveryAnswers = await peekDeliveryAnswers(); if (deliveryAnswers.length) out.deliveryAnswers = deliveryAnswers; } catch (e) { quiet('autoBackup')(e); }
   try { const portfolio = await require('./portfolioBackup').portfolioForBackup(); if (portfolio) out.portfolio = portfolio; } catch (e) { quiet('autoBackup')(e); }   // the Investments portfolio rides along
+  // The saved cards, sealed with the cards backup password (never readable in the file; src/cardsBackup.js).
+  try { const cards = await require('./cardsBackup').packCardsForBackup(); if (cards) out.cards = cards; } catch (e) { quiet('autoBackup')(e); }
   return Object.keys(out).length ? out : null;
 }
 
@@ -192,9 +194,16 @@ export async function shareBackup(db) {
   return uri;
 }
 
+/** What the last restore did with the backup's cards ({ added, waiting, missing }), for the screen's message; null when it had none. */
+let lastCardsRestore = null;
+export const cardsRestoreResult = () => lastCardsRestore;
+
 /** The phone-only things of a restored backup (answers waiting from a Milk & Water notice) put back, merged with what is waiting. */
 export async function restorePhoneLocal(local, mode = 'merge') {
   let n = 0;
+  // The saved cards: added (never replacing a card already here), or kept waiting for the cards backup password. Result in lastCardsRestore.
+  lastCardsRestore = null;
+  try { if (local && local.cards) lastCardsRestore = await require('./cardsBackup').restoreCardsFromBackup(local); } catch (e) { quiet('autoBackup')(e); }
   try {
     if (local && local.portfolio) await require('./portfolioBackup').restorePortfolio(local.portfolio, mode);   // the Investments portfolio
   } catch (e) { quiet('autoBackup')(e); }
