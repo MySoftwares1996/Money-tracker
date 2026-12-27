@@ -11,6 +11,7 @@ import { balances as sharedBalances } from './billSplit';
 import { accountSummaries, ALL_MONTHS } from './expenseFilter';
 import { cardAccountInfo, isCreditCardAccount } from './cardAccountCore';
 import { dayKeyOf, parseKey } from './screenTimeCore';
+import { emiPlan } from './loanEmiCore';
 
 const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const days = (a, b) => Math.round((parseKey(b).getTime() - parseKey(a).getTime()) / 86400000);
@@ -28,7 +29,11 @@ function loanRow(loan, now) {
   const l = makeLoan(loan, loan.id);
   const st = stateOf(l, now);
   const g = ledger(l, today);
-  return { kind: 'loan', id: l.id, person: l.person, dir: l.dir, repaid: repaidShare(g), amount: g.totalDue, principal: g.outstanding, interest: g.interestDue, state: st, due: l.due || '', daysToDue: l.due ? days(today, l.due) : null, start: l.start };
+  // A fixed-EMI loan is late when an EMI is past its day, and due soon when the next one is within a week (its own due date still counts too).
+  const plan = st === 'settled' ? null : emiPlan(l, today, g.totalDue);
+  let state = st;
+  if (plan && plan.next && state !== 'overdue') state = plan.lateDays > 0 ? 'overdue' : plan.daysToNext <= 7 ? 'due-soon' : state;
+  return { kind: 'loan', id: l.id, person: l.person, dir: l.dir, repaid: repaidShare(g), amount: g.totalDue, principal: g.outstanding, interest: g.interestDue, state, due: l.due || '', daysToDue: l.due ? days(today, l.due) : null, start: l.start, ...(plan ? { emiPlan: plan } : {}) };
 }
 
 /** The loan's money movements: the money given or taken, then each repayment. `amount` is signed for YOUR money: + came in, - went out. */
@@ -114,6 +119,7 @@ export function rowWords(r) {
   if (r.kind === 'card') return { top: `Credit card${r.last4 ? ` ••${r.last4}` : ''}${r.due ? ` · Due ${parseKey(r.due).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} (${r.daysToDue === 0 ? 'today' : `${r.daysToDue} days left`})` : ''}`, bottom: '', late: r.state === 'due-soon' };
   if (r.kind === 'shared') return { top: r.dir === 'borrowed' ? 'Shared bills · you owe' : 'Shared bills · will pay you', bottom: '', late: false };
   const lent = r.dir !== 'borrowed';
+  if (r.emiPlan) return emiWords(r);
   const top = lent ? 'I gave · to get' : 'I took · to pay';
   if (!r.due) return { top, bottom: r.state === 'settled' ? 'Settled' : (lent ? '' : 'No date'), late: false };
   const late = r.daysToDue < 0;
@@ -122,4 +128,18 @@ export function rowWords(r) {
     ? (late ? `Late by ${Math.abs(r.daysToDue)} days` : r.daysToDue === 0 ? 'Due today' : `Due ${dmy} (${r.daysToDue} days left)`)
     : (r.daysToDue === 0 ? 'Pay by today' : late ? `Late by ${Math.abs(r.daysToDue)} days` : `Pay by ${dmy} (${r.daysToDue} days left)`);
   return { top, bottom, late };
+}
+
+const shortDay = (k) => parseKey(k).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+/** A fixed-EMI loan's words: "₹3,000 every 5th" and "Next EMI 5 Jan · 2 of 4 paid" / "EMI late by 22 days · 1 of 4 paid". `top` carries the
+ *  EMI amount as a number (emi) for the screen to write as money. */
+export function emiWords(r) {
+  const p = r.emiPlan;
+  const v = p.day % 100;
+  const nth = `${p.day}${v >= 11 && v <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][p.day % 10] || 'th'}`;
+  const count = p.months ? `${p.paid} of ${p.months} paid` : `${p.paid} paid`;
+  const top = `every ${nth}`;
+  if (!p.next) return { top, emi: p.emi, bottom: `All EMIs paid · ${count}`, late: false };
+  if (p.lateDays > 0) return { top, emi: p.emi, bottom: `${p.missed > 1 ? `${p.missed} EMIs late` : `EMI late by ${p.lateDays} day${p.lateDays === 1 ? '' : 's'}`} · ${count}`, late: true };
+  return { top, emi: p.emi, bottom: `${p.daysToNext === 0 ? 'EMI due today' : `Next EMI ${shortDay(p.next)}`} · ${count}`, late: false };
 }

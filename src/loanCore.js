@@ -5,7 +5,7 @@
  * the interest built up so far first and the rest reduces the principal (the usual rule). Pure logic (tested).
  *
  * Stored at db.loans = { items: [{ id, dir: 'lent' | 'borrowed', person, phone, principal, rate, unit: 'month' | 'year', type: 'simple' | 'compound', start: 'YYYY-MM-DD',
- *   due: 'YYYY-MM-DD' | '', note, closed, payments: [{ id, date, amount, note }] }] }.
+ *   due: 'YYYY-MM-DD' | '', note, closed, payments: [{ id, date, amount, note }], emi, emiDay, emiMonths, emiFrom (a fixed monthly EMI, optional) }] }.
  */
 import { loanInterest, rupeeText, toAnnual, toRupee } from './interestCore';
 import { formatMoney } from './currency';
@@ -32,7 +32,12 @@ export const makeLoan = (f, id) => ({
   payments: Array.isArray(f.payments) ? f.payments : [],
   // Links to the rest of the app (src/links.js): the Daily Expenses account the money left or arrived in, and the monthly EMI.
   ...(typeof f.account === 'string' && f.account ? { account: f.account } : {}),
-  ...(num(f.emi) > 0 && Math.round(num(f.emiDay)) >= 1 && Math.round(num(f.emiDay)) <= 31 ? { emi: r2(num(f.emi)), emiDay: Math.round(num(f.emiDay)) } : {}),
+  // A fixed monthly EMI (src/loanEmiCore.js): the amount and the day, and how many months and the first one when known.
+  ...(num(f.emi) > 0 && Math.round(num(f.emiDay)) >= 1 && Math.round(num(f.emiDay)) <= 31 ? {
+    emi: r2(num(f.emi)), emiDay: Math.round(num(f.emiDay)),
+    ...(Math.round(num(f.emiMonths)) >= 1 && Math.round(num(f.emiMonths)) <= 600 ? { emiMonths: Math.round(num(f.emiMonths)) } : {}),
+    ...(/^\d{4}-\d{2}-\d{2}$/.test(f.emiFrom || '') ? { emiFrom: f.emiFrom } : {}),
+  } : {}),
 });
 
 /**

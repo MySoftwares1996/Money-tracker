@@ -32,12 +32,13 @@ import { personTimeline, removeStep, backToExpenses, cameFromExpenses } from './
 import { ledger, makeLoan, rateText, reminderMessage, paymentsWithIds, dmy, REMIND_TONES, remindedAgo } from './loanCore';
 import { saveLoan, deleteLoan, addPayment, dropPayment, setClosed, markReminded, unlinkedLoanEntries, loansFromEntries } from './loanActions';
 import { dayKeyOf, parseKey } from './screenTimeCore';
+import { payablesShown, emisThisMonth, PAY_SHOW, PAY_SORT, firstEmi, hasEmi } from './loanEmiCore';
 
 const TABS = [['overview', 'Overview'], ['receivables', 'Receivables'], ['payables', 'Payables'], ['transactions', 'Transactions']];
 const toStr = (v) => (v === undefined || v === null ? '' : String(v));
 const keyIso = (key) => new Date(`${key}T12:00:00`).toISOString();
 
-const Row = ({ r, first, onOpen, onPay, index = 0, inGroup = false }) => {
+const Row = ({ r, first, onOpen, onPay, onEmi, tag = false, index = 0, inGroup = false }) => {
   const t = useTheme();
   const k = t.iosTok;
   const w = rowWords(r);
@@ -57,8 +58,16 @@ const Row = ({ r, first, onOpen, onPay, index = 0, inGroup = false }) => {
             : <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: blend(tone, k.dark ? 0.24 : 0.14, k.group), alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: tone, fontSize: t.fs(16), fontWeight: '800' }}>{inGroup ? (lent ? '↗' : '↙') : String(r.person || '?').trim().charAt(0).toUpperCase()}</Text></View>}
       </IconPop>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text numberOfLines={2} style={{ color: k.label, fontSize: t.fs(15.5), fontWeight: '600' }}>{inGroup ? groupRowTitle(r) : r.person}</Text>
-        <Text numberOfLines={1} style={{ color: k.secondary, fontSize: t.fs(12.5), marginTop: 1 }}>{w.top}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}>
+          <Text numberOfLines={2} style={{ color: k.label, fontSize: t.fs(15.5), fontWeight: '600', flexShrink: 1 }}>{inGroup ? groupRowTitle(r) : r.person}</Text>
+          {/* Payables: which kind of loan it is, at a glance. */}
+          {tag && r.kind === 'loan' && (
+            <View style={{ marginLeft: 6, paddingHorizontal: 7, paddingVertical: 1, borderRadius: 6, backgroundColor: r.emiPlan ? blend(k.blue, k.dark ? 0.26 : 0.12, k.group) : k.fill }}>
+              <Text style={{ color: r.emiPlan ? k.blue : k.secondary, fontSize: t.fs(11), fontWeight: '700' }}>{tr(r.emiPlan ? 'Fixed EMI' : 'No fixed EMI')}</Text>
+            </View>
+          )}
+        </View>
+        <Text numberOfLines={1} style={{ color: k.secondary, fontSize: t.fs(12.5), marginTop: 1 }}>{w.emi ? `${inr(w.emi)} ${tr(w.top)}` : w.top}</Text>
         {!!w.bottom && (
           <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 3, gap: 8 }}>
             <Text numberOfLines={1} style={{ color: w.late ? k.red : k.secondary, fontSize: t.fs(12.5), fontWeight: w.late ? '600' : '400', flexShrink: 1 }}>{w.bottom}</Text>
@@ -74,14 +83,16 @@ const Row = ({ r, first, onOpen, onPay, index = 0, inGroup = false }) => {
       </View>
       <View style={{ alignItems: 'flex-end', marginLeft: 10 }}>
         <Text numberOfLines={1} style={{ color: k.label, fontSize: t.fs(16), fontWeight: '700', fontVariant: ['tabular-nums'] }}>{inr(r.amount)}</Text>
-        {!!press && !!onPay && r.kind === 'loan' && <View style={{ marginTop: 6 }}><Chip tone="blue" small label={r.dir === 'borrowed' ? 'I paid' : 'Got paid'} accessibilityLabel={`${tr(r.dir === 'borrowed' ? 'I paid' : 'Got paid')} ${r.person}`} onPress={() => onPay(r)} /></View>}
+        {/* A fixed-EMI loan: one tap adds this month's EMI (Undo after); "I paid" stays in the loan for any other amount. */}
+        {!!press && !!onEmi && r.emiPlan && r.emiPlan.next ? <View style={{ marginTop: 6 }}><Chip tone="good" small label={r.dir === 'borrowed' ? 'Pay EMI' : 'Got EMI'} accessibilityLabel={`${tr(r.dir === 'borrowed' ? 'Pay EMI' : 'Got EMI')} ${inr(r.emiPlan.emi)} ${r.person}`} onPress={() => onEmi(r)} /></View>
+        : !!press && !!onPay && r.kind === 'loan' && <View style={{ marginTop: 6 }}><Chip tone="blue" small label={r.dir === 'borrowed' ? 'I paid' : 'Got paid'} accessibilityLabel={`${tr(r.dir === 'borrowed' ? 'I paid' : 'Got paid')} ${r.person}`} onPress={() => onPay(r)} /></View>}
       </View>
       {!!press && <Text style={{ color: k.chevron, fontSize: t.fs(20), marginLeft: 6 }}>›</Text>}
     </Pressable>
   );
 };
 // Several loans with one person: one row with the total ("4 loans · to get"); tapping it opens the loans under it.
-const PersonGroup = ({ g, first, index = 0, open, onToggle, onOpen, onPay }) => {
+const PersonGroup = ({ g, first, index = 0, open, onToggle, onOpen, onPay, onEmi, tag = false }) => {
   const t = useTheme();
   const k = t.iosTok;
   const lent = g.dir !== 'borrowed';
@@ -107,7 +118,7 @@ const PersonGroup = ({ g, first, index = 0, open, onToggle, onOpen, onPay }) => 
       </SoftPress>
       {open && (
         <View style={{ marginLeft: 20, paddingLeft: 12, borderLeftWidth: 2, borderLeftColor: k.fill, marginBottom: 6 }}>
-          {g.rows.map((r, i) => <Row key={`${r.id}${i}`} r={r} first={!i} index={i} onOpen={onOpen} onPay={onPay} inGroup />)}
+          {g.rows.map((r, i) => <Row key={`${r.id}${i}`} r={r} first={!i} index={i} onOpen={onOpen} onPay={onPay} onEmi={onEmi} tag={tag} inGroup />)}
           <Pressable accessibilityRole="button" accessibilityLabel={trf('Story with {name}', { name: g.person })} hitSlop={6} onPress={() => onOpen([...g.rows].sort((a, b) => String(a.start || '').localeCompare(String(b.start || '')))[0].id)}
             style={{ minHeight: 40, justifyContent: 'center' }}>
             <Text style={{ color: k.blue, fontSize: t.fs(14), fontWeight: '600' }}>{tr('See the story')} ›</Text>
@@ -161,6 +172,16 @@ const Timeline = ({ items, person, dir, accounts, onRemove }) => {
 
 const Card = ({ children }) => { const t = useTheme(); return <View style={{ ...panel(t), paddingHorizontal: 14, marginBottom: 14 }}>{children}</View>; };
 const Head = ({ title }) => { const t = useTheme(); const k = t.iosTok; return <Text accessibilityRole="header" style={{ color: k.secondary, fontSize: t.fs(13), fontWeight: '600', marginLeft: 4, marginBottom: 8, marginTop: 6 }}>{tr(title)}</Text>; };
+const SectionHead = ({ title, right }) => {
+  const t = useTheme(); const k = t.iosTok;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginLeft: 4, marginRight: 4, marginBottom: 8, marginTop: 6 }}>
+      <Text accessibilityRole="header" style={{ color: k.secondary, fontSize: t.fs(13), fontWeight: '600' }}>{tr(title)}</Text>
+      {!!right && <Text style={{ color: k.secondary, fontSize: t.fs(12.5), fontVariant: ['tabular-nums'] }}>{right}</Text>}
+    </View>
+  );
+};
+const ordinalDay = (d) => { const n = Number(d) || 1; const v = n % 100; return `${n}${v >= 11 && v <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`; };
 const Bars = ({ list, colour }) => {
   const t = useTheme();
   const k = t.iosTok;
@@ -175,7 +196,7 @@ const Bars = ({ list, colour }) => {
     </View>
   ));
 };
-const Hero = ({ big, bigColour, sub, cells }) => {
+const Hero = ({ big, bigColour, sub, sub2, cells }) => {
   const t = useTheme();
   const H = useExpensesLook().hero;
   return (
@@ -183,6 +204,7 @@ const Hero = ({ big, bigColour, sub, cells }) => {
     <Text style={{ color: H.dim, fontSize: t.fs(10.5), fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase' }}>{tr(big.label)}</Text>
     <CountText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ color: bigColour || H.ink, fontSize: t.fs(34), fontWeight: '800', letterSpacing: -0.8, fontVariant: ['tabular-nums'], marginTop: 2 }} text={String(big.value)} />
     {!!sub && <Text style={{ color: H.dim, fontSize: t.fs(12.5), marginTop: 2 }}>{sub}</Text>}
+    {!!sub2 && <Text style={{ color: H.ink, fontSize: t.fs(12.5), fontWeight: '600', marginTop: 3 }}>{sub2}</Text>}
     {!!cells && (
       <View style={{ flexDirection: 'row', marginTop: 10, paddingTop: 9, borderTopWidth: 1, borderTopColor: H.hair }}>
         {cells.map((c, i) => <View key={c.label} style={{ flex: 1, paddingLeft: i ? 10 : 0, borderLeftWidth: i ? 1 : 0, borderLeftColor: H.hair }}><Text style={{ color: H.dim, fontSize: t.fs(10.5) }}>{c.label}</Text><Text style={{ color: c.colour || H.ink, fontSize: t.fs(16), fontWeight: '800', fontVariant: ['tabular-nums'] }}>{c.value}</Text></View>)}
@@ -236,9 +258,11 @@ export default function LoansSheet({ visible, onClose, data, update, inline = fa
   const [openGroups, setOpenGroups] = useState({});   // the person groups that are open, by key
   const toggleGroup = (key) => setOpenGroups((m) => ({ ...m, [key]: !m[key] }));
   // Soft pass: the rows fade up once, 45 ms apart, when the list first shows (src/kit/StaggerList.js).
-  const groupedList = (rows) => groupByPerson(rows).map((it, i) => (it.type === 'group'
-    ? <StaggerItem key={it.key} index={i}><PersonGroup g={it} first={!i} index={i} open={!!openGroups[it.key]} onToggle={() => toggleGroup(it.key)} onOpen={setOpenId} onPay={startPay} /></StaggerItem>
-    : <StaggerItem key={`${it.r.kind}${it.r.id || it.r.person}${i}`} index={i}><Row r={it.r} first={!i} index={i} onOpen={setOpenId} onPay={startPay} /></StaggerItem>));
+  const groupedList = (rows, tag = false, sect = '') => groupByPerson(rows).map((it, i) => (it.type === 'group'
+    ? <StaggerItem key={it.key} index={i}><PersonGroup g={it} first={!i} index={i} open={!!openGroups[sect + it.key]} onToggle={() => toggleGroup(sect + it.key)} onOpen={setOpenId} onPay={startPay} onEmi={payEmi} tag={tag} /></StaggerItem>
+    : <StaggerItem key={`${it.r.kind}${it.r.id || it.r.person}${i}`} index={i}><Row r={it.r} first={!i} index={i} onOpen={setOpenId} onPay={startPay} onEmi={payEmi} tag={tag} /></StaggerItem>));
+  const [payShow, setPayShow] = useState('all');   // Payables: which rows (chips)
+  const [paySort, setPaySort] = useState('big');   // Payables: their order (chips)
   const [addPick, setAddPick] = useState(false);   // the + in the bottom bar: money I gave, or money I took
   const [filter, setFilter] = useState('all');
   const [form, setForm] = useState(null);       // add / edit a loan (text fields), or null
@@ -277,15 +301,32 @@ export default function LoansSheet({ visible, onClose, data, update, inline = fa
     const item = (data.loans?.items || []).find((x) => x.id === (l.id || l));
     if (!item) return;
     const owed = ledger(makeLoan(item, item.id), todayKey).totalDue;
-    setPayFor({ id: item.id, amount: owed > 0 ? String(Math.round(owed * 100) / 100) : '', date: todayKey, account: item.account || '' });
+    // A fixed-EMI loan starts at one EMI (never more than is owed); "Full amount" still fills everything.
+    const start = hasEmi(item) && !l.full ? Math.min(Number(item.emi), owed > 0 ? owed : Number(item.emi)) : owed;
+    setPayFor({ id: item.id, amount: start > 0 ? String(Math.round(start * 100) / 100) : '', date: todayKey, account: item.account || '' });
   };
-  const openAdd = (dir = 'lent') => setForm({ id: null, dir, person: '', principal: '', rate: '0', unit: 'year', type: 'simple', start: todayKey, due: '', account: accounts[0] ? accounts[0].id : '', note: '' });
-  const openEdit = (l) => setForm({ id: l.id, dir: l.dir, person: l.person, principal: toStr(l.principal), rate: toStr(l.rate), unit: l.unit || 'year', type: l.type || 'simple', start: l.start, due: l.due || '', account: l.account || '', note: l.note || '' });
+  // "Pay EMI" / "Got EMI": this month's EMI (never more than is still owed) on today, through the loan's account; Undo after.
+  const payEmi = (r) => {
+    const item = (data.loans?.items || []).find((x) => x.id === r.id);
+    if (!item || !r.emiPlan) return;
+    const owed = ledger(makeLoan(item, item.id), todayKey).totalDue;
+    const amount = Math.round(Math.min(r.emiPlan.emi, owed > 0 ? owed : r.emiPlan.emi) * 100) / 100;
+    saveWithUndo((db) => addPayment(db, item.id, { amount, date: todayKey, account: item.account || '', note: 'EMI' }).db || db,
+      trf(item.dir === 'borrowed' ? 'EMI {amt} paid · {name}' : 'EMI {amt} received · {name}', { amt: inr(amount), name: item.person }));
+  };
+  const openAdd = (dir = 'lent') => setForm({ id: null, dir, person: '', principal: '', rate: '0', unit: 'year', type: 'simple', start: todayKey, due: '', account: accounts[0] ? accounts[0].id : '', note: '', repay: 'flex', emi: '', emiDay: '5', emiMonths: '' });
+  const openEdit = (l) => setForm({ id: l.id, dir: l.dir, person: l.person, principal: toStr(l.principal), rate: toStr(l.rate), unit: l.unit || 'year', type: l.type || 'simple', start: l.start, due: l.due || '', account: l.account || '', note: l.note || '' , repay: hasEmi(l) ? 'emi' : 'flex', emi: hasEmi(l) ? toStr(l.emi) : '', emiDay: String(l.emiDay || 5), emiMonths: l.emiMonths ? String(l.emiMonths) : '', emiFrom: l.emiFrom || '' });
+  // No fixed EMI: the EMI fields are not saved. Fixed EMI: the amount and the day are needed.
+  const formToSave = () => (form.repay === 'emi' ? form : { ...form, emi: '', emiDay: '', emiMonths: '', emiFrom: '' });
   const saveForm = () => {
-    const r = saveLoan(data, form, form.id);
+    if (form.repay === 'emi' && !(Number(form.emi) > 0)) return alertTr('Cannot save', 'Enter the EMI amount.');
+    if (form.repay === 'emi' && !(Number(form.emiDay) >= 1 && Number(form.emiDay) <= 31)) return alertTr('Cannot save', 'Pick the EMI day (1 to 31).');
+    const f = formToSave();
+    const r = saveLoan(data, f, form.id);
     if (r.error) return alertTr('Cannot save', r.error);
-    save((db) => saveLoan(db, form, form.id).db || db);
+    save((db) => saveLoan(db, f, form.id).db || db);
     setForm(null);
+    return undefined;
   };
 
   const T = v.totals;
@@ -334,14 +375,30 @@ export default function LoansSheet({ visible, onClose, data, update, inline = fa
           </>
         )}
 
-        {tab === 'payables' && (
+        {tab === 'payables' && (() => {
+          // Sections: Fixed monthly EMI, No fixed EMI (loans and shared bills), Credit cards; the chips filter and sort them (src/loanEmiCore.js).
+          const P = payablesShown(v.payable, v.cards, payShow, paySort, todayKey);
+          const E = emisThisMonth(v.payable, todayKey);
+          const shortD = (key) => parseKey(key).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+          const emiLine = E.next ? `${trf('EMIs this month: {amt}', { amt: inr(E.amount) })} · ${trf('next {d}', { d: shortD(E.next) })}` : '';
+          const anything = v.payable.length || v.cards.length;
+          return (
           <>
-            <Hero big={{ label: 'I have to pay', value: inr(T.pay) }} bigColour={H.over} sub={`${tr('Loans and shared bills')}: ${T.payLoans} · ${tr('Credit cards')}: ${T.payCards}`} />
-            {v.payable.length > 0 && <Card>{groupedList(v.payable)}</Card>}
-            {v.cards.length > 0 && (<><Head title="Credit cards" /><Card>{v.cards.map((r, i) => <Row key={r.id} r={r} first={!i} index={i} onOpen={setOpenId} onPay={startPay} />)}</Card><Text style={{ color: k.secondary, fontSize: t.fs(12), lineHeight: t.fs(16), marginBottom: 8 }}>{tr('What you still owe on each card. Pay a card in Daily Expenses and the amount here comes down.')}</Text></>)}
-            {!v.payable.length && !v.cards.length && <Text style={{ color: k.secondary, textAlign: 'center', marginVertical: 20 }}>{tr('You owe nothing. Tap ＋ I took to add money you borrowed.')}</Text>}
+            <Hero big={{ label: 'I have to pay', value: inr(T.pay) }} bigColour={H.over} sub={`${tr('Loans and shared bills')}: ${T.payLoans} · ${tr('Credit cards')}: ${T.payCards}`} sub2={emiLine} />
+            {!!anything && (
+              <View style={{ marginBottom: 10 }}>
+                <ChipRow wrap style={{ marginBottom: 6 }}>{PAY_SHOW.map(([key, label]) => <Chip key={key} label={label} selected={payShow === key} onPress={() => setPayShow(key)} />)}</ChipRow>
+                <ChipRow wrap>{PAY_SORT.map(([key, label]) => <Chip key={key} small label={label} selected={paySort === key} onPress={() => setPaySort(key)} />)}</ChipRow>
+              </View>
+            )}
+            {P.emi.length > 0 && (<><SectionHead title="Fixed monthly EMI" right={P.perMonth > 0 ? trf('{amt} a month', { amt: inr(P.perMonth) }) : ''} /><Card>{groupedList(P.emi, true, 'e:')}</Card></>)}
+            {P.flex.length > 0 && (<><SectionHead title="No fixed EMI" /><Card>{groupedList(P.flex, true, 'f:')}</Card></>)}
+            {P.cards.length > 0 && (<><SectionHead title="Credit cards" /><Card>{P.cards.map((r, i) => <Row key={r.id} r={r} first={!i} index={i} onOpen={setOpenId} onPay={startPay} />)}</Card><Text style={{ color: k.secondary, fontSize: t.fs(12), lineHeight: t.fs(16), marginTop: -6, marginBottom: 12, marginHorizontal: 4 }}>{tr('What you still owe on each card. Pay a card in Daily Expenses and the amount here comes down.')}</Text></>)}
+            {!!anything && !P.count && <Text style={{ color: k.secondary, textAlign: 'center', marginVertical: 20 }}>{tr('Nothing here for this filter.')}</Text>}
+            {!anything && <Text style={{ color: k.secondary, textAlign: 'center', marginVertical: 20 }}>{tr('You owe nothing. Tap ＋ I took to add money you borrowed.')}</Text>}
           </>
-        )}
+          );
+        })()}
 
         {tab === 'transactions' && (
           <>
@@ -389,6 +446,18 @@ export default function LoansSheet({ visible, onClose, data, update, inline = fa
               sub={`${loan.dir === 'borrowed' ? tr('I took') : tr('I gave')} ${inr(loan.principal)} · ${dmy(loan.start)}${loan.due ? ` · ${tr('due')} ${dmy(loan.due)}` : ''}`}
               cells={[{ label: tr('Still to pay back'), value: inr(led.outstanding) }, { label: tr('Interest due'), value: inr(led.interestDue) }, { label: tr('Paid so far'), value: inr(led.paid) }]} />
             {Number(loan.rate) > 0 && <Text style={{ color: k.secondary, fontSize: t.fs(12), marginBottom: 8 }}>{rateText(makeLoan(loan, loan.id))}</Text>}
+            {(() => {
+              // A fixed monthly EMI: how much, which day, and where it stands.
+              const row = [...v.payable, ...v.receivable].find((x) => x.kind === 'loan' && x.id === loan.id);
+              if (!row || !row.emiPlan) return null;
+              const w = rowWords(row);
+              return (
+                <View accessible style={{ backgroundColor: blend(k.blue, k.dark ? 0.2 : 0.08, k.group), borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 10 }}>
+                  <Text style={{ color: k.blue, fontSize: t.fs(13), fontWeight: '700' }}>{`${tr('Fixed monthly EMI')} · ${inr(w.emi)} ${tr(w.top)}`}</Text>
+                  <Text style={{ color: w.late ? k.red : k.secondary, fontSize: t.fs(12.5), fontWeight: w.late ? '600' : '400', marginTop: 2 }}>{w.bottom}</Text>
+                </View>
+              );
+            })()}
             <ChipRow wrap style={{ marginBottom: 8 }}>
               <Chip selected label="＋ Add a payment" onPress={() => startPay(loan)} />
               <Chip tone="blue" label="Edit" onPress={() => { openEdit(loan); setOpenId(null); }} />
@@ -467,7 +536,7 @@ export default function LoansSheet({ visible, onClose, data, update, inline = fa
           <View>
             <Field label={`${tr('Amount')} (₹)`} keyboardType="decimal-pad" value={payFor.amount} onChangeText={(x) => setPayFor({ ...payFor, amount: x.replace(/[^0-9.]/g, '') })} placeholder="0" />
             <DateTimeField label="Date" mode="date" maximumDate={new Date()} value={keyIso(payFor.date)} onChange={(x) => x && setPayFor({ ...payFor, date: dayKeyOf(new Date(x)) })} />
-            <ChipRow style={{ marginBottom: 6 }}><Chip tone="blue" label="Full amount" onPress={() => startPay(payFor)} /></ChipRow>
+            <ChipRow style={{ marginBottom: 6 }}><Chip tone="blue" label="Full amount" onPress={() => startPay({ ...payFor, full: true })} /></ChipRow>
             <Text style={{ color: k.secondary, fontSize: t.fs(12.5), marginBottom: 6 }}>{tr('Through account')}</Text>
             <ChipRow wrap style={{ marginBottom: 10 }}>{accounts.map((a) => <Chip key={a.id} label={a.name} selected={payFor.account === a.id} onPress={() => setPayFor({ ...payFor, account: a.id })} />)}</ChipRow>
             <IosButton title="Save payment" disabled={!(Number(payFor.amount) > 0)} onPress={() => {
@@ -503,6 +572,41 @@ export default function LoansSheet({ visible, onClose, data, update, inline = fa
             <ChipRow wrap style={{ marginBottom: 8 }}>
               <Chip tone="blue" label={form.due ? 'No due date' : '＋ Due date'} onPress={() => setForm({ ...form, due: form.due ? '' : dayKeyOf(new Date(now.getFullYear(), now.getMonth() + 1, now.getDate(), 12)) })} />
             </ChipRow>
+            {/* Paid back by a fixed monthly EMI, or whenever (src/loanEmiCore.js). */}
+            <Text style={{ color: k.secondary, fontSize: t.fs(12.5), marginBottom: 6 }}>{tr(form.dir === 'lent' ? 'How do they pay it back?' : 'How do you pay it back?')}</Text>
+            <ChipRow wrap style={{ marginBottom: 8 }}>
+              <Chip label="No fixed EMI" selected={form.repay !== 'emi'} onPress={() => setForm({ ...form, repay: 'flex' })} />
+              <Chip label="Fixed monthly EMI" selected={form.repay === 'emi'} onPress={() => setForm({ ...form, repay: 'emi' })} />
+            </ChipRow>
+            {form.repay === 'emi' && (
+              <View>
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <View style={{ flex: 1 }}><Field label="EMI amount (₹)" keyboardType="decimal-pad" value={form.emi} onChangeText={(x) => setForm({ ...form, emi: x.replace(/[^0-9.]/g, '') })} /></View>
+                  <View style={{ flex: 1 }}><Field label="Months (optional)" keyboardType="number-pad" value={form.emiMonths} onChangeText={(x) => setForm({ ...form, emiMonths: x.replace(/[^0-9]/g, '').slice(0, 3) })} /></View>
+                </View>
+                <Text style={{ color: k.secondary, fontSize: t.fs(12.5), marginBottom: 6 }}>{tr('EMI day each month')}</Text>
+                <ChipRow wrap style={{ marginBottom: 6 }}>
+                  {['1', '5', '10', '15', '20', '25'].map((d) => <Chip key={d} label={ordinalDay(d)} selected={String(form.emiDay) === d} onPress={() => setForm({ ...form, emiDay: d, emiFrom: '' })} />)}
+                  <Chip label="Other…" selected={!['1', '5', '10', '15', '20', '25'].includes(String(form.emiDay))} onPress={() => setForm({ ...form, emiDay: '', emiFrom: '' })} />
+                </ChipRow>
+                {!['1', '5', '10', '15', '20', '25'].includes(String(form.emiDay)) && (
+                  <Field label="EMI day (1 to 31)" keyboardType="number-pad" value={String(form.emiDay)} onChangeText={(x) => setForm({ ...form, emiDay: x.replace(/[^0-9]/g, '').slice(0, 2) })} />
+                )}
+                {(() => {
+                  const day = Math.min(31, Math.max(1, Number(form.emiDay) || 1));
+                  const sample = { start: form.start, emiDay: day, emiFrom: form.emiFrom };
+                  const first = firstEmi(sample, todayKey);
+                  const months = Number(form.emiMonths) || 0;
+                  const f0 = parseKey(first);
+                  const last = months > 0 ? new Date(f0.getFullYear(), f0.getMonth() + months - 1, Math.min(day, new Date(f0.getFullYear(), f0.getMonth() + months, 0).getDate())) : null;
+                  return (
+                    <Text style={{ color: k.secondary, fontSize: t.fs(12), lineHeight: t.fs(16), marginBottom: 10 }}>
+                      {`${trf('First EMI {d}', { d: dmy(first) })}${last ? ` · ${trf('last {d}', { d: dmy(dayKeyOf(last)) })}` : ''}. ${tr('Any payment you add counts towards the EMIs; "Pay EMI" adds one in a tap.')}`}
+                    </Text>
+                  );
+                })()}
+              </View>
+            )}
             <Text style={{ color: k.secondary, fontSize: t.fs(12.5), marginBottom: 6 }}>{tr('The money goes through')}</Text>
             <ChipRow wrap style={{ marginBottom: 10 }}>{accounts.map((a) => <Chip key={a.id} label={a.name} selected={form.account === a.id} onPress={() => setForm({ ...form, account: a.id })} />)}</ChipRow>
             <Field label="Note (optional)" value={form.note} onChangeText={(x) => setForm({ ...form, note: x })} />
