@@ -1,4 +1,5 @@
 import { handleMerchant, looksLikeUrl } from './sms';
+import { bankOf } from './bankName';
 import { applyRules } from './expensePlus';
 /**
  * One real-world event, one entry (pure; tested in tests/suites/sms-dedupe.mjs).
@@ -9,7 +10,8 @@ import { applyRules } from './expensePlus';
  *   - a recurring charge on a card (Google Play, Netflix ...): the card alert and the bank's standing-instruction / autopay notice for the
  *     same charge ("... debited towards SI. To manage SI visit https://www.sihub.in/managesi/axisbank"), which names no shop of its own;
  *   - paying a credit card from a bank account (CRED, UPI, NEFT, a funds transfer): the bank's debit ("Rs.2027 debited ... UPI to CRED
- *     Club") and the card issuer's "Payment of Rs.2,027.00 received towards your RBL Bank Credit Card XX8691".
+ *     Club") and the card issuer's "Payment of Rs.2,027.00 received towards your RBL Bank Credit Card XX8691"; the issuer often sends a
+ *     second note of its own about the same payment (from the same sender, naming no shop): that one is folded into the card payment too.
  * The second is not spending at all: it is money moving from the bank account to the card (a transfer tagged "card payment", so it is not counted as
  * spending). These rules keep one entry per event, never merge two genuinely different purchases,
  * and never throw away what the person already filled in.
@@ -58,6 +60,21 @@ const PURCHASE_WORDS = /\b(?:spent|purchase[ds]?|pos|txn at|transaction at|used 
 export const looksLikeCardPayer = (row) => !!row && row.type === 'spend' && /\b(?:cred(?:\s*club)?|credit\s*card\s*(?:bill|payment|pay|dues?)|cc\s*(?:bill|payment)|card\s*(?:bill|payment|pay)|cardpay)\b/i.test(`${row.party || ''} ${row.raw || ''}`) && !PURCHASE_WORDS.test(String(row.raw || ''));
 
 export const isCardSide = (row) => !!row && row.kind === 'cardpay';
+/** A card payment in any form: the card's message still waiting for its debit, or a transfer already tagged as paying a card. */
+export const isCardPayment = (row) => isCardSide(row) || (!!row && row.type === 'transfer' && (row.cardPay === true || (row.tags || []).includes('card payment')));
+/** The bank a card payment is for ("SBI Card", "HDFC"), from its title ("Payment to SBI Card Credit Card", "HDFC Bank AC → SBI Card"); null when unknown. */
+export function cardIssuer(row) {
+  const side = String(row?.party || '').split('→').pop().replace(/^\s*payment to\s+/i, '');
+  const b = bankOf('', side);
+  return b && b !== 'Card' ? b : null;
+}
+/** The bank that SENT a message naming no shop (its sender id, e.g. VM-SBICRD-S -> "SBI Card"); null when it cannot tell. */
+function senderIssuer(row) {
+  const id = row?.sender || (/^[A-Z]{2}-[A-Z0-9]{3,}(?:-[A-Z])?$/.test(String(row?.party || '').trim()) ? row.party : '');
+  if (!id) return null;
+  const b = bankOf(id, '');
+  return b && b !== 'Card' ? b : null;
+}
 const isReviewSms = (x) => !!x && x.needsReview === true && x.source === 'sms';
 const isEdited = (x) => !!(x && (x.category || x.main || x.sub || (x.tags && x.tags.length && !(x.tags.length === 1 && x.tags[0] === 'card payment')) || x.note));
 
@@ -72,11 +89,20 @@ export const isMandateNotice = (row) => !!row && row.type === 'spend' && (MANDAT
 export function relation(a, b) {
   if (!a || !b || !sameAmount(a.amount, b.amount)) return null;
   const gap = Math.abs(at(a) - at(b));
-  const [card, bank] = isCardSide(a) ? [a, b] : isCardSide(b) ? [b, a] : [null, null];
-  if (card) {
-    if (isCardSide(bank) || bank.type !== 'spend') return null;
-    return gap <= CARD_PAY_WINDOW_MS && (looksLikeCardPayer(bank) || bankMentionsCard(bank, card)) ? 'cardpay' : null;
+  // A card payment (the card's "payment received", or one already made into a bank -> card transfer) and another message of that amount:
+  //   'cardpay'  the bank's debit for it, to be joined with a card message still waiting for its debit;
+  //   'cardnote' one more message about the same payment: the issuer's own extra note (no shop named, from the card's sender) or, once the
+  //              debit is already joined, the debit told again. It is folded into the card payment (its message is remembered, not added).
+  const [cp, msg] = isCardPayment(a) && !isCardPayment(b) ? [a, b] : isCardPayment(b) && !isCardPayment(a) ? [b, a] : [null, null];
+  if (cp) {
+    if (gap > CARD_PAY_WINDOW_MS) return null;
+    const issuer = cardIssuer(cp);
+    if (issuer && (msg.type === 'spend' || msg.type === 'income') && !hasMerchant(msg) && senderIssuer(msg) === issuer) return 'cardnote';
+    if (msg.type !== 'spend') return null;
+    if (!(looksLikeCardPayer(msg) || bankMentionsCard(msg, cp))) return null;
+    return isCardSide(cp) ? 'cardpay' : 'cardnote';
   }
+  if (isCardPayment(a) || isCardPayment(b)) return null;
   if (a.type !== 'spend' || b.type !== 'spend' || gap > PURCHASE_WINDOW_MS) return null;
   if (!last4Agree(a, b)) return null;
   // A standing-instruction / autopay notice and the card alert of one recurring charge: the notice's shop, when it names one, must agree.
@@ -93,7 +119,13 @@ export function relation(a, b) {
 /** The bank row names the card's bank or digits ("... to RBL CREDIT CARD", "... card XX8691"). */
 function bankMentionsCard(bank, card) {
   const raw = `${bank.party || ''} ${bank.raw || ''}`;
-  if (card.accountLast4 && raw.includes(String(card.accountLast4))) return true;
+  if (PURCHASE_WORDS.test(String(bank.raw || ''))) return false;      // a purchase made ON the card ("Spent ... on your SBI Card at Amazon") never pays it
+  const l4 = card.accountLast4 || card.cardLast4;
+  if (l4 && raw.includes(String(l4))) return true;
+  // The card's bank named with "card" right after it: "To SBI Cards", "HDFC Credit Card", "RBL Bank Credit Card" (never "... Debit Card").
+  const issuer = cardIssuer(card);
+  const word = issuer ? issuer.split(' ')[0] : '';
+  if (word.length >= 2 && new RegExp(`\\b${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\s+(?:bank|credit))*\\s*cards?\\b`, 'i').test(raw)) return true;
   const name = String(card.party || '').replace(/\bcredit card\b/i, '').trim();
   return name.length >= 3 && new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(raw) && /card/i.test(raw);
 }
@@ -120,7 +152,7 @@ const betterMode = (a, b) => (SPECIFIC_MODE.test(a || '') ? a : SPECIFIC_MODE.te
 export function cardPaymentRow(card, bank, accounts = []) {
   const from = bank ? (bank.account ? (accounts || []).find((a) => a.id === bank.account) : accountMatching(accounts, bank.accountLast4)) : null;
   const to = accountMatching(accounts, card.accountLast4);
-  const toName = to?.name || String(card.party || 'Credit card');
+  const toName = to?.name || String(card.party || 'Credit card').split('→').pop().replace(/^\s*payment to\s+/i, '').trim() || 'Credit card';   // never "Payment to Payment to ..."
   const base = bank || card;
   return {
     ...base,
@@ -194,6 +226,19 @@ export function reconcile(candidates, existing = [], { accounts = [] } = {}) {
     const partner = poolF >= 0 ? rows[poolF] : poolW;
     if (partner) {
       const rel = relation(c, partner);
+      if (rel === 'cardnote') {
+        if (isCardPayment(partner)) {
+          // One more message about a payment already here: remembered on it, not added.
+          if (poolF >= 0) rows[poolF] = foldNote(rows[poolF], c);
+          else patches[partner.id] = { ...(patches[partner.id] || {}), smsKeys: uniq([...keysOf({ ...partner, ...(patches[partner.id] || {}) }), ...keysOf(c)]) };
+        } else {
+          // The payment arrives after a stray note about it: the payment replaces the note, keeping its message.
+          const payment = foldNote(isCardSide(c) ? cardPaymentRow(c, null, accounts) : c, partner);
+          if (poolF >= 0) rows[poolF] = { ...payment, id: partner.id };
+          else { drops.add(partner.id); rows.push(payment); }
+        }
+        continue;
+      }
       if (rel === 'cardpay') {
         const [card, bank] = isCardSide(c) ? [c, partner] : [partner, c];
         const merged = cardPaymentRow(card, bank, accounts);
@@ -240,6 +285,20 @@ function savedCardPayment(c, x, accounts) {
  * the person's edits). Returns { txns, changed }; the same array when nothing needed merging.
  */
 export function tidyReview(txns = [], accounts = []) {
+  // A payment told three times (the bank's debit, the card's "received", the card's own extra note) needs more than one pass.
+  let cur = txns; let changed = false;
+  for (let pass = 0; pass < 3; pass += 1) {
+    const r = tidyOnce(cur, accounts);
+    if (!r.changed) break;
+    cur = r.txns; changed = true;
+  }
+  return { txns: cur, changed };
+}
+
+/** The card payment with one more message folded in: the payment stays as it is, the message is remembered on it. */
+const foldNote = (payment, note) => ({ ...payment, smsKeys: uniq([...keysOf(payment), ...keysOf(note)]) });
+
+function tidyOnce(txns = [], accounts = []) {
   const wait = txns.filter(isReviewSms).slice().sort((a, b) => at(a) - at(b));
   if (wait.length < 2) return { txns, changed: false };
   const kept = [];
@@ -249,9 +308,12 @@ export function tidyReview(txns = [], accounts = []) {
     const i = kept.findIndex((k) => relation(k, r));
     if (i < 0) { kept.push(r); continue; }
     const k = kept[i];
-    const merged = relation(k, r) === 'cardpay'
-      ? (isCardSide(r) ? cardPaymentRow(r, k, accounts) : cardPaymentRow(k, r, accounts))
-      : mergePurchase(k, r);
+    const rel = relation(k, r);
+    const merged = rel === 'cardnote'
+      ? (isCardPayment(k) ? foldNote(k, r) : foldNote(r, k))
+      : rel === 'cardpay'
+        ? (isCardSide(r) ? cardPaymentRow(r, k, accounts) : cardPaymentRow(k, r, accounts))
+        : mergePurchase(k, r);
     kept[i] = { ...merged, id: k.id };
     changes.set(k.id, kept[i]);
     gone.add(r.id);
