@@ -59,6 +59,9 @@ function NetworkMark({ network, ink, fs }) {
   return <Text numberOfLines={1} accessibilityLabel={`${tr('Card network')} ${n}`} style={{ color: ink, fontWeight: '800', fontSize: fs(15), letterSpacing: 0.5 }}>{n.toUpperCase()}</Text>;
 }
 
+/** The room above each face for its soft shadow (inside the face's own view, never outside it). */
+const FACE_SHADOW = 10;
+
 const Face = React.memo(function Face({
   card, index, top, enter, sheenAt, moveDelay, expanded, revealNum, wt, breath, amp, scrollY, stackY, viewH, width, onPress, ghost, leaving, onGone, pill, onCopy, copiedKey,
 }) {
@@ -193,9 +196,11 @@ const Face = React.memo(function Face({
 
   return (
     <Animated.View pointerEvents={leaving || ghost ? 'none' : 'auto'}
-      style={{ position: 'absolute', left: 0, right: 0, top: 0, height: WALLET.faceH, zIndex: index + 1, opacity: alpha, transform: [{ translateY: Animated.add(Animated.add(pos, flyY), breathY) }, { rotate: flyRot }, { scale }] }}>
-      {/* A soft shadow just above the face, falling on the card behind it, so the layers of the stack stay apart. */}
-      {index > 0 && <LinearGradient pointerEvents="none" colors={[withAlpha(TILE.ink, '00'), withAlpha(TILE.ink, '2E')]} style={{ position: 'absolute', left: 6, right: 6, top: -10, height: 10, borderTopLeftRadius: 18, borderTopRightRadius: 18 }} />}
+      style={{ position: 'absolute', left: 0, right: 0, top: -FACE_SHADOW, height: WALLET.faceH + FACE_SHADOW, paddingTop: FACE_SHADOW, zIndex: index + 1, opacity: alpha, transform: [{ translateY: Animated.add(Animated.add(pos, flyY), breathY) }, { rotate: flyRot }, { scale }] }}>
+      {/* A soft shadow just above the face, falling on the card behind it, so the layers of the stack stay apart. It is drawn INSIDE this
+          view (the view starts FACE_SHADOW higher): Android does not redraw what a view paints outside its own box, which left copies of
+          other cards on the screen while the stack moved. */}
+      {index > 0 && <LinearGradient pointerEvents="none" colors={[withAlpha(TILE.ink, '00'), withAlpha(TILE.ink, '2E')]} style={{ position: 'absolute', left: 6, right: 6, top: 0, height: FACE_SHADOW, borderTopLeftRadius: 18, borderTopRightRadius: 18 }} />}
       {tilt ? <Animated.View style={{ transform: [{ perspective: 700 }, { rotateX: tilt }] }}>{body}</Animated.View> : body}
     </Animated.View>
   );

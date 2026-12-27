@@ -9,5 +9,6 @@ export async function run({ ck, section }) {
   ck('the long name shrinks a little before it is cut', /adjustsFontSizeToFit minimumFontScale=\{0\.78\}[^>]*>\{lines\.title\}/.test(src));
   ck('CREDIT / DEBIT sits beside the chip, not half-hidden under the title', src.indexOf('{lines.kind.toUpperCase()}') > src.indexOf('backgroundColor: CARD_FACE.chip'));
   ck('no big circle drawing an arc on every strip', !src.includes('borderRadius: 85'));
-  ck('a soft shadow keeps the layers apart', src.includes("top: -10, height: 10"));
+  ck('a soft shadow keeps the layers apart', src.includes('top: 0, height: FACE_SHADOW'));
+  ck('nothing is painted outside a face view (Android left copies of cards while the stack moved)', !/top: -\d+, height: \d+/.test(src) && src.includes('top: -FACE_SHADOW, height: WALLET.faceH + FACE_SHADOW, paddingTop: FACE_SHADOW'));
 }
