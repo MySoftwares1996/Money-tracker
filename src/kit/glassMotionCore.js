@@ -6,9 +6,9 @@
  *   BUTTON   a glass button swells a little under the finger (PRESS_GROW) and springs back.
  *   MENU     a pop-up menu grows out of the row it belongs to (from MENU_FROM) with a spring and fades in over MENU_FADE_MS.
  */
-export const SWITCH = { tension: 170, friction: 17, lensMs: 160, LENS_X: 1.3, LENS_Y: 1.5, LENS_FILL: 0.3 };
-export const BUTTON = { PRESS_GROW: 1.04, tension: 260, friction: 14 };
-export const MENU = { MENU_FROM: 0.4, tension: 190, friction: 16, MENU_FADE_MS: 160, rowHeight: 44, width: 232, gap: 4 };
+export const SWITCH = { tension: 120, friction: 18, lensMs: 160, LENS_X: 1.3, LENS_Y: 1.5, LENS_FILL: 0.3 };
+export const BUTTON = { PRESS_GROW: 1.02, tension: 180, friction: 19 };   // Softer ×3: grows less and settles with no wobble (was 1.04, 260 / 14)
+export const MENU = { MENU_FROM: 0.4, tension: 150, friction: 19, MENU_FADE_MS: 220, rowHeight: 44, width: 232, gap: 4 };
 
 /**
  * Where the menu goes: under the row when it fits, else above it; never off the screen.

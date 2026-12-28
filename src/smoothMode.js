@@ -53,7 +53,7 @@ export function fadeParams({ delay = 0, distance = 18, duration = 420 } = {}, on
 }
 
 /** How a press feels: smooth mode dips to 0.98 and back, no spring and no bounce; otherwise a spring to `to`. */
-export function pressParams(to = 0.96, on = smooth) {
+export function pressParams(to = 0.98, on = smooth) {
   return on ? { to: 0.98, spring: false, inMs: 80, outMs: 140 } : { to, spring: true, inMs: 0, outMs: 0 };
 }
 

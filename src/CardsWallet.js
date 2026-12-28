@@ -12,6 +12,7 @@
  * by itself (Cards.js useAutoHide). All native-driven values sit on the outer view of a face; the tilt (driven by the scroll offset)
  * sits on its own inner view, because one view cannot mix the two.
  */
+import { softSpring } from './kit/softMotionCore';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, AppState, Easing, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -82,7 +83,7 @@ const Face = React.memo(function Face({
     if (firstTop.current) { firstTop.current = false; pos.setValue(top); return undefined; }
     if (ghost || !wt.animate) { pos.setValue(top); return undefined; }
     const a = wt.spring
-      ? Animated.spring(pos, { toValue: top, delay: delayRef.current, speed: 14, bounciness: 6, useNativeDriver: true })
+      ? Animated.spring(pos, { toValue: top, delay: delayRef.current, ...softSpring(14, 6), useNativeDriver: true })
       : Animated.timing(pos, { toValue: top, delay: delayRef.current, duration: wt.expandMs, easing: Easing.out(Easing.cubic), useNativeDriver: true });
     a.start();
     return () => a.stop();
@@ -94,7 +95,7 @@ const Face = React.memo(function Face({
   useEffect(() => {
     if (enter < 0 || !wt.animate) { fly.setValue(1); sheen.setValue(1); return undefined; }
     const a = wt.spring
-      ? Animated.spring(fly, { toValue: 1, delay: enter, speed: 10, bounciness: 7, useNativeDriver: true })
+      ? Animated.spring(fly, { toValue: 1, delay: enter, ...softSpring(10, 7), useNativeDriver: true })
       : Animated.timing(fly, { toValue: 1, delay: enter, duration: wt.flyMs, easing: Easing.out(Easing.cubic), useNativeDriver: true });
     const b = sheenAt >= 0 && wt.sheenMs ? Animated.timing(sheen, { toValue: 1, delay: sheenAt, duration: wt.sheenMs, easing: Easing.inOut(Easing.quad), useNativeDriver: true }) : null;
     a.start();

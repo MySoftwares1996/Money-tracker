@@ -2,6 +2,7 @@
  * The pastel gradient tile of the Widgets look (from the widgets-cards kit): a soft two-tone box with dark text that dips a little when
  * pressed. Tiles stay pastel in light and dark, as in the kit. Used by the Settings cards.
  */
+import { softSpring } from '../kit/softMotionCore';
 import React from 'react';
 import { View, Text, Pressable, Animated } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -12,7 +13,7 @@ const START = { x: 0.25, y: 0 }; const END = { x: 0.75, y: 1 };
 /** A pressable that dips to 0.96 and springs back. */
 export function PressScale({ onPress, style, children, ...rest }) {
   const s = React.useRef(new Animated.Value(1)).current;
-  const to = (x) => Animated.spring(s, { toValue: x, speed: 40, bounciness: 4, useNativeDriver: true }).start();
+  const to = (x) => Animated.spring(s, { toValue: x, ...(x < 1 ? { speed: 40, bounciness: 0 } : softSpring(40, 4)), useNativeDriver: true }).start();
   return (
     <Pressable accessibilityRole="button" onPress={onPress} onPressIn={() => to(0.96)} onPressOut={() => to(1)} style={style} {...rest}>
       <Animated.View style={{ transform: [{ scale: s }] }}>{children}</Animated.View>

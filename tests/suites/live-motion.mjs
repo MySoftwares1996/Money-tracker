@@ -10,5 +10,5 @@ export async function run({ ck, section }) {
   ck('animations default to always; "follow the phone" only when chosen', motionModeFrom({}) === 'always' && motionModeFrom({ motionMode: 'follow' }) === 'follow' && motionModeFrom({ motionMode: 'always' }) === 'always' && getMotionMode() === 'always');
   ck('the phone\'s Remove animations does not flatten the app by default', effectiveReduce(true) === false && effectiveReduce(true, 'follow') === true);
   const plan = motionPlan({ reduce: effectiveReduce(true), smooth: smoothFrom({ smoothMode: true }), focused: true });
-  ck('the plan plays the full motion: springs, 800 ms count-up and bar, 260 ms rise', plan.animate && plan.spring && plan.countMs === 800 && plan.ringMs === 800 && plan.riseMs === 260);
+  ck('the plan plays the full motion: springs, 800 ms count-up and bar, 380 ms soft rise', plan.animate && plan.spring && plan.countMs === 800 && plan.ringMs === 800 && plan.riseMs === 380);
 }

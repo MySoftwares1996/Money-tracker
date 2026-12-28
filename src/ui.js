@@ -1,3 +1,4 @@
+import { softSpring } from './kit/softMotionCore';
 import React from 'react';
 import { quiet } from './errorLog';
 import {
@@ -93,7 +94,7 @@ function TabItem({ x, m, on, badge, onChange }) {
     if (on && !was.current && !reduceNow() && !isSmooth()) {
       Animated.sequence([
         Animated.timing(pop, { toValue: m.pop, duration: 110, easing: Easing.out(Easing.quad), useNativeDriver: true }),
-        Animated.spring(pop, { toValue: 1, speed: 18, bounciness: 6, overshootClamping: true, useNativeDriver: true }),
+        Animated.spring(pop, { toValue: 1, ...softSpring(18, 6), overshootClamping: true, useNativeDriver: true }),
       ]).start();
     }
     was.current = on;
@@ -653,10 +654,10 @@ function useSwipeDown(visible, close, dirty) {
     onPanResponderRelease: (e, g) => {
       const go = g.dy > FULL_SHEET.swipeClose || (g.vy > 0.9 && g.dy > 30);
       if (go && !ref.current.dirty) { ref.current.close(); return; }
-      Animated.spring(y, { toValue: 0, speed: 18, bounciness: 4, useNativeDriver: true }).start();
+      Animated.spring(y, { toValue: 0, ...softSpring(18, 4), useNativeDriver: true }).start();
       if (go) ref.current.close();
     },
-    onPanResponderTerminate: () => Animated.spring(y, { toValue: 0, speed: 18, bounciness: 4, useNativeDriver: true }).start(),
+    onPanResponderTerminate: () => Animated.spring(y, { toValue: 0, ...softSpring(18, 4), useNativeDriver: true }).start(),
   }), []); // eslint-disable-line react-hooks/exhaustive-deps
   return { y, handlers: pan.panHandlers };
 }
@@ -1532,7 +1533,7 @@ try { AccessibilityInfo.addEventListener?.('reduceMotionChanged', (v) => { phone
  * A press spring: the pressed thing dips and bounces back. `to` is how small it gets (0.96 for a button, 0.985 for a
  * big card). With reduced motion it only dims, it does not move.
  */
-export function usePressSpring(to = 0.96) {
+export function usePressSpring(to = 0.98) {
   const scale = React.useRef(new Animated.Value(1)).current;
   const onPressIn = React.useCallback(() => {
     if (reduceNow()) return;
@@ -1545,7 +1546,7 @@ export function usePressSpring(to = 0.96) {
     if (reduceNow()) return;
     const p = pressParams(to);
     if (!p.spring) Animated.timing(scale, { toValue: 1, duration: p.outMs, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
-    else Animated.spring(scale, { toValue: 1, speed: 24, bounciness: 9, useNativeDriver: true }).start();
+    else Animated.spring(scale, { toValue: 1, ...softSpring(24, 9), useNativeDriver: true }).start();
   }, [scale, to]);
   return { scale, onPressIn, onPressOut };
 }
@@ -1562,7 +1563,7 @@ export function UndoBar({ message, actionLabel = 'Undo', onAction, onDone, secon
   const y = React.useRef(new Animated.Value(120)).current;
   React.useEffect(() => {
     if (!message) return undefined;
-    if (reduceNow()) y.setValue(0); else { y.setValue(120); settle(y, 0, { speed: 14, bounciness: 9, ms: 200 }).start(); }
+    if (reduceNow()) y.setValue(0); else { y.setValue(120); settle(y, 0, { ...softSpring(14, 9), ms: 260 }).start(); }
     const timer = setTimeout(() => {
       if (reduceNow()) { onDone?.(); return; }
       Animated.timing(y, { toValue: 120, duration: 200, useNativeDriver: true }).start(() => onDone?.());

@@ -7,6 +7,7 @@
  *   <SoftPress onPress highlight={k.pressed} scale={1}>...</SoftPress>         a row in a group: the highlight fades in
  * `style` may be a function of { pressed } like Pressable's. Every other prop goes to the Pressable.
  */
+import { softSpring } from './softMotionCore';
 import React, { useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet } from 'react-native';
 import { useReduceMotion } from '../iosMotion';
@@ -22,7 +23,7 @@ export default function SoftPress({ children, style, scale = SOFT_PRESS.scale, d
   const go = (to) => {
     if (!moves) { v.setValue(0); return; }
     if (to) Animated.timing(v, { toValue: 1, duration: SOFT_PRESS.inMs, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-    else Animated.spring(v, { toValue: 0, speed: 16, bounciness: 6, useNativeDriver: true }).start();
+    else Animated.spring(v, { toValue: 0, ...softSpring(16, 6), useNativeDriver: true }).start();
   };
   const base = typeof style === 'function' ? style({ pressed }) : style;
   const baseOpacity = (StyleSheet.flatten(base) || {}).opacity;

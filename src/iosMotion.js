@@ -16,6 +16,7 @@
  *   SegmentBar                 four segments that fill in turn
  *   UnlockGlyph                the lock that scales and turns into a tick
  */
+import { softSpring } from './kit/softMotionCore';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, AccessibilityInfo, Easing, LayoutAnimation, Pressable, View, Text } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
@@ -92,7 +93,7 @@ export function usePressScale(to = PRESS_SCALE) {
   const run = (toValue) => {
     const p = planRef.current;
     if (!p.animate) return;
-    if (p.spring) Animated.spring(scale, { toValue, speed: 40, bounciness: toValue < 1 ? 0 : 8, useNativeDriver: true }).start();
+    if (p.spring) Animated.spring(scale, { toValue, ...(toValue < 1 ? { speed: 40, bounciness: 0 } : softSpring(40, 8)), useNativeDriver: true }).start();
     else Animated.timing(scale, { toValue, duration: toValue < 1 ? 80 : 140, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
   };
   useEffect(() => () => scale.stopAnimation(), [scale]);
@@ -225,7 +226,7 @@ export function SegmentBar({ filled, color, track, height = 6 }) {
     const anims = vals.map((v, i) => {
       const to = filled[i] ? 1 : 0;
       if (!plan.animate) { v.setValue(to); return null; }
-      return plan.spring ? Animated.spring(v, { toValue: to, speed: 18, bounciness: 6, delay: i * 40, useNativeDriver: true }) : Animated.timing(v, { toValue: to, duration: plan.fadeMs, useNativeDriver: true });
+      return plan.spring ? Animated.spring(v, { toValue: to, ...softSpring(18, 6), delay: i * 40, useNativeDriver: true }) : Animated.timing(v, { toValue: to, duration: plan.fadeMs, useNativeDriver: true });
     }).filter(Boolean);
     if (!anims.length) return undefined;
     const a = Animated.parallel(anims);
@@ -254,8 +255,8 @@ export function UnlockGlyph({ done, size = 112, lockColor, tickColor, bg }) {
     const a = Animated.parallel([
       Animated.timing(swap, { toValue: 1, duration: 180, useNativeDriver: true }),
       Animated.sequence([
-        Animated.timing(pop, { toValue: 1.18, duration: 140, useNativeDriver: true }),
-        plan.spring ? Animated.spring(pop, { toValue: 1, speed: 14, bounciness: 8, useNativeDriver: true }) : Animated.timing(pop, { toValue: 1, duration: 120, useNativeDriver: true }),
+        Animated.timing(pop, { toValue: 1.08, duration: 160, useNativeDriver: true }),
+        plan.spring ? Animated.spring(pop, { toValue: 1, ...softSpring(14, 8), useNativeDriver: true }) : Animated.timing(pop, { toValue: 1, duration: 120, useNativeDriver: true }),
       ]),
     ]);
     a.start();

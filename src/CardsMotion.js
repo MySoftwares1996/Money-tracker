@@ -12,6 +12,7 @@
  *   CopyToast         the bottom note that slides up, stays, and slides away
  *   SlideRow          a list row that slides in from the right (staggered after an unlock or when new) and out when deleted
  */
+import { softSpring } from './kit/softMotionCore';
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -86,7 +87,7 @@ export function LockCircle({ phase, shakeKey = 0, size = 112, bg, lockColor, okC
     const t = timesRef.current;
     if (!t.animate) return undefined;
     pop.setValue(0.4);
-    const a = t.spring ? Animated.spring(pop, { toValue: 1, speed: 12, bounciness: 14, useNativeDriver: true }) : Animated.timing(pop, { toValue: 1, duration: t.relockMs, useNativeDriver: true });
+    const a = t.spring ? Animated.spring(pop, { toValue: 1, ...softSpring(12, 14), useNativeDriver: true }) : Animated.timing(pop, { toValue: 1, duration: t.relockMs, useNativeDriver: true });
     a.start();
     return () => a.stop();
   }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps

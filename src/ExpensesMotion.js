@@ -6,6 +6,7 @@
  * Timing numbers are in src/expensesMotionCore.js; every piece asks the shared motion plan (src/iosMotion.js) first, so reduce motion,
  * Smooth and soft mode and "Always show animations" all apply, and with nothing allowed to move each one shows its end state at once.
  */
+import { softSpring } from './kit/softMotionCore';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, View, Text } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
@@ -63,7 +64,7 @@ export function PulseOnChange({ value, children, style }) {
     was.current = value;
     if (!plan.animate) return undefined;
     s.setValue(PULSE_FROM);
-    const a = plan.spring ? Animated.spring(s, { toValue: 1, speed: 14, bounciness: 8, useNativeDriver: true }) : Animated.timing(s, { toValue: 1, duration: PULSE_MS, useNativeDriver: true });
+    const a = plan.spring ? Animated.spring(s, { toValue: 1, ...softSpring(14, 8), useNativeDriver: true }) : Animated.timing(s, { toValue: 1, duration: PULSE_MS, useNativeDriver: true });
     a.start();
     return () => a.stop();
   }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -79,7 +80,7 @@ export function SlideInRight({ children, onceKey = 'expenses-review', again, sty
   useEffect(() => {
     if (!made) return undefined;
     // A small bounce as it lands (a spring); in Smooth and soft mode a short plain slide.
-    const a = plan.spring ? Animated.spring(v, { toValue: 1, speed: 12, bounciness: 7, useNativeDriver: true }) : Animated.timing(v, { toValue: 1, duration: 180, easing: Easing.out(Easing.cubic), useNativeDriver: true });
+    const a = plan.spring ? Animated.spring(v, { toValue: 1, ...softSpring(12, 7), useNativeDriver: true }) : Animated.timing(v, { toValue: 1, duration: 180, easing: Easing.out(Easing.cubic), useNativeDriver: true });
     return settle(a, v);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (!made) return <View style={style}>{children}</View>;
@@ -203,7 +204,7 @@ export function SqueezeBox({ children, style, scaleTo = 0.94 }) {
   const s = useRef(new Animated.Value(1)).current;
   const go = (to) => {
     if (!plan.animate) return;
-    if (plan.spring) Animated.spring(s, { toValue: to, speed: 40, bounciness: to < 1 ? 0 : 8, useNativeDriver: true }).start();
+    if (plan.spring) Animated.spring(s, { toValue: to, ...(to < 1 ? { speed: 40, bounciness: 0 } : softSpring(40, 8)), useNativeDriver: true }).start();
     else Animated.timing(s, { toValue: to, duration: 100, useNativeDriver: true }).start();
   };
   return <Animated.View onTouchStart={() => go(scaleTo)} onTouchEnd={() => go(1)} onTouchCancel={() => go(1)} style={[style, { transform: [{ scale: s }] }]}>{children}</Animated.View>;
@@ -257,7 +258,7 @@ export function IconPop({ enter = null, children, style }) {
   const v = useRef(new Animated.Value(delay < 0 ? 1 : 0)).current;
   useEffect(() => {
     if (delay < 0) return undefined;
-    const a = Animated.sequence([Animated.delay(delay + ICON_POP_DELAY_MS), Animated.spring(v, { toValue: 1, speed: 18, bounciness: 9, useNativeDriver: true })]);
+    const a = Animated.sequence([Animated.delay(delay + ICON_POP_DELAY_MS), Animated.spring(v, { toValue: 1, ...softSpring(18, 9), useNativeDriver: true })]);
     return settle(a, v);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   if (delay < 0) return <View style={style}>{children}</View>;

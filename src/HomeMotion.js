@@ -13,6 +13,7 @@
  *   useIntroOnce    true on the first show of a key since the app started, false afterwards
  *   useAfterInteractions  false until the first frame has settled (true at once when it is not the first show)
  */
+import { softSpring } from './kit/softMotionCore';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, Text, View } from 'react-native';
 import { useMotionPlan, usePressScale, motionNow } from './iosMotion';
@@ -172,7 +173,7 @@ export function BounceOnce({ on, children }) {
     const plan = motionNow();                  // asked when it happens (no navigation needed: the tab bar also sits inside sheets)
     if (on && !was.current && plan.animate) {
       const up = Animated.timing(s, { toValue: plan.spring ? TAB_BOUNCE_SCALE : 1.08, duration: 110, easing: Easing.out(Easing.quad), useNativeDriver: true });
-      const down = plan.spring ? Animated.spring(s, { toValue: 1, speed: 16, bounciness: 8, useNativeDriver: true }) : Animated.timing(s, { toValue: 1, duration: 120, useNativeDriver: true });
+      const down = plan.spring ? Animated.spring(s, { toValue: 1, ...softSpring(16, 8), useNativeDriver: true }) : Animated.timing(s, { toValue: 1, duration: 120, useNativeDriver: true });
       const a = Animated.sequence([up, down]);
       a.start();
       was.current = on;

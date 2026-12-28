@@ -4,6 +4,7 @@
  * budget, cash envelopes, and what is left of last month's budget for a goal. Insights: when you spend, trip / event budgets, the
  * money health score, category rules and the family's month. Also the swipe on a transaction row.
  */
+import { softSpring } from './kit/softMotionCore';
 import React, { useMemo, useRef, useState } from 'react';
 import { View, Text, Pressable, Animated, PanResponder } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -67,7 +68,7 @@ export function SwipeRow({ onDelete, onCopy, children }) {
     onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 14 && Math.abs(g.dx) > Math.abs(g.dy) * 2.5,
     onPanResponderMove: (_, g) => dx.setValue(Math.max(-140, Math.min(140, g.dx))),
     onPanResponderRelease: (_, g) => {
-      const back = () => Animated.spring(dx, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
+      const back = () => Animated.spring(dx, { toValue: 0, useNativeDriver: true, ...softSpring(12, 4) }).start();
       if (g.dx < -90) { back(); act.current.onDelete?.(); } else if (g.dx > 90) { back(); act.current.onCopy?.(); } else back();
     },
     onPanResponderTerminate: () => Animated.spring(dx, { toValue: 0, useNativeDriver: true }).start(),

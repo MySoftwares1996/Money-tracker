@@ -5,10 +5,10 @@ const src = (p) => fs.readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8
 
 export async function run({ ck, section }) {
   section('Soft pass: the numbers');
-  ck('a section fades in over 240 ms and glides 8 points', PANE_IN.ms === 240 && PANE_IN.rise === 8);
-  ck('a press eases to 98% and 90% over 140 ms', SOFT_PRESS.scale === 0.98 && SOFT_PRESS.dim === 0.9 && SOFT_PRESS.inMs === 140);
+  ck('a section fades in over 340 ms and glides 6 points', PANE_IN.ms === 340 && PANE_IN.rise === 6);
+  ck('a press eases to 98.5% and 92% over 160 ms', SOFT_PRESS.scale === 0.985 && SOFT_PRESS.dim === 0.92 && SOFT_PRESS.inMs === 160);
   ck('full pages: rounded 20, swipe down 110 points to close', FULL_SHEET.radius === 20 && FULL_SHEET.swipeClose === 110);
-  ck('chips fade their colour over 180 ms', CHIP_FADE_MS === 180);
+  ck('chips fade their colour over 280 ms', CHIP_FADE_MS === 280);
   ck('softer cards: 20 corners, a wider and lighter shadow', LEDGER_SIZES.radius === 20 && LEDGER_SHADOW.light.shadowRadius === 22 && LEDGER_SHADOW.light.shadowOpacity < 0.07);
   ck('lists ripple 45 ms apart (the kit timing)', STAGGER_MS === 45);
 

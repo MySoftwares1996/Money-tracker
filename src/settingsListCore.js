@@ -4,7 +4,7 @@
  *   unusualWords    the grey value beside "Unusual charge alerts" for a level (off | big | all).
  *   everyWords      the grey value beside "Auto backup" for how often it runs (days between backups).
  */
-export const SETTINGS_PAGE = { from: 48, tension: 140, friction: 18 };
+export const SETTINGS_PAGE = { from: 40, tension: 110, friction: 19 };   // Softer ×3: was 48, 140 / 18
 
 const UNUSUAL = { off: 'Off', big: 'Big ones', all: 'All' };
 export const unusualWords = (level) => UNUSUAL[level] || UNUSUAL.off;

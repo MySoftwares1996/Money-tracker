@@ -4,13 +4,13 @@
  * only short, plain fades (no spring, no bounce, no cascade). A screen that is not in front plays nothing.
  */
 
-export const STAGGER_STEP_MS = 30;       // rows rise in 30 ms apart ...
+export const STAGGER_STEP_MS = 40;       // rows rise in 40 ms apart (Softer ×3: was 30) ...
 export const STAGGER_ROWS = 12;          // ... for the first twelve only; a long list never cascades
 export const SOFT_STAGGER_CAP_MS = 90;   // in Smooth and soft mode no row waits longer than this
 export const RING_MS = 800;              // the health ring fills over this long
 export const RING_SOFT_MS = 240;         // ... and over this long in Smooth and soft mode
-export const PRESS_SCALE = 0.96;         // a pressed button dips to this
-export const EXPAND_MS = 260;            // a portal opening in place
+export const PRESS_SCALE = 0.98;         // a pressed button dips to this (Softer ×3: was 0.96)
+export const EXPAND_MS = 340;            // a portal opening in place (Softer ×3: was 260)
 export const EXPAND_SOFT_MS = 160;
 
 const num = (n, d = 0) => (Number.isFinite(Number(n)) ? Number(n) : d);
@@ -27,12 +27,12 @@ export function motionPlan({ reduce = false, smooth = false, focused = true } = 
     spring: animate && !smooth,
     stagger: animate,                                 // rows still rise in, but in smooth mode they wait 90 ms at most (src/smoothMode.js MAX_STAGGER_MS) and rise less far
     staggerCapMs: smooth ? SOFT_STAGGER_CAP_MS : staggerTotal(),
-    riseDistance: smooth ? 10 : 14,
-    riseMs: smooth ? 220 : 260,
+    riseDistance: smooth ? 6 : 8,                     // Softer ×3: rows glide up less far and more slowly (was 14 over 260 ms)
+    riseMs: smooth ? 300 : 380,
     ringMs: animate ? (smooth ? RING_SOFT_MS : RING_MS) : 0,
     countMs: animate ? (smooth ? RING_SOFT_MS : RING_MS) : 0,
     expandMs: animate ? (smooth ? EXPAND_SOFT_MS : EXPAND_MS) : 0,
-    fadeMs: animate ? (smooth ? 120 : 260) : 0,
+    fadeMs: animate ? (smooth ? 200 : 320) : 0,
   };
 }
 
