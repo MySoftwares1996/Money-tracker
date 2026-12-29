@@ -136,3 +136,18 @@ export function paydayPlan(db, now = new Date()) {
 export const shortDate = (d) => `${d.getDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()]}`;
 /** "around the 1st" */
 export const ordinal = (n) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
+
+/**
+ * The money range the payday chart draws, { lo, hi }. When the money never goes below zero the chart no longer starts at ₹0: a
+ * balance of ₹4.8 lakh losing ₹900 a day was a flat line at the very top of an empty box. It starts a little under the lowest point
+ * instead (1.5 times the fall below it), so the slope down to salary day shows. Below zero, zero stays in the range (the dashed line).
+ */
+export function chartRange(balances = []) {
+  const v = (balances || []).map(Number).filter(Number.isFinite);
+  if (!v.length) return { lo: 0, hi: 1 };
+  const hi = Math.max(...v); const low = Math.min(...v);
+  if (low < 0) return { lo: low, hi: Math.max(hi, 1) };
+  const fall = hi - low;
+  if (fall <= 0) return { lo: Math.max(0, low - Math.max(1, hi * 0.1)), hi: hi || 1 };
+  return { lo: Math.max(0, low - fall * 1.5), hi };
+}

@@ -2,7 +2,7 @@
  * Monthly Expenses: the app shell. It opens straight into Expenses; Add transaction is the only other screen.
  */
 import React, { useEffect, useRef } from 'react';
-import { AppState } from 'react-native';
+import { AppState, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -12,6 +12,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { quiet, markAppUp, noteBoot, checkLastBoot } from './src/errorLog';
 import { StoreProvider, useStore } from './src/store';
 import ErrorBoundary from './src/ErrorBoundary';
+import { GlassCircle } from './src/kit/Glass';
 import { setCurrency } from './src/currency';
 import { ThemeProvider, useTheme, SPLASH } from './src/theme';
 import { tr } from './src/i18n';
@@ -141,7 +142,7 @@ function Root() {
       <StatusBar style={t.dark ? 'light' : 'dark'} />
       <Stack.Navigator
         initialRouteName="Expenses"
-        screenOptions={{
+        screenOptions={({ navigation }) => ({
           headerStyle: { backgroundColor: t.bg },
           headerShadowVisible: false,
           headerTintColor: t.accent,
@@ -149,7 +150,12 @@ function Root() {
           headerTitleAlign: 'left',
           contentStyle: { backgroundColor: t.bg },
           animation: 'fade_from_bottom',
-        }}
+          // Cards and Add transaction get the same round glass back button as Settings (it was a plain blue arrow).
+          ...(t.ios && !t.bento ? {
+            headerBackVisible: false,
+            headerLeft: ({ canGoBack }) => (canGoBack ? <View style={{ marginRight: 12 }}><GlassCircle size={40} onPress={() => navigation.goBack()} accessibilityLabel={tr('Back')} /></View> : null),
+          } : null),
+        })}
       >
         <Stack.Screen name="Expenses" getComponent={() => require('./src/shell/MainTabs').default} options={{ title: tr('Expenses'), headerShown: false }} />
         <Stack.Screen name="Cards" getComponent={() => require('./src/screens/Cards').default} options={{ title: tr('Cards'), animation: 'slide_from_right' }} />

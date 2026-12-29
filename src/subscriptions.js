@@ -75,7 +75,16 @@ export function findSubscriptions(txns, { recurring = [], hidden = [], now = new
 }
 
 /** What the not-yet-set-up subscriptions cost in a year, and how many there are. */
+/**
+ * Rent, EMIs, loans, school fees, trips: payments that repeat but are not "quiet" subscriptions. The sheet lists them apart, and the
+ * "You pay quietly" total leaves them out (it counted the rent and the yearly trip as if they were Netflix). Looks at the payee and the
+ * category names.
+ */
+const BILL = /\brent\b|\bemi\b|\bloans?\b|mortgage|house ?owner|landlord|maintenance|society|school|tuition|college|\bfees?\b|travel|\btrips?\b|holiday|vacation|tour\b|salary|\bmaid\b|\bcook\b|\bdriver\b|chit|\bsip\b|mutual fund|investment|\brd\b|recurring deposit|insurance premium|tax/i;
+export const isBill = (s) => BILL.test([s?.name, s?.category, s?.main].filter(Boolean).join(' '));
+
+/** The totals of the subscriptions only (bills and rent left out): { yearly, count, todo }. */
 export function subscriptionTotals(list) {
-  const rows = list || [];
+  const rows = (list || []).filter((r) => !isBill(r));
   return { yearly: rows.reduce((s, r) => s + r.yearly, 0), count: rows.length, todo: rows.filter((r) => !r.known).length };
 }

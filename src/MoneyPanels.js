@@ -117,7 +117,7 @@ const freqLabel = (f) => tr((FREQUENCIES.find((x) => x[0] === f) || FREQUENCIES[
 const parseLocal = (s) => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, m - 1, d, 12); };
 
 /** Repeating expenses in one place: add, edit, pause, delete. The entries themselves are made by generateRecurring when the screen opens. */
-export function RecurringCard({ recurring = [], categories = [], onSave }) {
+export function RecurringCard({ recurring = [], categories = [], onSave, onFind }) {
   const t = useTheme();
   const P = usePal();
   const [open, setOpen] = useState(false);
@@ -141,6 +141,8 @@ export function RecurringCard({ recurring = [], categories = [], onSave }) {
                 a11y={{ label: `${r.title} ${inr(r.amount)} ${freqLabel(r.frequency)}${r.paused ? ', ' + tr('Paused') : ''}` }} />
             ))}
             <IosRow title="Add a repeating expense" icon="plus" onPress={() => edit(null)} chevron={false} />
+            {/* Subscriptions finds the payments that already repeat in your entries; one tap there makes them repeating here. */}
+            {!!onFind && <IosRow title="Find them in your entries" subtitle="Subscriptions spots payments that repeat every month" icon="🔍" onPress={onFind} />}
           </IosGroup>
         </View>
       ) : (

@@ -51,7 +51,8 @@ const RULES = [
   [/flight|air ?ticket|airline/i, '✈️'],
   [/parking|toll|fastag/i, '🅿️'],
   [/\bcars?\b|bike|vehicle|two.?wheeler/i, '🚗'],
-  [/travel|trip|tour|holiday|vacation|transport|commute/i, '🧳'],
+  [/transport|commute/i, '🚌'],                      // Transport had the suitcase of Travel, so every Uber or Metro row showed a suitcase
+  [/travel|trip|tour|holiday|vacation/i, '🧳'],
   [/medic|pharma|chemist|doctor|hospital|clinic|health|dental|lab test|\bscan/i, '💊'],
   [/insurance|policy|premium|lic\b/i, '🛡️'],
   [/gym|fitness|yoga|sport/i, '🏋️'],

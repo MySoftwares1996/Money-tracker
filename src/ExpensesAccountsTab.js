@@ -12,7 +12,7 @@ import { useExpensesLook } from './expensesLook';
 import { initialOf } from './expensesHomeCore';
 import { dueBadge, limitUsed } from './cardAccountCore';
 import { blend } from './colour';
-import { bankMark } from './bankMarks';
+import { bankMark, markTextSize } from './bankMarks';
 import BankLogo from './BankLogo';
 import { StaggerItem } from './kit';
 import { Chip } from './kit/Chip';
@@ -42,7 +42,7 @@ export function AccountCard({ name, kindLabel, spent, balance, updated, tint, is
           <View style={{ marginRight: 10 }}><BankLogo name={name} kind={isCash ? 'cash' : kindLabel} card={!!card} size={28} /></View>
         ) : (
           <View style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: panel, alignItems: 'center', justifyContent: 'center', marginRight: 10 }}>
-            <Text style={{ color: L.ink, fontSize: t.fs(13), fontWeight: '800' }}>{mark.text || initialOf(name)}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} maxFontSizeMultiplier={1} style={{ color: L.ink, fontSize: markTextSize(mark.text || initialOf(name), 28), fontWeight: '800', letterSpacing: -0.2 }}>{mark.text || initialOf(name)}</Text>
           </View>
         )}
         <View style={{ flex: 1, minWidth: 0 }}>

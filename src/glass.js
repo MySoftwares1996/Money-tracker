@@ -3,6 +3,7 @@ import { View, Switch as NativeSwitch, StyleSheet, useWindowDimensions } from 'r
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Defs, RadialGradient, Stop, Circle } from 'react-native-svg';
 import { useTheme, BENTO } from './theme';
+import { IosSwitch } from './iosChrome';
 import { rimStyle, glassBox, glassField, glassPill, chipGlass, tintGlass, colourGlassBox, glassLine, wallpaperBlobs, makeWallCache, segTrack, segPill, dockMetrics, DOCK, SEG_PAD, CHIP_ROW } from './glassCore';
 
 export { rimStyle, glassBox, glassField, glassPill, chipGlass, tintGlass, colourGlassBox, glassLine, wallpaperBlobs, segTrack, segPill, dockMetrics, DOCK, SEG_PAD, CHIP_ROW };
@@ -155,6 +156,9 @@ export function GlassSwitch({ trackColor, thumbColor, ...props }) {
   const t = useTheme();
   const g = t.glass;
   // The iOS style: the green iOS switch on, grey off, a white knob (src/themeData.js IOS).
+  // The iOS look (not Bento): the iOS 27 pill switch used in Settings (src/iosChrome.js), so Reminders, Ring settings and every
+  // other page show the same switch instead of the old small Android one.
+  if (t.ios && !t.bento) return <IosSwitch value={!!props.value} onValueChange={props.onValueChange} accessibilityLabel={props.accessibilityLabel} disabled={props.disabled} />;
   if (t.ios) return <NativeSwitch {...props} trackColor={{ false: t.iosTok.switchOff, true: t.iosTok.green }} thumbColor={t.iosTok.knobColor} ios_backgroundColor={t.iosTok.switchOff} />;
   return (
     <NativeSwitch

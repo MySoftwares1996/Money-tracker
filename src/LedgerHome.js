@@ -190,11 +190,11 @@ function DuesCard({ dues, hidden, onToggle, onOpen }) {
   const groups = [['Credit cards', dues.cards, dues.totals.cards], ['Bills payable', dues.bills, dues.totals.bills], ['Loans payable', dues.loans, dues.totals.loans]].filter((g) => g[1].length);
   if (!expanded) {
     return (
-      <Pressable accessibilityRole="button" accessibilityLabel={`${tr('To pay')}, ${trf('{n} items', { n: items })}, ${hidden ? tr('hidden') : inr(dues.totals.all)}. ${tr('Opens the list')}`} onPress={() => setExpanded(true)}
+      <Pressable accessibilityRole="button" accessibilityLabel={`${tr('To pay')}, ${trf(items === 1 ? '{n} item' : '{n} items', { n: items })}, ${hidden ? tr('hidden') : inr(dues.totals.all)}. ${tr('Opens the list')}`} onPress={() => setExpanded(true)}
         style={{ marginTop: 10, minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: L.card, borderRadius: L.radius, borderWidth: L.border ? 1 : 0, borderColor: L.border, paddingHorizontal: 12 }}>
         <View>
           <Text style={{ color: L.ink, fontSize: t.fs(14), fontWeight: '700' }}>{tr('To pay')}</Text>
-          <Text style={{ color: L.secondary, fontSize: t.fs(11.5) }}>{trf('{n} items', { n: items })}</Text>
+          <Text style={{ color: L.secondary, fontSize: t.fs(11.5) }}>{trf(items === 1 ? '{n} item' : '{n} items', { n: items })}</Text>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <Text style={{ color: L.danger, fontSize: t.fs(16), fontWeight: '800', fontVariant: ['tabular-nums'] }}>{money(dues.totals.all)}</Text>

@@ -7,6 +7,7 @@
  * phone keeps outside the data. Its `integrity` lists what it holds; a written file is read back and compared with it before an older
  * copy is removed, and a restore refuses a file that does not match its own list.
  */
+import { clockOf } from './clockWords';
 import { REMOVED_SECTIONS } from './storeCore';
 import { BACKUP_SECTIONS } from './backup';
 import { isAutoBackupName } from './autoBackupCore';
@@ -64,7 +65,7 @@ export function planDue(plan, now = new Date()) {
   return !(tried > okAt && now.getTime() - tried < RETRY_MS);
 }
 
-const clock = (d) => d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }).replace(/\bam\b/i, 'am').replace(/\bpm\b/i, 'pm');
+const clock = (d) => clockOf(d);   // "6:00 PM", one way across the app (src/clockWords.js)
 /** "Today, 6:00 pm" / "Yesterday, 6:00 pm" / "Tomorrow, ..." / "2 Dec, 6:00 pm". */
 export function dayWords(date, now = new Date()) {
   if (!date) return '';
@@ -83,7 +84,7 @@ export function planWords(plan, now = new Date()) {
   const latestPhone = p.last && p.last.ok ? p.last.name : '';
   const latestDrive = p.lastDrive && p.lastDrive.ok ? p.lastDrive.name : '';
   return {
-    next: !(pl.phone || pl.drive) ? 'Choose where to back up first' : !p.enabled ? 'Off' : dayWords(next, now),
+    next: !(pl.phone || pl.drive) ? 'Pick a place below' : !p.enabled ? 'Off' : dayWords(next, now),
     last: lastOk ? dayWords(new Date(lastOk), now) : 'Never',
     latest: latestPhone || (lastOk ? '' : 'None yet'),
     latestDrive: latestDrive || 'None yet',
@@ -157,7 +158,7 @@ export const folderRefusal = (uri, detail) => {
 };
 
 /** What to say when this app build cannot write into a Google Drive folder (a build made before the native folder calls). */
-export const NEEDS_NEW_BUILD = 'Saving into a Google Drive folder needs the newest app build (an APK update). Until then pick a folder on this phone.';
+export const NEEDS_NEW_BUILD = 'A Drive folder needs the newest app build (APK). Until then, use a folder on this phone.';
 
 /**
  * The backup files to remove so only the newest `keep` remain: every automatic backup counts on its own (several in one day are all kept until they are

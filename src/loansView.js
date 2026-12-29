@@ -97,7 +97,8 @@ export function loansView(db, now = new Date()) {
   // Who: people with amounts (a person with several loans is one line), and the largest amount for the bars.
   const group = (list) => { const m = new Map(); for (const r of list) m.set(r.person, r2((m.get(r.person) || 0) + r.amount)); return [...m.entries()].map(([person, amount]) => ({ person, amount })).sort((a, b) => b.amount - a.amount); };
   const whoOwes = group(receivable);
-  const youOwe = [...cards.map((c) => ({ person: `${c.person} · card`, amount: c.amount })), ...group(payable)].sort((a, b) => b.amount - a.amount);
+  // "ICICI card" stays "ICICI card" (it was "ICICI card · card"); a name without the word gets " · card" so it reads as a card.
+  const youOwe = [...cards.map((c) => ({ person: /\bcard\b/i.test(String(c.person)) ? String(c.person) : `${c.person} · card`, amount: c.amount })), ...group(payable)].sort((a, b) => b.amount - a.amount);
   // Money movements (loans + shared bills), newest first, and the six months for the bars.
   const flows = [...items.flatMap(loanFlows), ...sharedFlows(db)].filter((f) => f.at).sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
   const months = [];

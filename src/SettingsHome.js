@@ -10,6 +10,7 @@
  * Every other row opens the same screen it always did (through `go`, from the Expenses screen). Choices are small chips, times and
  * counts are pop-up menus, buttons are glass capsules (src/kit/Glass.js).
  */
+import { clock12 } from './clockWords';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Animated, BackHandler } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -127,7 +128,7 @@ export default function SettingsHome({ page: pageProp, setPage: setPageProp, dat
   // Every row of the list, in its group. `words` help the search find it.
   const groups = [
     { key: 'quick', title: '', rows: [
-      { key: 'review', icon: 'moon', tint: 'indigo', title: 'Daily review', value: review.enabled ? review.time : '', switchValue: !!review.enabled, onSwitch: (v) => setReview({ enabled: v }), words: 'reminder night evening' },
+      { key: 'review', icon: 'moon', tint: 'indigo', title: 'Daily review', value: review.enabled ? clock12(review.time) : '', switchValue: !!review.enabled, onSwitch: (v) => setReview({ enabled: v }), words: 'reminder night evening' },
       ...(canReadSms ? [{ key: 'smsquick', icon: 'chat', tint: 'green', title: 'Bank SMS', switchValue: !!smsCfg.capture, onSwitch: toggleSms, words: 'sms read capture' }] : []),
       { key: 'auto', icon: 'refresh', tint: 'blue', title: 'Auto backup', value: plan && plan.enabled ? tr(everyWords(plan.everyDays)) : '', switchValue: !!(plan && plan.enabled), onSwitch: toggleAuto, words: 'schedule daily drive' },
     ] },
@@ -324,7 +325,7 @@ export default function SettingsHome({ page: pageProp, setPage: setPageProp, dat
               {g.rows.flatMap((r) => [
                 <Row key={r.key} r={r} />,
                 // The daily review's time sits right under its switch, as a pop-up menu.
-                r.key === 'review' && review.enabled ? <MenuRow key="reviewtime" title="Review time" options={REVIEW_TIMES.map((tm) => ({ key: tm, label: tm }))} value={review.time} onPick={(tm) => setReview({ time: tm })} /> : null,
+                r.key === 'review' && review.enabled ? <MenuRow key="reviewtime" title="Review time" options={REVIEW_TIMES.map((tm) => ({ key: tm, label: clock12(tm) }))} value={review.time} valueLabel={clock12(review.time)} onPick={(tm) => setReview({ time: tm })} /> : null,
               ]).filter(Boolean)}
             </IosGroup>
           ))}

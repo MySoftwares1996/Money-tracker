@@ -50,7 +50,11 @@ export function IosTabBar({ tabs, value, onChange, badges = {}, look = null }) {
   const barH = Math.max(58, m.height - 10);
   const barBottom = Math.max(insets.bottom, 6) + 4;
   const hasSel = items.some((x) => x.key === value);
-  const selW = Math.min(Math.round(barW * 0.34), 160);
+  // The chosen pill is as wide as its name needs (icon, gap, padding and the name at 13 pt), within 30-44% of the bar, so a long
+  // name such as "Transactions" is never cut to "Transacti…" and the other icons keep at least 44 points each.
+  const selLabel = tr((items.find((x) => x.key === value) || {}).label || '');
+  const selNeed = Math.ceil(selLabel.length * t.fs(13) * 0.6) + 20 + 6 + 16 + 8;
+  const selW = Math.min(Math.max(selNeed, Math.round(barW * 0.3)), Math.round(barW * 0.44), barW - 2 - 44 * Math.max(items.length - 1, 0));
   const otherW = hasSel ? (barW - 2 - selW) / Math.max(items.length - 1, 1) : (barW - 2) / Math.max(items.length, 1);   // exact widths, so the chosen pill always has room for its name
   const shownValue = React.useRef(value);
   if (shownValue.current !== value) { shownValue.current = value; try { LayoutAnimation.configureNext(LayoutAnimation.create(220, 'easeInEaseOut', 'opacity')); } catch { /* no animation is fine */ } }       // real blur behind the bar (Glass blur on, a build and a phone that can): the bar's own colour goes over it, see-through
@@ -78,7 +82,7 @@ export function IosTabBar({ tabs, value, onChange, badges = {}, look = null }) {
             style={{ width: on ? selW : otherW, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, paddingHorizontal: 3 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch', flex: 1, borderRadius: 26, gap: 6, paddingHorizontal: on ? 8 : 0, overflow: 'hidden', backgroundColor: on ? blend(colour, k.dark ? 0.22 : 0.13, k.bar) : 'transparent' }}>
               <LiveTabIcon name={x.icon || x.key} color={colour} size={k.tabIcon} on={on} />
-              {on && <Text numberOfLines={1} maxFontSizeMultiplier={1.25} style={{ color: colour, fontSize: t.fs(13), fontWeight: '600', flexShrink: 1 }}>{tr(x.label)}</Text>}
+              {on && <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85} maxFontSizeMultiplier={1.25} style={{ color: colour, fontSize: t.fs(13), fontWeight: '600', flexShrink: 1 }}>{tr(x.label)}</Text>}
             </View>
             {!!badge && (
               <View style={{ position: 'absolute', top: 6, right: '22%', minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: k.red }}>
@@ -224,7 +228,7 @@ export function IosCard({ title, footer, children, style }) {
  * a choice row, `destructive` for a red title. `icon` (a name from src/uiIcons.js, or an emoji) on a 30 x 30 square of `iconBg`
  * with a white glyph; the separator then starts after the icon (58), else at 16. `avatar` (initials) puts a 58 dp circle first and a larger title (a profile row). `last` hides the separator. `a11y` { label, hint }.
  */
-export function IosRowView({ title, subtitle, subtitleColor, value, valueColor, icon, iconBg, avatar, avatarImage, onPress, chevron, switchValue, onSwitch, tick, destructive, right, last, disabled, a11y, switchLabel, compact, solidIcon }) {
+export function IosRowView({ title, subtitle, subtitleLines = 3, subtitleColor, value, valueColor, icon, iconBg, avatar, avatarImage, onPress, chevron, switchValue, onSwitch, tick, destructive, right, last, disabled, a11y, switchLabel, compact, solidIcon }) {
   const t = useTheme();
   const k0 = t.iosTok;
   const k = solidIcon && k0.softIcons ? { ...k0, softIcons: false } : k0;   // solidIcon: the iOS Settings look, a white symbol on a coloured square
@@ -250,7 +254,7 @@ export function IosRowView({ title, subtitle, subtitleColor, value, valueColor, 
       )}
       <View style={{ flex: 1, minWidth: 0, paddingVertical: compact ? 5 : 9, paddingRight: 8 }}>
         <Text style={{ color: destructive ? k.red : k.label, fontSize: t.fs(avatar ? 20 : k.rowText), fontWeight: avatar ? '600' : k.softIcons ? '500' : '400' }}>{text}</Text>
-        {!!subtitle && <Text numberOfLines={3} style={{ color: subtitleColor || k.secondary, fontSize: t.fs(k.subText), marginTop: 2, lineHeight: t.fs(k.subText + 5) }}>{tr(subtitle)}</Text>}
+        {!!subtitle && <Text numberOfLines={subtitleLines} style={{ color: subtitleColor || k.secondary, fontSize: t.fs(k.subText), marginTop: 2, lineHeight: t.fs(k.subText + 5) }}>{tr(subtitle)}</Text>}
       </View>
       {value != null && value !== '' && <Text numberOfLines={1} style={{ color: valueColor || k.secondary, fontSize: t.fs(k.valueText), flexShrink: 1, maxWidth: '50%', textAlign: 'right' }}>{value}</Text>}
       {isSwitch && <View style={{ marginLeft: 10 }}><IosSwitch decorative pressed={pressed} value={!!switchValue} /></View>}

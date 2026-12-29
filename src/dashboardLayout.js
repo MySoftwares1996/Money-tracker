@@ -14,7 +14,7 @@ export const SECTIONS = [
     { key: 'Calculator', icon: '🧮', label: 'Calculator', hint: 'Scientific, GST, units and more' },
   ] },
   { title: 'Money', color: 'teal', items: [
-    { key: 'Expenses', icon: '💸', label: 'Daily Expenses', hint: 'Money in / out' },
+    { key: 'Expenses', icon: '💸', label: 'Expenses', hint: 'Money in / out' },
     { key: 'Cards', icon: '💳', label: 'Cards', hint: 'Card numbers, kept locked' },
     { key: 'Loans', icon: '🤝', label: 'Loans', hint: 'Money you gave or took' },
     { key: 'Investment', icon: '📈', label: 'Investments', hint: 'Portfolio log' },

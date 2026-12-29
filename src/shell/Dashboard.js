@@ -216,7 +216,7 @@ export default function Dashboard({ onGo }) {
         <View style={{ ...cardBox(L), paddingHorizontal: 16, paddingVertical: 14, marginBottom: 14 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
             <Text style={{ flex: 1, color: L.ink, fontSize: t.fs(15), fontWeight: '700', letterSpacing: -0.1 }}>{tr('Needs attention')}</Text>
-            <View accessible accessibilityLabel={`${att.length + alerts.length} ${tr('items')}`} style={{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, backgroundColor: k.red, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: t.fs(12), fontWeight: '700' }}>{att.length + alerts.length}</Text></View>
+            <View accessible accessibilityLabel={`${att.length + alerts.length} ${tr(att.length + alerts.length === 1 ? 'item' : 'items')}`} style={{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, backgroundColor: k.red, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: t.fs(12), fontWeight: '700' }}>{att.length + alerts.length}</Text></View>
           </View>
           {att.map((a, i) => {
             const tone = a.tone === 'red' ? k.red : a.tone === 'purple' ? k.icons.purple : k.icons.orange;

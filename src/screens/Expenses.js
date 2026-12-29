@@ -25,7 +25,7 @@ import BackupSheet from '../BackupSheet';
 import { GlassCircle } from '../kit/Glass';
 import { SETTINGS_PAGE_TITLES } from '../settingsListCore';
 import SettingsHome from '../SettingsHome';
-import { restorePhoneLocal, loadPlan, cardsRestoreResult } from '../autoBackup';
+import { restorePhoneLocal, cardsRestoreResult } from '../autoBackup';
 import { restoreCardsWords } from '../cardsBackupCore';
 import { holdingCount } from '../portfolioCore';
 import { checkIntegrity } from '../backupSchedule';
@@ -69,7 +69,6 @@ import { Btn, OptionChips, usePal } from '../iosMoney';
 import { AdaptCard as Card, Caption, BigFigure, Status, Tile, MBtn, InCardCtx } from '../iosDaily';
 import { listTransactions, filterChoices, daySections, dayHeading, activeFilterCount, TXN_TYPES, TXN_SORTS, EMPTY_LIST_FILTER } from '../expenseList';
 import { takePendingUndo, runPendingUndo, setPendingUndo } from '../undoStore';
-import { firstRunView } from '../firstRun';
 import SubscriptionsSheet from '../SubscriptionsSheet';
 import SavingsGoalsSheet from '../SavingsGoalsSheet';
 import { weekLine } from '../weekLine';
@@ -1010,16 +1009,7 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
     else setDrill(null);
   };
 
-  // First-run checklist on Home (src/firstRun.js).
-  const [backedUp, setBackedUp] = useState(false);
-  useEffect(() => { loadPlan().then((p) => setBackedUp(!!p.lastOkAt)).catch(() => {}); }, [backupOpen]);
-  const firstRun = firstRunView({ accounts: (data.expenses.accounts || []).length, entries: (data.expenses.txns || []).length, hasBudget: Number(data.expenses.budgets?.[mk] || 0) > 0, backedUp }, !!data.settings?.hideFirstRun);
-  const onFirstStep = (key) => {
-    if (key === 'account') setActiveTab('manage');
-    else if (key === 'entry') navigation.navigate('AddTransaction', {});
-    else if (key === 'budget') openBudget();
-    else if (key === 'backup') setBackupOpen(true);
-  };
+  // The first-run checklist lives on the Dashboard only ("Set up Money Hub"); Expenses Home showed a second one, "Get started · 3 of 4", with the same steps.
 
   const mainCats = data.expenses.mainCategories || [];
   const openBudget = () => {
@@ -1565,7 +1555,7 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
         <View style={{ padding: t.ledger ? 12 : 16, paddingTop: t.ledger ? 4 : 16 }}>
 
           {t.ledger && activeTab === 'home' ? (
-            <LedgerHome weekLineData={weekLineNow} firstRun={firstRun} onFirstStep={onFirstStep} onFirstClose={() => update({ settings: { hideFirstRun: true } })} dues={duesNow} duesHidden={!!data.settings?.hideDues} onToggleDues={() => update({ settings: { hideDues: !data.settings?.hideDues } })} onOpenLoans={() => setLoansOpen(true)}
+            <LedgerHome weekLineData={weekLineNow} dues={duesNow} duesHidden={!!data.settings?.hideDues} onToggleDues={() => update({ settings: { hideDues: !data.settings?.hideDues } })} onOpenLoans={() => setLoansOpen(true)}
               label={periodLabel(mk)} isCurrent={isCurrent} spent={ring.spent} budget={ring.limit} income={earned} daysLeft={daysLeft} perDay={ring.perDay}
               rows={todayRows} yesterday={yesterdayRows} reviewCount={unreviewed.length}
               onTrends={() => { setInsightTab('trends'); setActiveTab('insights'); }}
@@ -2080,7 +2070,7 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
 
               <SectionHead title="Repeating expenses" />
               <RecurringCard recurring={data.expenses.recurring || NO_LIST} categories={data.expenses.spendCategories || NO_LIST}
-                onSave={(list) => update((db) => ({ ...db, expenses: { ...db.expenses, recurring: list } }))} />
+                onSave={(list) => update((db) => ({ ...db, expenses: { ...db.expenses, recurring: list } }))} onFind={() => setSubsOpen(true)} />
 
               <SectionHead title="Spending by month" />
               <Card style={{ marginBottom: 18 }}>
@@ -2493,7 +2483,7 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
       </Sheet>
 
       <SavingsGoalsSheet visible={goalsOpen} onClose={() => setGoalsOpen(false)} data={data} update={update} />
-      <SubscriptionsSheet visible={subsOpen} onClose={() => setSubsOpen(false)} data={data} update={update} />
+      <SubscriptionsSheet visible={subsOpen} onClose={() => setSubsOpen(false)} data={data} update={update} onRepeating={() => { setSubsOpen(false); setMoreSheet('repeat'); }} />
       <BackupSheet visible={backupOpen} onClose={() => setBackupOpen(false)} data={data} onRestore={() => { setBackupOpen(false); setTimeout(() => restoreBackupFile(), 300); }} />
       <DuplicatesSheet visible={dupOpen} onClose={() => setDupOpen(false)} data={data} update={update} />
       <StatementReconcileSheet visible={reconcileOpen} onClose={() => setReconcileOpen(false)} data={data} update={update}
@@ -2546,7 +2536,7 @@ export default function Expenses({ navigation, route, section = 'expenses', onSe
           {moreSheet === 'lists' && <ManageTab data={data} update={update} section="lists" onEditAccount={() => {}} />}
           {moreSheet === 'rules' && <RulesCard />}
           {moreSheet === 'repeat' && <RecurringCard recurring={data.expenses.recurring || NO_LIST} categories={data.expenses.spendCategories || NO_LIST}
-            onSave={(list) => update((db) => ({ ...db, expenses: { ...db.expenses, recurring: list } }))} />}
+            onSave={(list) => update((db) => ({ ...db, expenses: { ...db.expenses, recurring: list } }))} onFind={() => { setMoreSheet(null); setSubsOpen(true); }} />}
         </Sheet>
       )}
 

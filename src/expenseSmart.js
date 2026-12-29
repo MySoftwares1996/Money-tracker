@@ -365,6 +365,8 @@ export function parseQuickEntry(text, { categories = [], incomeCategories = [], 
   return {
     type, amount: round2(amount),
     party: party ? title(party) : '',
+    // With no "at/to/from" payee, what it was for names the entry ("250 tea hdfc yesterday" -> "Tea"), so "Paid to" is not left empty.
+    label: !party && what && what.split(' ').length <= 4 ? title(what) : '',
     what, category,
     main: fromPayee && fromPayee.category === category ? fromPayee.main : null,
     tags: fromPayee && fromPayee.category === category ? fromPayee.tags || [] : [],

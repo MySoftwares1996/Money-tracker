@@ -21,8 +21,8 @@ export async function run({ ck: rawCk, section }) {
   const failed = { ...p0, lastTryAt: new Date(2026, 11, 1, 18, 5).toISOString() };
   ck(!planDue(failed, new Date(2026, 11, 1, 18, 30)) && planDue(failed, new Date(2026, 11, 1, 21, 6)), 'a failed try waits three hours');
   ck(planDue({ ...p0, enabled: false }, new Date(2026, 11, 2)) === false, 'off: never due');
-  ck(dayWords(new Date(2026, 11, 1, 18, 0), now) === 'Today, 6:00 pm' && dayWords(new Date(2026, 10, 30, 18, 0), now) === 'Yesterday, 6:00 pm', 'Today / Yesterday wording');
-  ck(planWords(done, now).last === 'Yesterday, 6:00 pm' && planWords(DEFAULT_PLAN, now).next === 'Choose where to back up first', 'the screen words');
+  ck(dayWords(new Date(2026, 11, 1, 18, 0), now) === 'Today, 6:00 PM' && dayWords(new Date(2026, 10, 30, 18, 0), now) === 'Yesterday, 6:00 PM', 'Today / Yesterday wording');
+  ck(planWords(done, now).last === 'Yesterday, 6:00 PM' && planWords(DEFAULT_PLAN, now).next === 'Pick a place below', 'the screen words');
 
   const driveOnly = { ...DEFAULT_PLAN, driveFolderUri: 'content://com.google.android.apps.docs.storage/tree/x', phoneOn: false };
   const { placesOf } = await import('../../src/backupSchedule.js');

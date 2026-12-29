@@ -35,7 +35,7 @@ import { exportCards, pickCardsFile, openCardsFile } from '../cardsFile';
 import { getCardsBackupPass, setCardsBackupPass, clearCardsBackupPass, pendingCards, openPendingCards, dropPendingCards } from '../cardsBackup';
 import { cardsBackupLine, passwordProblem, CARDS_PASS_MIN } from '../cardsBackupCore';
 import { usePal, Btn, OptionChips as Chips } from '../iosMoney';
-import { NETWORKS, detectNetwork, cardLabel, typeWord, maskNumber, groupNumber, expiryState, cardWarnings, checkCard, findSameNumber, filterCards } from '../cardsCore';
+import { NETWORKS, detectNetwork, cardLabel, typeWord, maskNumber, groupNumber, expiryState, cardWarnings, checkCard, findSameNumber, filterCards, typingExpiry } from '../cardsCore';
 
 const BLANK = { id: null, bank: '', type: 'debit', network: '', number: '', name: '', expiry: '', cvv: '', helpline: '', link: '', notes: '', statementDay: 0, dueDay: 0 };
 
@@ -475,15 +475,15 @@ export default function Cards({ navigation, route }) {
           <View>
             <Field label="Bank" value={form.bank} onChangeText={setF('bank')} autoCapitalize="words" />
             <Chips label="Type" options={['Debit', 'Credit']} value={form.type === 'credit' ? 'Credit' : 'Debit'} onChange={(v) => setF('type')(v === 'Credit' ? 'credit' : 'debit')} />
-            <Field label="Card number" value={form.number} onChangeText={(v) => setForm((f) => ({ ...f, number: v.replace(/[^\d ]/g, ''), network: f.network && f.network !== 'Other' ? f.network : (detectNetwork(v) || f.network) }))} keyboardType="number-pad" />
+            <Field label="Card number" value={groupNumber(form.number)} onChangeText={(v) => setForm((f) => ({ ...f, number: v.replace(/\D/g, '').slice(0, 19), network: f.network && f.network !== 'Other' ? f.network : (detectNetwork(v) || f.network) }))} keyboardType="number-pad" />
             <Chips label="Network" options={NETWORKS} value={form.network || detectNetwork(form.number) || 'Other'} onChange={setF('network')} />
             <Field label="Name on card" value={form.name} onChangeText={setF('name')} autoCapitalize="characters" />
-            <Field label="Expiry (MM/YY)" value={form.expiry} onChangeText={setF('expiry')} keyboardType="numbers-and-punctuation" />
+            <Field label="Expiry (MM/YY)" value={form.expiry} onChangeText={(v) => setF('expiry')(typingExpiry(v))} keyboardType="number-pad" />
             <Field label="CVV (optional)" value={form.cvv} onChangeText={(v) => setF('cvv')(v.replace(/\D/g, '').slice(0, 4))} keyboardType="number-pad" secureTextEntry />
             <Field label="Helpline (optional)" value={form.helpline} onChangeText={setF('helpline')} keyboardType="phone-pad" />
             <Field label="Website (optional)" value={form.link} onChangeText={setF('link')} autoCapitalize="none" autoCorrect={false} />
             {form.type === 'credit' && (
-              <IosGroup title="Bill dates (credit cards, optional)" footer="Only the day numbers are saved, inside the locked Cards storage. No reminders, no link to Daily Expenses.">
+              <IosGroup title="Bill dates (credit cards, optional)" footer="Only the day numbers are saved, inside the locked Cards storage. No reminders, no link to Expenses.">
                 <IosRow title="Statement day each month" value={dayWord(form.statementDay)} onPress={() => setDayPick({ scope: 'form', key: 'statementDay' })} chevron />
                 <IosRow title="Due day each month" value={dayWord(form.dueDay)} onPress={() => setDayPick({ scope: 'form', key: 'dueDay' })} chevron />
               </IosGroup>

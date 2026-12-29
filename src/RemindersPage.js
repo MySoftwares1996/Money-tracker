@@ -5,6 +5,7 @@ import React from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { GlassSwitch as Switch } from './glass';
 import { Sheet } from './ui';
+import { Chip, ChipRow } from './kit/Chip';
 import { useTheme } from './theme';
 import { inr } from './store';
 import { tr, trf } from './i18n';
@@ -37,16 +38,9 @@ export default function RemindersPage({ visible, onClose, review, onReview, unre
           <Switch accessibilityLabel={tr('Remind me to review the day')} value={f.reviewOn} onValueChange={(v) => onReview({ enabled: v })} />
         </View>
         {f.reviewOn && (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 12 }}>
-            {TIMES.map((tm) => {
-              const on = f.reviewTime === tm;
-              return (
-                <Pressable key={tm} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={timeWords(tm)} onPress={() => onReview({ time: tm })}
-                  style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: 99, justifyContent: 'center', backgroundColor: on ? L.primary : L.chip }}>
-                  <Text style={{ color: on ? L.onPrimary : L.ink, fontSize: t.fs(13.5), fontWeight: '700' }}>{timeWords(tm)}</Text>
-                </Pressable>
-              );
-            })}
+          <View style={{ paddingBottom: 12 }}>
+            {/* Small chips (the owner's rule), not the big 44 dp buttons. */}
+            <ChipRow wrap>{TIMES.map((tm) => <Chip key={tm} label={timeWords(tm)} selected={f.reviewTime === tm} onPress={() => onReview({ time: tm })} />)}</ChipRow>
           </View>
         )}
       </LookCard>

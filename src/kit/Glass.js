@@ -56,7 +56,7 @@ export function GlassButton({ title, onPress, kind = 'prominent', colour: fill, 
       <Animated.View style={[{ height: h, borderRadius: h / 2, paddingHorizontal: small ? 14 : 22, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, opacity: disabled ? 0.45 : 1, transform: [{ scale: g.scale }] }, glassFace(k, kind, fill)]}>
         {prominent && <LinearGradient pointerEvents="none" colors={[blend(BRAND.white, 0.14, fill || k.blue), fill || k.blue]} start={{ x: 0, y: 0 }} end={{ x: 0, y: 1 }} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: h / 2 }} />}
         {!!icon && <UiGlyph name={icon} size={t.fs(18)} color={colour} />}
-        <Text numberOfLines={1} style={{ color: colour, fontSize: t.fs(small ? 15 : 17), fontWeight: '600', flexShrink: 1 }}>{tr(title)}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ color: colour, fontSize: t.fs(small ? 15 : 17), fontWeight: '600', flexShrink: 1 }}>{tr(title)}</Text>
       </Animated.View>
     </Pressable>
   );

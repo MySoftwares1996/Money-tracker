@@ -8,7 +8,7 @@ import { alertTr } from './alertTr';
 import { Small, Row, Field, Sheet, chipGlass } from './ui';
 import { AdaptCard as Card, Head as IosHead } from './iosDaily';
 import { Btn } from './iosMoney';
-import { IosGroup, IosRow, IosSegmented } from './iosKit';
+import { IosGroup, IosRow } from './iosKit';
 import { useTheme, BRAND } from './theme';
 import { inr } from './store';
 import { tr, trf } from './i18n';
@@ -224,12 +224,6 @@ export default function ManageTab({ data, update, onEditAccount, onOpenEntry, on
         );
       })}
 
-      {showLists && (
-        <KitChipRow style={{ marginBottom: 8 }}>
-          <KitChip tone="bad" label="Start a new category structure" onPress={startNewStructure} />
-        </KitChipRow>
-      )}
-
       {showLists && MANAGE_LISTS.map((l) => {
         const rows = listRows(data, l.key);
         return (
@@ -256,6 +250,13 @@ export default function ManageTab({ data, update, onEditAccount, onOpenEntry, on
         );
       })}
 
+      {/* The one action that clears the lists sits at the very bottom, after them (it was above the first list, the first thing seen). */}
+      {showLists && (
+        <KitChipRow style={{ marginTop: 16, marginBottom: 8 }}>
+          <KitChip tone="bad" label="Start a new category structure" onPress={startNewStructure} />
+        </KitChipRow>
+      )}
+
       <AccountsSetupSheet visible={setupOpen} onClose={() => setSetupOpen(false)} data={data} update={update} />
 
       <Sheet visible={!!addAcct} onClose={() => setAddAcct(null)} title={addAcct?.kind === 'credit card' ? 'Add credit card' : addAcct?.kind === 'bank' ? 'Add bank' : 'Add cash or wallet'}>
@@ -264,7 +265,7 @@ export default function ManageTab({ data, update, onEditAccount, onOpenEntry, on
             <Field label={addAcct.kind === 'credit card' ? 'Card name' : 'Name'} value={addAcct.name} onChangeText={(v) => setAddAcct({ ...addAcct, name: v })}
               placeholder={addAcct.kind === 'credit card' ? 'HDFC Millennia' : addAcct.kind === 'bank' ? 'SBI Savings' : 'Paytm'} />
             {(addAcct.kind === 'cash' || addAcct.kind === 'wallet') && (t.ios ? (
-              <IosSegmented accessibilityLabel="Kind" style={{ marginBottom: 12 }} value={addAcct.kind} onChange={(k) => setAddAcct({ ...addAcct, kind: k })} options={[['cash', 'Cash'], ['wallet', 'Wallet']]} />
+              <KitChipRow wrap style={{ marginBottom: 12 }}>{[['cash', 'Cash'], ['wallet', 'Wallet']].map(([k, label]) => <KitChip key={k} label={label} selected={addAcct.kind === k} onPress={() => setAddAcct({ ...addAcct, kind: k })} />)}</KitChipRow>
               ) : (
               <Row style={{ flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
                 {['cash', 'wallet'].map((k) => {

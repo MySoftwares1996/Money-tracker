@@ -14,15 +14,14 @@ import { CountText } from './kit/CountUp';
 import { Sheet } from './ui';
 import { inr } from './store';
 import { tr, trf } from './i18n';
-import { shortDate, ordinal, PAY_SCOPES } from './paydayCore';
+import { shortDate, ordinal, PAY_SCOPES, chartRange } from './paydayCore';
 
 const W = 300;
 const HGT = 64;
 
 function Chart({ plan, colour, mark, salary, grid }) {
   const pts = [{ balance: plan.start }, ...plan.series];
-  const max = Math.max(1, ...pts.map((p) => p.balance));
-  const min = Math.min(0, ...pts.map((p) => p.balance));
+  const { lo: min, hi: max } = chartRange(pts.map((p) => p.balance));   // not from ₹0 when the money stays above it (src/paydayCore.js)
   const n = Math.max(1, pts.length - 1);
   const xy = (p, i) => [(i / n) * (W - 8), HGT - ((p.balance - min) / (max - min || 1)) * HGT];
   const d = pts.map((p, i) => { const [x, y] = xy(p, i); return `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`; }).join(' ');

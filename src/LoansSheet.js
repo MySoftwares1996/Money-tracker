@@ -9,6 +9,9 @@ import { openJump } from './shell/jump';
 import React, { useMemo, useState } from 'react';
 import { View, Text, Pressable, Share } from 'react-native';
 import { Sheet, Field, DateTimeField } from './ui';
+import { IosTabBar } from './iosChrome';
+import { DASHBOARD_TAB } from './shell/shellCore';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { UiGlyph } from './uiIcons';
 import TabIcon from './tabIcons';
 import { bankMark } from './bankMarks';
@@ -217,10 +220,24 @@ const Hero = ({ big, bigColour, sub, sub2, cells }) => {
 /** What each line of the Transactions tab looks like. */
 const FLOW_SYMBOL = { 'You lent': '📤', 'You borrowed': '📥', 'Paid back to you': '💰', 'You paid back': '💸', 'You paid (settled)': '💸', 'Paid you (settled)': '💰', 'Shared bill · owes you': '🧾', 'Shared bill · you owe': '🧾' };
 const TAB_ICONS = { overview: 'layers', receivables: 'arrowLeft', payables: 'arrowRight', transactions: 'receipt' };
-/** The bottom bar of Loans, as in the older app: Overview, Receivables, a round + for a new loan, Payables, Transactions. */
+const BAR_ICONS = { overview: 'overview', receivables: 'moneyIn', payables: 'moneyOut', transactions: 'list' };   // the floating bar's line icons (src/tabIcons.js)
+/**
+ * The bottom bar of Loans. In the iOS look it is the same floating pill bar as Expenses and Settings (src/iosChrome.js IosTabBar):
+ * the Dashboard icon, Overview, Receivables, Payables, Transactions, and the round + above it on the right for a new loan. The older
+ * flat bar (icons over small names, the + in the middle) stays for the other looks.
+ */
 function LoanTabBar({ tab, onTab, onAdd, onHome }) {
   const t = useTheme();
   const k = t.iosTok;
+  const insets = useSafeAreaInsets();
+  if (t.ios && !t.bento) {
+    const tabs = [...(onHome ? [DASHBOARD_TAB] : []), ...TABS.map(([key, label]) => ({ key, label, icon: BAR_ICONS[key] })), { key: '__add', label: 'Add a loan', center: true }];
+    return (
+      <View style={{ height: 58 + Math.max(insets.bottom, 6) + 8 }}>
+        <IosTabBar tabs={tabs} value={tab} onChange={(key) => (key === '__dashboard' ? onHome && onHome() : key === '__add' ? onAdd() : onTab(key))} />
+      </View>
+    );
+  }
   const item = ([key, label]) => (
     <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: tab === key }} accessibilityLabel={tr(label)} onPress={() => onTab(key)}
       style={{ flex: 1, minHeight: 46, alignItems: 'center', justifyContent: 'center' }}>
@@ -350,7 +367,9 @@ export default function LoansSheet({ visible, onClose, data, update, inline = fa
             {v.youOwe.length > 0 && (<><Head title="You owe" /><Card><Bars list={v.youOwe.slice(0, 8).map((x) => ({ ...x, label: `${bankMark(x.label, 'credit card').bg ? '💳' : '👤'} ${x.label}` }))} colour={k.red} /></Card></>)}
             <Head title="Last 6 months" />
             <Card>
-              <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: 110, gap: 6, marginTop: 10 }}>
+              {/* No money lent, borrowed or paid back in six months: say so, not an empty box of bare month names. */}
+              {!v.months.some((m) => m.in || m.out) && <Text style={{ color: k.secondary, fontSize: t.fs(13), textAlign: 'center', marginTop: 12 }}>{tr('No loan money moved in the last 6 months.')}</Text>}
+              <View style={{ flexDirection: 'row', alignItems: 'flex-end', height: v.months.some((m) => m.in || m.out) ? 110 : 24, gap: 6, marginTop: 10 }}>
                 {v.months.map((m) => {
                   const max = Math.max(1, ...v.months.map((x) => Math.max(x.in, x.out)));
                   return (

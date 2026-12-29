@@ -12,7 +12,7 @@ import { IosGroup, IosRow } from './iosKit';
 import { Sheet, Small } from './ui';
 import { Chip, ChipRow } from './kit';
 import { rupees } from './loanCore';
-import { repaymentTargets } from './repayMatch';
+import { repaymentTargets, loanPromptWanted } from './repayMatch';
 import { groupRowTitle } from './loanGroups';
 import LoanMultiPick from './LoanMultiPick';
 
@@ -28,6 +28,8 @@ export default function LoanPick({ draft, value, onChange }) {
   const label = value ? (value.kind === 'newloan' ? tr(incoming ? 'New loan · I took' : 'New loan · I gave') : value.kind === 'multi' ? `${value.person} · ${value.parts.length} ${tr('loans')}` : value.person) : tr('No');
   const pick = (x) => { onChange(x); setOpen(false); setMany(false); };
   const loanCount = targets.filter((x) => x.kind === 'loan').length;
+  // Only when it may be a loan (a loan word, a person a loan is open with, ₹1,000 or more): not for a ₹250 tea.
+  if (!loanPromptWanted({ amount: draft.amount, party: draft.party, category: draft.category, main: draft.main, picked: value, targets })) return null;
   return (
     <>
       <IosGroup>

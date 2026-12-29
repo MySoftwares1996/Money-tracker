@@ -51,7 +51,7 @@ const monthName = (mk) => { const [y, m] = mk.split('-').map(Number); return new
 const safe = (s) => String(s ?? '').replace(/₹/g, 'Rs ').replace(/[^\x20-\x7E -ÿ]/g, '?');
 
 /** The report as a base64 PDF. */
-export async function reportPdfBase64(r, { title = 'Daily Expenses' } = {}) {
+export async function reportPdfBase64(r, { title = 'Money Hub · Expenses' } = {}) {
   const doc = await PDFDocument.create();
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);

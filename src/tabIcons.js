@@ -143,6 +143,20 @@ const SHAPES = {
       <Path d="M15.4 8h4.4v4.4" stroke={c} strokeWidth={on ? 2.3 : 1.9} strokeLinecap="round" strokeLinejoin="round" fill="none" />
     </>
   ),
+  // money coming to you (Loans > Receivables): an arrow down into a tray
+  moneyIn: (c, on) => (
+    <>
+      <Path d="M12 3.8v10.4M7.8 10l4.2 4.2 4.2-4.2" stroke={c} strokeWidth={on ? 2.3 : 1.9} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      <Path d="M4.6 15.4v2.4a2 2 0 0 0 2 2h10.8a2 2 0 0 0 2-2v-2.4" stroke={c} strokeWidth={on ? 2.3 : 1.9} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+    </>
+  ),
+  // money you pay (Loans > Payables): an arrow up out of a tray
+  moneyOut: (c, on) => (
+    <>
+      <Path d="M12 14.2V3.8M7.8 8l4.2-4.2L16.2 8" stroke={c} strokeWidth={on ? 2.3 : 1.9} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      <Path d="M4.6 15.4v2.4a2 2 0 0 0 2 2h10.8a2 2 0 0 0 2-2v-2.4" stroke={c} strokeWidth={on ? 2.3 : 1.9} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+    </>
+  ),
   // clock
   clock: (c, on) => (
     <>

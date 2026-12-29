@@ -175,3 +175,18 @@ export function undoAdopt(db, undo) {
   if (undo.loanId) next = { ...next, loans: { ...(next.loans || {}), items: (next.loans?.items || []).map((l) => (l.id === undo.loanId ? { ...l, payments: (l.payments || []).filter((p) => p.id !== undo.payId) } : l)) } };
   return next;
 }
+
+/**
+ * Whether Add transaction asks "Is this a loan?" for this entry. It showed for every entry, even a ₹250 tea. Now: when a loan is
+ * already picked, the category or payee speaks of a loan, the payee is someone a loan or shared bill is open with, or the amount is
+ * ₹1,000 or more. A small payment to a shop does not ask. Pure: tested in tests/suites/browser-test-fixes.mjs.
+ */
+const LOANISH = /\bloans?\b|\blend|\blent\b|borrow|repa(y|id)|\bemi\b|udhar|hand ?loan|settle|paid back|pay back/i;
+const keyOf = (s) => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+export function loanPromptWanted({ amount = 0, party = '', category = '', main = '', picked = null, targets = [] } = {}) {
+  if (picked) return true;
+  if (LOANISH.test([category, main, party].filter(Boolean).join(' '))) return true;
+  const who = keyOf(party);
+  if (who && (targets || []).some((x) => { const p = keyOf(x.person); return p && (p === who || p.split(' ')[0] === who.split(' ')[0]); })) return true;
+  return Number(amount) >= 1000;
+}

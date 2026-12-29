@@ -519,6 +519,7 @@ function AddTransactionForm({ navigation, route }) {
     setType(q.type); setSplitOn(false);
     setAmount(String(q.amount));
     if (q.party) setParty(q.party);
+    else if (q.label && !party.trim()) setParty(q.label);   // "250 tea" -> Paid to: Tea
     if (q.daysAgo) setAt(new Date(Date.now() - q.daysAgo * 86400000).toISOString());
     if (q.account) setAccount(q.account);
     setCategory(q.category || null);
@@ -838,7 +839,7 @@ function AddTransactionForm({ navigation, route }) {
 
             {/* A new entry that is a loan: pick the loan it settles, or start one (src/LoanPick.js). */}
             {(!edit || edit.needsReview) && !splitting && !sharing && !seed.refundOf && (type === 'income' || type === 'spend') && (parseAmountExpr(amount) || 0) > 0 && (
-              <LoanPick draft={{ type, amount: parseAmountExpr(amount) || 0, at, account: account || defaultAccountId(ex), party }} value={loanTarget} onChange={setLoanTarget} />
+              <LoanPick draft={{ type, amount: parseAmountExpr(amount) || 0, at, account: account || defaultAccountId(ex), party, category, main }} value={loanTarget} onChange={setLoanTarget} />
             )}
 
             {/* A credit marked Refund: choose which payment it gives back (src/RefundPick.js). */}
@@ -922,13 +923,14 @@ function AddTransactionForm({ navigation, route }) {
               {type === 'spend' && !edit && !splitting && (
                 <View style={{ flex: 1.25 }}>
                   <Pressable accessibilityRole="button" accessibilityLabel={`${tr('Pay with UPI')} ${inr(parseAmountExpr(amount) || 0)}`} onPress={() => startUpiPay()}
-                    style={({ pressed }) => ({ alignSelf: 'stretch', minHeight: 48, paddingHorizontal: 6, borderRadius: 999, backgroundColor: k.green, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
+                    style={({ pressed }) => ({ alignSelf: 'stretch', minHeight: 44, paddingHorizontal: 6, borderRadius: 999, backgroundColor: k.green, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}>
                     <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: k.onBlue, fontWeight: '600', fontSize: t.fs(14) }}>{`📲 ${parseAmountExpr(amount) > 0 ? trf('Pay {amount}', { amount: inr(parseAmountExpr(amount)) }) : tr('Pay with UPI')}`}</Text>
                   </Pressable>
                 </View>
               )}
-              <SqueezeBox style={{ flex: 1 }}><IosButton style={{ alignSelf: 'stretch', paddingHorizontal: 8 }} title={edit ? 'Save changes' : 'Save'} onPress={() => handleSave(false)} /></SqueezeBox>
-              {!edit && <SqueezeBox style={{ flex: 1.15 }}><IosButton style={{ alignSelf: 'stretch', paddingHorizontal: 8 }} kind="plain" title="Save & add" onPress={() => handleSave(true)} /></SqueezeBox>}
+              {/* Three buttons in one line: 15 pt names (small), and Save & add gets the most room, so "Save & add" is never cut to "Save …". */}
+              <SqueezeBox style={{ flex: 0.9 }}><IosButton small style={{ alignSelf: 'stretch', paddingHorizontal: 6 }} title={edit ? 'Save changes' : 'Save'} onPress={() => handleSave(false)} /></SqueezeBox>
+              {!edit && <SqueezeBox style={{ flex: 1.3 }}><IosButton small style={{ alignSelf: 'stretch', paddingHorizontal: 6 }} kind="plain" title="Save & add" onPress={() => handleSave(true)} /></SqueezeBox>}
             </Row>
           </View>
         </KeyboardAvoidingView>

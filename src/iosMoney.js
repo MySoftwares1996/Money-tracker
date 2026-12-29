@@ -23,6 +23,7 @@ import { GlassSwitch } from './glass';
 import { UiGlyph, hasUiIcon } from './uiIcons';
 import { Chips, BigInput } from './InteractiveUI';
 import { panel } from './panelStyle';
+import { Chip, ChipRow } from './kit/Chip';
 
 /** Drop-in for ui.js Card. iOS: flat, radius 12, no border or shadow, padding 16; a style may still set margins, padding or a colour. */
 export function Card({ children, style, onPress, tone }) {
@@ -252,6 +253,18 @@ export function OptionChips({ label, options, value, onChange, multi, onLongPres
   const selected = multi ? (value || []) : value;
   const isOn = (o) => (multi ? selected.includes(o) : selected === o);
   const toggle = (o) => { if (!multi) return onChange(o); return onChange(selected.includes(o) ? selected.filter((x) => x !== o) : [...selected, o]); };
+  // The owner's rule: a choice is a row of small chips that wraps onto lines (src/kit/Chip.js), so no option runs off the screen
+  // (the card form's "Other" was cut to "Othe"). A list with a long-press keeps the plain pills below.
+  if (!onLongPress) {
+    return (
+      <View style={{ marginBottom: 12 }}>
+        {!!label && <Small style={{ marginBottom: 6 }}>{label}</Small>}
+        <ChipRow wrap>
+          {(options || []).map((o) => <Chip key={String(o)} label={String(o)} selected={isOn(o)} onPress={() => toggle(o)} />)}
+        </ChipRow>
+      </View>
+    );
+  }
   return (
     <View style={{ marginBottom: 12 }}>
       {!!label && <Small style={{ marginBottom: 6 }}>{label}</Small>}

@@ -54,6 +54,12 @@ export function groupNumber(number) {
   return (d.match(/.{1,4}/g) || []).join(' ');
 }
 
+/** The expiry as it is typed: digits only, a "/" after the month ("1229" -> "12/29"), at most MM/YY. */
+export function typingExpiry(text) {
+  const d = String(text ?? '').replace(/\D/g, '').slice(0, 4);
+  return d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d;
+}
+
 /** "•••• •••• •••• 4821", never more than the last four digits. */
 export function maskNumber(number) {
   const d = digitsOf(number);

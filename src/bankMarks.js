@@ -43,6 +43,9 @@ export function bankMark(name, kind = '') {
   return { text: first, emoji: '', bg: null, fg: null };
 }
 
+/** The point size for a mark's letters inside a square of `box` points: 1-2 letters as they are, 3 smaller, 4-5 (PAYTM, GPAY, IPPB) smaller still, so they stay inside. */
+export const markTextSize = (text, box = 28) => { const n = String(text || '').length; return Math.round(box * (n <= 2 ? 0.46 : n === 3 ? 0.36 : 0.27) * 10) / 10; };
+
 /** One emoji for an account in a plain list: 🏦 a bank, 💳 a card, 💵 cash, 👛 a wallet, 🥛 / 🧾 a bill you pay later. */
 export function accountEmoji(name, kind = '') {
   const m = bankMark(name, kind);

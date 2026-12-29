@@ -61,6 +61,8 @@ export function useIos() {
 }
 
 const LastCtx = React.createContext(false);
+/** Wrap a row that has more below it in the same cell (actions under it): it draws no line of its own. */
+export const NoLine = ({ children }) => <LastCtx.Provider value>{children}</LastCtx.Provider>;
 
 /** The rows of a group: fragments opened up, false / null left out. */
 const flat = (children) => React.Children.toArray(children).flatMap((c) => (React.isValidElement(c) && c.type === React.Fragment ? flat(c.props.children) : [c]));
@@ -124,7 +126,7 @@ export function IosGroup({ title, footer, children, style }) {
 }
 
 /** One row of a group. See the header comment for the props. */
-export function IosRow({ title, subtitle, subtitleColor, value, valueColor, icon, avatar, avatarImage, tint = 'blue', onPress, chevron, switchValue, onSwitch, tick, destructive, right, disabled, a11y, compact, solidIcon }) {
+export function IosRow({ title, subtitle, subtitleLines, subtitleColor, value, valueColor, icon, avatar, avatarImage, tint = 'blue', onPress, chevron, switchValue, onSwitch, tick, destructive, right, disabled, a11y, compact, solidIcon }) {
   const t = useTheme();
   const last = React.useContext(LastCtx);
   const isSwitch = switchValue !== undefined;
@@ -140,7 +142,7 @@ export function IosRow({ title, subtitle, subtitleColor, value, valueColor, icon
     );
   }
   return (
-    <IosRowView title={title} subtitle={subtitle} subtitleColor={subtitleColor} value={value} valueColor={valueColor} icon={icon} avatar={avatar} avatarImage={avatarImage} iconBg={tintFor(t, tint)}
+    <IosRowView title={title} subtitle={subtitle} subtitleLines={subtitleLines} subtitleColor={subtitleColor} value={value} valueColor={valueColor} icon={icon} avatar={avatar} avatarImage={avatarImage} iconBg={tintFor(t, tint)}
       onPress={onPress} chevron={chevron} switchValue={switchValue} onSwitch={onSwitch} tick={tick} destructive={destructive} right={right} last={last} disabled={disabled} a11y={a11y} compact={compact} solidIcon={solidIcon} />
   );
 }
@@ -168,12 +170,12 @@ export function IosSegmented({ options, value, onChange, accessibilityLabel, sty
 }
 
 /** A button: 'filled' (blue pill), 'plain' (blue text) or 'destructive' (red text). */
-export function IosButton({ title, onPress, kind = 'filled', icon, disabled, style, accessibilityLabel }) {
+export function IosButton({ title, onPress, kind = 'filled', icon, disabled, style, accessibilityLabel, small }) {
   const t = useTheme();
   const k = t.iosTok;
   if (!t.ios) return <Btn title={title} onPress={onPress} kind={kind === 'filled' ? 'primary' : kind === 'destructive' ? 'danger' : 'ghost'} icon={icon} disabled={disabled} style={style} />;
   // iOS 27: every button is a glass capsule. filled = the blue glass, plain = clear glass, destructive = clear glass with red text.
-  if (!t.bento) return <GlassButton title={title} onPress={onPress} kind={kind === 'filled' ? 'prominent' : kind === 'destructive' ? 'destructive' : 'glass'} icon={icon} disabled={disabled} style={style} accessibilityLabel={accessibilityLabel} />;
+  if (!t.bento) return <GlassButton title={title} onPress={onPress} kind={kind === 'filled' ? 'prominent' : kind === 'destructive' ? 'destructive' : 'glass'} small={small} icon={icon} disabled={disabled} style={style} accessibilityLabel={accessibilityLabel} />;
   const filled = kind === 'filled';
   const colour = filled ? k.onBlue : kind === 'destructive' ? k.red : k.blue;
   return (

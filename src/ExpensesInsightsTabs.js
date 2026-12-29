@@ -2,8 +2,9 @@
  * Daily Expenses > Insights sub-tabs (iOS look): the tab bar, the category cards, the merchants list and the trends bars.
  * The figures come from src/expensesHomeCore.js (merchantsRanking, monthSeries, barHeights); this file only draws them.
  */
+import { Chip, ChipRow } from './kit/Chip';
 import React from 'react';
-import { View, Text, Pressable, Animated } from 'react-native';
+import { View, Text, Pressable } from 'react-native';
 import { useTheme } from './theme';
 import { tr, trf } from './i18n';
 import { inr, monthLabel } from './store';
@@ -17,32 +18,15 @@ import { GrowBar, GrowColumn } from './ExpensesMotion';
 import { cellAmount } from './spendCalendar';
 
 /**
- * The Insights tabs as one grey rounded bar with a white pill that slides to the chosen tab; every tab fits on the screen at once
- * (no sideways scrolling). Tap a tab to move the pill (about 0.25 s).
+ * The Insights tabs as a row of small chips that wraps onto a second line when it must (the owner's rule: a choice between a few
+ * options is always small chips, src/kit/Chip.js). The old grey bar squeezed six names into one line and cut them to "Categor…".
  */
 export function InsightTabBar({ value, onChange }) {
-  const t = useTheme();
-  const L = useExpensesLook();
-  const [w, setW] = React.useState(0);
-  const idx = Math.max(0, INSIGHT_TABS.findIndex(([k]) => k === value));
-  const pos = React.useRef(new Animated.Value(idx)).current;
-  React.useEffect(() => { Animated.timing(pos, { toValue: idx, duration: 250, useNativeDriver: true }).start(); }, [idx, pos]);
-  const seg = w > 0 ? (w - 8) / INSIGHT_TABS.length : 0;
   return (
-    <View onLayout={(e) => setW(e.nativeEvent.layout.width)} accessibilityRole="tablist"
-      style={{ flexDirection: 'row', padding: 4, borderRadius: 99, marginBottom: 8, backgroundColor: blend(L.ink, 0.08, L.card) }}>
-      {seg > 0 && (
-        <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 4, bottom: 4, left: 4, width: seg, borderRadius: 99, backgroundColor: L.card,
-          shadowColor: '#000', shadowOpacity: 0.12, shadowRadius: 4, shadowOffset: { width: 0, height: 1 }, elevation: 2,
-          transform: [{ translateX: pos.interpolate({ inputRange: [0, INSIGHT_TABS.length - 1], outputRange: [0, seg * (INSIGHT_TABS.length - 1)] }) }] }} />
-      )}
-      {INSIGHT_TABS.map(([key, label]) => (
-        <Pressable key={key} onPress={() => onChange(key)} accessibilityRole="tab" accessibilityState={{ selected: value === key }} accessibilityLabel={tr(label)}
-          style={{ flex: 1, height: 36, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 }}>
-          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}
-            style={{ color: value === key ? L.ink : L.secondary, fontSize: t.fs(12), fontWeight: value === key ? '700' : '600' }}>{tr(label)}</Text>
-        </Pressable>
-      ))}
+    <View accessibilityRole="tablist" style={{ marginBottom: 8 }}>
+      <ChipRow wrap>
+        {INSIGHT_TABS.map(([key, label]) => <Chip key={key} label={label} selected={value === key} onPress={() => onChange(key)} />)}
+      </ChipRow>
     </View>
   );
 }
@@ -71,6 +55,8 @@ export function CategoryCards({ rows = [], total = 0, budgets = {}, onPick, onBu
           {!!vs.jump && <Text style={{ color: L.ink, fontSize: t.fs(12), marginTop: 3 }}>{trf('Biggest jump: {cat} ▲ {amt}', { cat: vs.jump.label, amt: inr(Math.round(vs.jump.diff)) })}</Text>}
         </View>
       )}
+      {/* What the round boxes do: nobody guessed that ticking them adds the categories up in the ring above. */}
+      {!!onToggle && <Text style={{ color: L.secondary, fontSize: t.fs(12), paddingTop: 8, paddingBottom: 2 }}>{selected.length ? trf(selected.length === 1 ? '{n} ticked: the ring above shows it alone. Tap again to clear.' : '{n} ticked: the ring above adds them up. Tap again to clear.', { n: selected.length }) : tr('Tick categories to add them up in the ring above.')}</Text>}
       {rows.map((r, rowIndex) => {
         const pct = total > 0 ? Math.round((Number(r.value) / total) * 100) : 0;
         const none = r.label === 'Uncategorised';

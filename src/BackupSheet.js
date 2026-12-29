@@ -17,10 +17,11 @@ import { quiet } from './errorLog';
 import { tr, trf } from './i18n';
 import { loadPlan, savePlan, pickFolder, backUpNow, saveCopyToFolder, shareBackup } from './autoBackup';
 import { nativeTree } from './treeFiles';
+import { clock12 } from './clockWords';
 import { KEEP_CHOICES, EVERY_CHOICES, TIME_CHOICES, planWords, countsOf, placesOf, isDriveFolder, NEEDS_NEW_BUILD, cleanKeep } from './backupSchedule';
 import { Field } from './ui';
 
-const clockLabel = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); const d = new Date(2000, 0, 1, h, m); return d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }).replace(/\bam\b/i, 'am').replace(/\bpm\b/i, 'pm'); };
+const clockLabel = (hhmm) => clock12(hhmm);   // "6:00 PM", the same as Reminders and Settings (src/clockWords.js)
 
 function Label({ children }) {
   const t = useTheme();
@@ -122,7 +123,7 @@ export default function BackupSheet({ visible, onClose, data, onRestore }) {
 
         <IosGroup title="Save to">
           <IosRow compact icon="📱" tint="blue" title="This phone" subtitle={w.status ? w.status : plan.folderName ? plan.folderName : 'Tap to choose a folder'} subtitleColor={w.status ? k.red : undefined} switchValue={pl.phone} onSwitch={(on) => toggle('phone', on)} />
-          <IosRow compact icon="☁️" tint="blue" title="Google Drive" subtitle={w.driveStatus ? w.driveStatus : !canDrive ? NEEDS_NEW_BUILD : plan.driveFolderName ? plan.driveFolderName : 'Tap to choose a Drive folder'} subtitleColor={w.driveStatus || !canDrive ? k.red : undefined} switchValue={pl.drive} onSwitch={(on) => toggle('drive', on)} />
+          <IosRow compact icon="☁️" tint="blue" title="Google Drive" subtitleLines={5} subtitle={w.driveStatus ? w.driveStatus : !canDrive ? NEEDS_NEW_BUILD : plan.driveFolderName ? plan.driveFolderName : 'Tap to choose a Drive folder'} subtitleColor={w.driveStatus || !canDrive ? k.red : undefined} switchValue={pl.drive} onSwitch={(on) => toggle('drive', on)} />
         </IosGroup>
         <IosGroup footer={tr('Every backup is the whole app in one file. It is read back and checked before older copies are removed.')}>
           <IosRow title="Restore from file…" subtitle="Pick a backup file from the phone or from Google Drive" onPress={onRestore} />
