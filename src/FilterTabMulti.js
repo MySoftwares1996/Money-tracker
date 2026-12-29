@@ -64,8 +64,8 @@ export default function FilterTabMulti({ txns, accounts = [], renderRow, period,
   const saveNow = () => setSaved(addSaved(saved, { id: uid(), side, f, name: savedName(f, labelFor, f.date !== 'any' ? labelFor('date', f.date) : '') }));
   const applySaved = (x) => { setSide(x.side); setAll((cur) => ({ ...cur, [x.side]: { ...emptySide(), ...x.f } })); };
   const askRemove = (x) => Alert.alert(tr('Remove saved filter?'), x.name, [{ text: tr('Cancel'), style: 'cancel' }, { text: tr('Remove'), style: 'destructive', onPress: () => setSaved(removeSaved(saved, x.id)) }]);
+  const isSpend = side === 'spend';   // defined before the summary reads it (on the phone it was still empty there, so Spend was summed like Income)
   const summary = useMemo(() => (active ? filterSummary(result.rows, isSpend) : null), [active, result.rows, isSpend]);
-  const isSpend = side === 'spend';
 
   const open = picking;
   const list = open ? choicesOf(open) : [];

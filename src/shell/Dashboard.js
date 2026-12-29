@@ -123,6 +123,10 @@ export default function Dashboard({ onGo }) {
   const loanSub = ln.net < 0 ? trf('You owe {amt} more than you are owed.', { amt: inr(Math.abs(ln.net)) }) : ln.net > 0 ? trf('You are owed {amt} more than you owe.', { amt: inr(ln.net) }) : tr('Even.');
   const gainUp = pf.gain >= 0;
 
+  // The backup plan and the Back up now state come BEFORE the cards that read them (they were declared below the cards, so on the
+  // phone the backup reminder card never had a plan and never showed).
+  const [plan, setPlan] = useState(null);
+  const [backing, setBacking] = useState(false);
   const layout = (data.settings && data.settings.dashCards) || {};
   const cards = arrangeCards(layout);
   const blocks = {
@@ -363,8 +367,6 @@ export default function Dashboard({ onGo }) {
   };
   const [arrange, setArrange] = useState(false);
   const [facts, setFacts] = useState({ backupPlace: false, smsOn: false, smsPossible: false });
-  const [plan, setPlan] = useState(null);
-  const [backing, setBacking] = useState(false);
   useEffect(() => {
     let live = true;
     (async () => {
