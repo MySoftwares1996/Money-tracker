@@ -66,6 +66,7 @@ export async function run({ ck, section }) {
   ck('an "at" payee still wins', parseQuickEntry('200 for tea at office').party === 'Office' && parseQuickEntry('200 for tea at office').label === '');
   ck('the card number is spaced in fours while typing', groupNumber('4111111111111111') === '4111 1111 1111 1111' && read('src/screens/Cards.js').includes('value={groupNumber(form.number)}'));
   ck('the expiry gets its slash while typing', typingExpiry('1228') === '12/28' && typingExpiry('12') === '12' && typingExpiry('12/2') === '12/2' && typingExpiry('ab1234567') === '12/34');
+  ck('both show their format while you type, not only after leaving the field', (read('src/screens/Cards.js').match(/keyboardType="number-pad" live \/>/g) || []).length === 2 && read('src/ui.js').includes("const numeric = !live && ("));
   ck('one get-started checklist (the Dashboard one); Expenses Home no longer shows a second', !read('src/screens/Expenses.js').includes('firstRun={firstRun}'));
   ck('the Insights tick boxes say what they do', read('src/ExpensesInsightsTabs.js').includes('Tick categories to add them up in the ring above.'));
   const manage = read('src/ExpenseManage.js');

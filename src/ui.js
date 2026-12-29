@@ -471,7 +471,7 @@ export function Btn({ title: rawTitle, onPress, kind = 'primary', style, disable
  * forwarded to the TextInput. They used to be dropped silently, so the backup
  * passphrase field showed the passphrase in plain text.
  */
-export function Field({ label: rawLabel, value, onChangeText, placeholder, keyboardType, multiline, style, onFocus, onBlur, ...inputProps }) {
+export function Field({ label: rawLabel, value, onChangeText, placeholder, keyboardType, multiline, style, onFocus, onBlur, live, ...inputProps }) {
   const t = useTheme();
   /*
    * Number fields keep their own text while focused. Callers store
@@ -480,7 +480,8 @@ export function Field({ label: rawLabel, value, onChangeText, placeholder, keybo
    * shows what you type and settles to the stored value when you leave it.
    */
   const label = tr(rawLabel);
-  const numeric = keyboardType === 'numeric' || keyboardType === 'decimal-pad' || keyboardType === 'number-pad';
+  // `live`: the caller formats while you type (a card number in fours, an expiry with its slash), so show its value at once.
+  const numeric = !live && (keyboardType === 'numeric' || keyboardType === 'decimal-pad' || keyboardType === 'number-pad');
   const [editing, setEditing] = React.useState(null);
   const [focused, setFocused] = React.useState(false);
   const halo = React.useRef(new Animated.Value(0)).current;

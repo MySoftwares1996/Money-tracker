@@ -475,10 +475,10 @@ export default function Cards({ navigation, route }) {
           <View>
             <Field label="Bank" value={form.bank} onChangeText={setF('bank')} autoCapitalize="words" />
             <Chips label="Type" options={['Debit', 'Credit']} value={form.type === 'credit' ? 'Credit' : 'Debit'} onChange={(v) => setF('type')(v === 'Credit' ? 'credit' : 'debit')} />
-            <Field label="Card number" value={groupNumber(form.number)} onChangeText={(v) => setForm((f) => ({ ...f, number: v.replace(/\D/g, '').slice(0, 19), network: f.network && f.network !== 'Other' ? f.network : (detectNetwork(v) || f.network) }))} keyboardType="number-pad" />
+            <Field label="Card number" value={groupNumber(form.number)} onChangeText={(v) => setForm((f) => ({ ...f, number: v.replace(/\D/g, '').slice(0, 19), network: f.network && f.network !== 'Other' ? f.network : (detectNetwork(v) || f.network) }))} keyboardType="number-pad" live />
             <Chips label="Network" options={NETWORKS} value={form.network || detectNetwork(form.number) || 'Other'} onChange={setF('network')} />
             <Field label="Name on card" value={form.name} onChangeText={setF('name')} autoCapitalize="characters" />
-            <Field label="Expiry (MM/YY)" value={form.expiry} onChangeText={(v) => setF('expiry')(typingExpiry(v))} keyboardType="number-pad" />
+            <Field label="Expiry (MM/YY)" value={form.expiry} onChangeText={(v) => setF('expiry')(typingExpiry(v))} keyboardType="number-pad" live />
             <Field label="CVV (optional)" value={form.cvv} onChangeText={(v) => setF('cvv')(v.replace(/\D/g, '').slice(0, 4))} keyboardType="number-pad" secureTextEntry />
             <Field label="Helpline (optional)" value={form.helpline} onChangeText={setF('helpline')} keyboardType="phone-pad" />
             <Field label="Website (optional)" value={form.link} onChangeText={setF('link')} autoCapitalize="none" autoCorrect={false} />
