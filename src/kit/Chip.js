@@ -54,10 +54,18 @@ export function Chip({ label, selected, onPress, tone = 'plain', small, icon, ac
   );
 }
 
+/** The parts of a style that place the chips inside the row (a scrolling row must get them on its content, not on itself). */
+const CONTENT_KEYS = ['justifyContent', 'alignItems', 'alignContent', 'flexWrap', 'gap', 'rowGap', 'columnGap'];
+
 export function ChipRow({ children, wrap, style, contentStyle }) {
   if (wrap) return <View style={[{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }, style]}>{children}</View>;
+  const outer = { ...(StyleSheet.flatten(style) || {}) };
+  const inner = {};
+  for (const k of CONTENT_KEYS) if (outer[k] !== undefined) { inner[k] = outer[k]; delete outer[k]; }
+  // A centred row needs its content as wide as the row, or there is nothing to centre in.
+  if (inner.justifyContent) { inner.flexGrow = 1; inner.paddingRight = 0; }
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={style} contentContainerStyle={[{ gap: 6, paddingVertical: 4, paddingRight: 8 }, contentStyle]}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={outer} contentContainerStyle={[{ gap: 6, paddingVertical: 4, paddingRight: 8 }, inner, contentStyle]}>
       {children}
     </ScrollView>
   );
