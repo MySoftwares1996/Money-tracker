@@ -6,7 +6,9 @@ import { Chip, ChipRow } from './kit/Chip';
 import { countInMonth, countedMonth } from './expenseSplit';
 
 const monthLong = (y, m) => new Date(y, m, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
-const monthShort = (m) => new Date(2000, m, 1).toLocaleDateString('en-IN', { month: 'short' });
+// Fixed short names: phones differ ("Sep" or "Sept"), and a chip must not change width from phone to phone.
+const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const monthShort = (m) => tr(SHORT[m]);
 const MONTHS = Array.from({ length: 12 }, (_, m) => m);
 
 /**
@@ -56,7 +58,7 @@ export default function CountMonthPick({ at, paidAt, onChange, inset = 16 }) {
       )}
       <Text style={{ color: k.secondary, fontSize: t.fs(k.subText || 13), marginTop: 8, lineHeight: t.fs((k.subText || 13) + 5) }}>
         {isPaid
-          ? tr('Counted in the month it was paid. Choose another month for a payment that belongs there, like rent or a school fee.')
+          ? tr('Rent or a fee paid early? Count it in the month it is for.')
           : trf('Paid on {date}. Totals, budgets and reports count it in {month}.', { date: paid.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }), month: monthLong(cy, cm) })}
       </Text>
     </View>

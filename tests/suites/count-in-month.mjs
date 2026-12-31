@@ -49,7 +49,7 @@ export async function run({ ck, section }) {
   ck('shown for spends and income on every day of the month, split payments too (no last-7-days rule)', !add.includes('nearMonthEnd(new Date(at), 7)') && /\{!folded && <CountMonthPick at=\{at\} paidAt=\{paidAt\} onChange=\{countIn\}/.test(add));
   ck('the older layout shows it too', /\{type !== 'transfer' && \(\s*<View[^>]*>\s*<CountMonthPick/.test(add));
   ck('small chips: Paid month, Next month, Pick month', /<Chip label="Paid month"/.test(pick) && /<Chip label="Next month"/.test(pick) && /<Chip label="Pick month"/.test(pick) && /<ChipRow wrap>/.test(pick));
-  ck('Pick month opens year chips and the 12 month chips', /years\.map\(\(y\) => <Chip/.test(pick) && /MONTHS\.map\(\(m\) => <Chip/.test(pick) && /Array\.from\(\{ length: 12 \}/.test(pick));
+  ck('Pick month opens year chips and the 12 month chips', /years\.map\(\(y\) => <Chip/.test(pick) && /MONTHS\.map\(\(m\) => <Chip/.test(pick) && /SHORT = \['Jan'.*'Dec'\]/.test(pick));
   ck('the Date field shows the day it was paid; changing it keeps the chosen month', add.includes("value={type !== 'transfer' && paidAt ? paidAt : at}") && add.includes('setPaidDay(new Date(v).toISOString())'));
   ck('a transfer goes back to the day it was made', add.includes("if ((key === 'billpay' || key === 'transfer') && paidAt) { setAt(paidAt); setPaidAt(null); }"));
   ck('split parts keep paidAt only when moved', add.includes('tidyPaidAt(buildSplitRows('));
