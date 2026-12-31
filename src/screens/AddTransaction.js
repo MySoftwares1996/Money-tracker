@@ -35,7 +35,8 @@ import { parseAmountInput, splitBudget, mainPcts, isSavingsMain } from '../expen
 import { deleteExpenseTxns, restoreExpenseTxns, smsKey } from '../sms';
 import { setPendingUndo } from '../undoStore';
 import { findMatchingEntry } from '../expenseCheck';
-import { splitGroup, partsFromGroup, splitRemaining, splitProblem, buildSplitRows, spreadParts, firstOfNextMonth, nearMonthEnd } from '../expenseSplit';
+import { splitGroup, partsFromGroup, splitRemaining, splitProblem, buildSplitRows, spreadParts, changePaidDay, tidyPaidAt } from '../expenseSplit';
+import CountMonthPick from '../CountMonthPick';
 import { parsePeople, buildShared, shareProblem, splitShares } from '../billSplit';
 import { cleanGroups } from '../expensesStageBCore';
 import { payeeRulesOf, suggestForPayee, parseQuickEntry, findRefundTarget, asRefundOf, syncRefundCategories } from '../expenseSmart';
@@ -108,8 +109,11 @@ function AddTransactionForm({ navigation, route }) {
   const isRefundRow = !!seed.refundOf;
   const [amount, setAmount] = useState(seed.shared && seed.shared.paidBy !== 'me' && seed.shared.total ? String(seed.shared.total) : isRefundRow ? String(Math.abs(Number(seed.amount) || 0)) : edit?.splitId ? String(Math.round(group.reduce((sum, g) => sum + (Number(g.amount) || 0), 0) * 100) / 100) : seed.amount ? String(seed.amount) : '');
   const [at, setAt] = useState(seed.at || new Date().toISOString());
-  // Counted in the next month (paid at a month's end for the next one): the date is the 1st of next month, paidAt the real day.
+  // Counted in another month (paid on the 31st for next month's rent, say): the date is in that month, paidAt the real day.
   const [paidAt, setPaidAt] = useState(seed.paidAt || null);
+  // The day it was paid changed (the Date field, a quick entry, a screenshot): a payment counted in another month stays counted there.
+  const setPaidDay = (iso) => { const r = changePaidDay(iso, at, paidAt); setAt(r.at); setPaidAt(r.paidAt); };
+  const countIn = (r) => { setAt(r.at); setPaidAt(r.paidAt); };
   const [spreadN, setSpreadN] = useState('');
   const [party, setParty] = useState(partyPrefill(seed));
   // No default values: nothing is chosen until you choose it.
@@ -124,6 +128,8 @@ function AddTransactionForm({ navigation, route }) {
   const pickType = (key) => {
     if (key === typeKey) return;
     setBillPay(key === 'billpay'); setType(key === 'billpay' ? 'transfer' : key); setCategory(null);
+    // A transfer counts on the day it was made: a month chosen for a spend or income goes back to that day.
+    if ((key === 'billpay' || key === 'transfer') && paidAt) { setAt(paidAt); setPaidAt(null); }
   };
   const [isExpense, setIsExpense] = useState(seed.isExpense !== false);
   const [main, setMain] = useState(seed.main || null);
@@ -374,7 +380,7 @@ function AddTransactionForm({ navigation, route }) {
     // A new entry - or a bank SMS being saved - that matches a payment already saved (same amount within 3 days) is
     // asked about first: the same payment typed in and then saved again from its SMS was counted twice in Spent.
     const isNew = !edit || addAnother || edit.needsReview;
-    const match = isNew && type !== 'transfer' && !row.refundOf ? findMatchingEntry((ex.txns || []).filter((x) => !group.some((g) => g.id === x.id)), row, { excludeId: edit?.id }) : null;
+    const match = isNew && type !== 'transfer' && !row.refundOf ? findMatchingEntry((ex.txns || []).filter((x) => !group.some((g) => g.id === x.id)), paidAt ? { ...row, at: paidAt } : row, { excludeId: edit?.id }) : null;
     if (match && !confirmed) {
       const when = new Date(match.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
       return alertTr('Already saved?', trf(type === 'income' ? '{party} · {amount} on {when} looks like the same money in. Saving this too counts it twice.' : '{party} · {amount} on {when} looks like the same payment. Saving this too counts it twice.', { party: match.party || tr('An entry'), amount: inr(match.splitId ? match.splitTotal : match.amount), when: match.splitId ? `${when} (${tr('a split payment')})` : when }), [
@@ -386,7 +392,7 @@ function AddTransactionForm({ navigation, route }) {
     if (paidAt && type !== 'transfer') row.paidAt = paidAt; else delete row.paidAt;
     // A split is saved as one entry per part (see expenseSplit.js); otherwise the one row.
     const rows = splitting
-      ? buildSplitRows({ ...row, main: null, category: null, sub: null, superSub: null }, parts, { total: amt, parse: parseAmountInput, firstId: newId })
+      ? tidyPaidAt(buildSplitRows({ ...row, main: null, category: null, sub: null, superSub: null }, parts, { total: amt, parse: parseAmountInput, firstId: newId }))
       : [row];
     const replacing = edit && !addAnother ? new Set(group.map((g) => g.id)) : null;
     // A new income or spend marked as a loan: it becomes the payment on that loan (or a new loan); the account moves exactly as before.
@@ -520,7 +526,7 @@ function AddTransactionForm({ navigation, route }) {
     setAmount(String(q.amount));
     if (q.party) setParty(q.party);
     else if (q.label && !party.trim()) setParty(q.label);   // "250 tea" -> Paid to: Tea
-    if (q.daysAgo) setAt(new Date(Date.now() - q.daysAgo * 86400000).toISOString());
+    if (q.daysAgo) setPaidDay(new Date(Date.now() - q.daysAgo * 86400000).toISOString());
     if (q.account) setAccount(q.account);
     setCategory(q.category || null);
     if (q.type === 'spend') { setMain(q.main || null); setTags(q.tags || []); }
@@ -553,7 +559,7 @@ function AddTransactionForm({ navigation, route }) {
       if (!(shot.amount > 0)) return alertTr('No amount found', 'Pick the screenshot of the payment done screen, with the amount in view.');
       setType(shot.income ? 'income' : 'spend');
       setAmount(String(shot.amount));
-      if (shot.at) setAt(shot.at);
+      if (shot.at) setPaidDay(shot.at);
       if (shot.ref && !note.trim()) setNote([shot.app, `UTR ${shot.ref}`].filter(Boolean).join(' · '));
       if (shot.party) { setParty(shot.party); setRemembered(false); if (!shot.income) setTimeout(() => applyRemembered(shot.party), 0); }
       alertTr(shot.failed ? 'This payment may have failed' : 'Screenshot read', shot.failed ? tr('The screenshot says failed or pending. Save it only if the money really went.') : trf(shot.income ? '{amount}{to}. Check it and save.' : '{amount}{to}. Check it and save.', { amount: inr(shot.amount), to: shot.party ? ` ${tr(shot.income ? 'from' : 'to')} ${shot.party}` : '' }));
@@ -669,13 +675,11 @@ function AddTransactionForm({ navigation, route }) {
       if (!ps.length) return alertTr(tr('Enter the amount and 2 to 60 months'));
       setParts(ps.map((p) => ({ ...p, key: uid() })));
     };
-    const toggleNextMonth = () => { if (paidAt) { setAt(paidAt); setPaidAt(null); } else { setPaidAt(at); setAt(firstOfNextMonth(at)); } };
-    const monthName = (d) => new Date(d).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
     const folded = !edit && !fromSeedSms && type !== 'transfer' && !splitting && !!account && !more;   // hides date, note, account and the extras until "More"
     const sectionGap = { marginBottom: 12 };
     const tight = { marginBottom: 14 };       // one even gap between the groups (Design 2.0), instead of spreading them over the screen       // the groups sit close together (no captions, a small gap) so the whole entry uses the screen without wasted space
     // The compact single screen: the extras (tags, expense, monthly, split with, favourite) sit behind one More row.
-    const moreShown = type !== 'transfer' && (type === 'spend' || (!splitting && (paidAt || nearMonthEnd(new Date(at), 7))));
+    const moreShown = type === 'spend';
 
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: isGlassLook(t) ? 'transparent' : k.bg }} edges={['left', 'right']}>
@@ -749,7 +753,7 @@ function AddTransactionForm({ navigation, route }) {
             {(() => {
               const dateRow = (
                 <View style={{ paddingHorizontal: k.inset, paddingTop: 2, paddingBottom: 2 }}>
-                  <DateTimeField flat label={tr('Date')} value={at} onChange={(v) => v && setAt(new Date(v).toISOString())} />
+                  <DateTimeField flat label={tr('Date')} value={type !== 'transfer' && paidAt ? paidAt : at} onChange={(v) => v && (type === 'transfer' ? setAt(new Date(v).toISOString()) : setPaidDay(new Date(v).toISOString()))} />
                 </View>
               );
               return type !== 'transfer' ? (
@@ -758,6 +762,8 @@ function AddTransactionForm({ navigation, route }) {
                     right={<InlineInput label={tr(payeeLabel)} value={party} onChangeText={(v) => { setParty(v); setRemembered(false); }} onEndEditing={() => applyRemembered()}
                       placeholder={type === 'spend' ? 'Shop, person or bill' : 'Employer, friend...'} />} />
                   {!folded && dateRow}
+                  {/* The month it counts in: the month it was paid, the next month, or any month and year (every day of the month, split payments too). */}
+                  {!folded && <CountMonthPick at={at} paidAt={paidAt} onChange={countIn} inset={k.inset} />}
                   {!splitting && (
                     // One field for the whole path (src/CategoryPathSheet.js): category, main category, sub-category and super sub-category, step by step.
                     <IosRow title="Category" value={pathText({ category, main: type === 'spend' ? main : '', sub: type === 'spend' ? sub : '', superSub: type === 'spend' ? superSub : '' }) || tr('Choose')} valueColor={category ? k.label : k.blue} onPress={() => setPathOpen(true)}
@@ -902,13 +908,6 @@ function AddTransactionForm({ navigation, route }) {
                 {type === 'spend' && !splitting && !isRefundRow && people.length > 0 && (
                   <SplitHow people={people} mode={splitMode} onMode={setSplitMode} values={splitVals} onValue={setSplitVal} res={splitRes}
                     total={parseAmountExpr(amount) || 0} onAddPerson={addPerson} />
-                )}
-                {type !== 'transfer' && !splitting && (paidAt || nearMonthEnd(new Date(at), 7)) && (
-                  <IosRow onPress={toggleNextMonth}
-                    title={paidAt ? trf('Counted in {month}', { month: monthName(at) }) : trf('Count in next month ({month})', { month: monthName(firstOfNextMonth(at)) })}
-                    subtitle={paidAt
-                      ? trf('Paid on {date}. Tap to count it in the month it was paid.', { date: new Date(paidAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) })
-                      : tr('For a month-end payment that belongs to next month (rent, school fee). It keeps the day it was paid.')} />
                 )}
                 {type === 'spend' && !splitting && !isRefundRow && <BlueRow title="☆ Save as a favourite (one tap next time)" onPress={saveFavourite} last />}
               </IosGroup>
@@ -1190,17 +1189,10 @@ function AddTransactionForm({ navigation, route }) {
               )}
             </>
           )}
-          {type !== 'transfer' && !splitting && (paidAt || nearMonthEnd(new Date(at), 7)) && (
-            <Pressable accessibilityRole="button" onPress={() => {
-              if (paidAt) { setAt(paidAt); setPaidAt(null); } else { setPaidAt(at); setAt(firstOfNextMonth(at)); }
-            }} style={{ ...glassBox(t, { radius: 16 }), padding: 12, marginTop: 4, marginBottom: 8, minHeight: 48, justifyContent: 'center' }}>
-              <Text style={{ color: t.text, fontWeight: '700' }}>{paidAt
-                ? trf('Counted in {month}', { month: new Date(at).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }) })
-                : trf('Count in next month ({month})', { month: new Date(firstOfNextMonth(at)).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }) })}</Text>
-              <Small>{paidAt
-                ? trf('Paid on {date}. Tap to count it in the month it was paid.', { date: new Date(paidAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) })
-                : tr('For a month-end payment that belongs to next month (rent, school fee). It keeps the day it was paid.')}</Small>
-            </Pressable>
+          {type !== 'transfer' && (
+            <View style={{ ...glassBox(t, { radius: 16 }), marginTop: 4, marginBottom: 8 }}>
+              <CountMonthPick at={at} paidAt={paidAt} onChange={countIn} inset={12} />
+            </View>
           )}
         </KeyboardScroll>
 

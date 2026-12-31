@@ -115,5 +115,32 @@ export const firstOfNextMonth = (iso) => { const d = new Date(iso); return new D
  */
 export const moveToNextMonth = (x) => (x ? { ...x, at: firstOfNextMonth(x.paidAt || x.at), paidAt: x.paidAt || x.at } : x);
 export const moveBack = (x) => { if (!x?.paidAt) return x; const { paidAt, ...rest } = x; return { ...rest, at: paidAt }; };
+/**
+ * Count a payment in any month: `m` is 0 to 11. A later month puts its date on that month's 1st (9 am), an earlier one on that
+ * month's last day, so every total, budget and report counts it there; `paidAt` keeps the day it was really paid. The month it was
+ * paid in undoes it (no `paidAt`).
+ */
+export function countInMonth(paidIso, y, m) {
+  const d = new Date(paidIso);
+  if (!Number.isFinite(d.getTime())) return { at: paidIso, paidAt: null };
+  if (d.getFullYear() === y && d.getMonth() === m) return { at: d.toISOString(), paidAt: null };
+  const later = y * 12 + m > d.getFullYear() * 12 + d.getMonth();
+  return { at: new Date(y, m, later ? 1 : new Date(y, m + 1, 0).getDate(), 9, 0, 0).toISOString(), paidAt: d.toISOString() };
+}
+/** The month an entry counts in, as { y, m } (m 0 to 11): its date's month. */
+export const countedMonth = (at) => { const d = new Date(at); return { y: d.getFullYear(), m: d.getMonth() }; };
+/** A new day for a payment counted in another month: it keeps counting in that month (or stops, if the new day falls in it). */
+export const changePaidDay = (newIso, at, paidAt) => {
+  if (!paidAt) return { at: newIso, paidAt: null };
+  const { y, m } = countedMonth(at);
+  return countInMonth(newIso, y, m);
+};
+/** Split rows: a part whose own date is in the month it was paid keeps no `paidAt` (it was not moved). */
+export const tidyPaidAt = (rows) => rows.map((r) => {
+  if (!r.paidAt) return r;
+  const a = new Date(r.at); const p = new Date(r.paidAt);
+  if (a.getFullYear() !== p.getFullYear() || a.getMonth() !== p.getMonth()) return r;
+  const { paidAt, ...rest } = r; return rest;
+});
 /** True in the last `days` days of the month (when the month-end question is asked). */
 export const nearMonthEnd = (now = new Date(), days = 3) => new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate() < days;

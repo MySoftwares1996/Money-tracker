@@ -24,7 +24,7 @@ export function findMatchingEntry(txns = [], row, { excludeId = null, days = 3 }
     if (x.splitId && x.splitIndex !== 1) continue;
     const amt = x.splitId ? x.splitTotal : x.amount;
     if (x.id === excludeId || x.needsReview || x.type !== row.type || !sameAmount(amt, row.amount)) continue;
-    const gap = Math.abs(new Date(x.at).getTime() - t);
+    const gap = Math.abs(new Date(x.paidAt || x.at).getTime() - t);   // an entry counted in another month matches by the day it was paid
     if (!(gap <= days * DAY)) continue;
     if (!best || gap < best.gap) best = { entry: x, gap };
   }
